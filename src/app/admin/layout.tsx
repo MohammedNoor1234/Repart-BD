@@ -22,8 +22,8 @@ const ADMIN_NAV = [
   { label: 'Partner Applications', href: '/admin/partners', icon: Handshake, status: 'Live' },
   { label: 'Products', href: '/admin/products', icon: Package, status: 'Live' },
   { label: 'Inventory Ledger', href: '/admin/inventory', icon: Warehouse, status: 'Live' },
-  { label: 'Orders & Payments', href: '/admin/orders', icon: ShoppingCart, status: 'Coming next' },
-  { label: 'Refunds', href: '/admin/refunds', icon: RotateCcw, status: 'Coming next' },
+  { label: 'Orders & Payments', href: '/admin/orders', icon: ShoppingCart, status: 'Live' },
+  { label: 'Refunds', href: '/admin/refunds', icon: RotateCcw, status: 'Live' },
   { label: 'CMS & Audit Logs', href: '/admin/cms', icon: FileText, status: 'Coming next' },
 ];
 

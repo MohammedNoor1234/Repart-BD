@@ -82,23 +82,39 @@ export function CartDrawer() {
                       className="rounded-2xl border border-[#E8E3DC] bg-white p-4"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#77736F]">
-                            {item.sku}
-                          </span>
-                          <Link
-                            href={`/parts/${item.slug}`}
-                            onClick={closeDrawer}
-                            className="mt-0.5 block truncate text-sm font-medium text-[#171717] hover:text-[#A83D42]"
-                          >
-                            {item.name}
-                          </Link>
-                          <div className="mt-2">
-                            <ConditionBadge
-                              grade={item.conditionGrade}
-                              testStatus={item.testStatus}
-                              compact
-                            />
+                        <div className="flex min-w-0 items-start gap-3">
+                          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]">
+                            {item.primaryImageUrl ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={item.primaryImageUrl}
+                                alt={item.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center font-mono text-[8px] text-[#77736F]">
+                                PART
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#77736F]">
+                              {item.sku}
+                            </span>
+                            <Link
+                              href={`/parts/${item.slug}`}
+                              onClick={closeDrawer}
+                              className="mt-0.5 block truncate text-sm font-medium text-[#171717] hover:text-[#A83D42]"
+                            >
+                              {item.name}
+                            </Link>
+                            <div className="mt-2">
+                              <ConditionBadge
+                                grade={item.conditionGrade}
+                                testStatus={item.testStatus}
+                                compact
+                              />
+                            </div>
                           </div>
                         </div>
                         <button
@@ -162,12 +178,19 @@ export function CartDrawer() {
                 </p>
                 <div className="mt-4 grid grid-cols-1 gap-2">
                   <Link
-                    href="/cart"
+                    href="/checkout"
                     onClick={closeDrawer}
                     className="flex items-center justify-center gap-2 rounded-full bg-[#A83D42] py-3 text-xs font-medium text-white transition-colors hover:bg-[#8E2F34]"
                   >
-                    <span>Review Cart &amp; Shipping</span>
+                    <span>Proceed to Checkout</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/cart"
+                    onClick={closeDrawer}
+                    className="flex items-center justify-center rounded-full border border-[#E8E3DC] bg-[#F8F6F2] py-2 text-xs font-medium text-[#171717] hover:border-[#171717]"
+                  >
+                    View Full Cart
                   </Link>
                 </div>
               </div>

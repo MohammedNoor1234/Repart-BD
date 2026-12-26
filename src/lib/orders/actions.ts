@@ -1,0 +1,664 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { isServiceRoleConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+import { getServerAuthContext } from '@/lib/auth/session';
+import { canTransitionOrderStatus } from '@/lib/domain/status';
+import { validateRefundAmount } from '@/lib/domain/pricing';
+import type { OrderStatus } from '@/types/domain';
+import {
+  cancelOrderSchema,
+  decideRefundSchema,
+  normalizeCartItemsForOrder,
+  placeOrderSchema,
+  requestRefundSchema,
+  updateOrderStatusSchema,
+  updatePaymentStatusSchema,
+  updateShipmentSchema,
+} from './validation';
+import { generateOrderNumber } from './order-number';
+import { getLiveProductsForCart, type LiveCartValidationItem } from './queries';
+
+export interface OrderActionState {
+  status: 'idle' | 'error' | 'success';
+  message?: string;
+  orderId?: string;
+  orderNumber?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+function fieldErrorsFromZod(issues: { path: (string | number)[]; message: string }[]) {
+  const out: Record<string, string> = {};
+  for (const issue of issues) {
+    const k = String(issue.path[0] ?? 'form');
+    if (!out[k]) out[k] = issue.message;
+  }
+  return out;
+}
+
+async function notifyAndAudit(params: {
+  actorId: string;
+  auditAction: string;
+  entityType: string;
+  entityId: string;
+  oldValues?: Record<string, unknown> | null;
+  newValues?: Record<string, unknown> | null;
+  notifyUserId?: string | null;
+  notifyTitle?: string;
+  notifyBody?: string;
+  notifyEvent?: string;
+}) {
+  if (!isServiceRoleConfigured()) return;
+  try {
+    const admin = createAdminSupabaseClient();
+    const ops: PromiseLike<unknown>[] = [
+      admin.from('audit_logs').insert({
+        actor_id: params.actorId,
+        action: params.auditAction,
+        entity_type: params.entityType,
+        entity_id: params.entityId,
+        old_values: params.oldValues ?? null,
+        new_values: params.newValues ?? null,
+      }),
+    ];
+    if (params.notifyUserId && params.notifyTitle && params.notifyBody) {
+      ops.push(
+        admin.from('notifications').insert({
+          user_id: params.notifyUserId,
+          title: params.notifyTitle,
+          body: params.notifyBody,
+          event_type: params.notifyEvent ?? 'order_updated',
+          entity_type: params.entityType,
+          entity_id: params.entityId,
+        })
+      );
+    }
+    await Promise.all(ops);
+  } catch (err) {
+    console.error('Order notification/audit write failed:', err);
+  }
+}
+
+function revalidateOrderPaths(orderId?: string) {
+  revalidatePath('/dashboard');
+  revalidatePath('/admin');
+  revalidatePath('/admin/orders');
+  revalidatePath('/admin/refunds');
+  revalidatePath('/admin/inventory');
+  revalidatePath('/admin/products');
+  revalidatePath('/parts');
+  revalidatePath('/');
+  if (orderId) {
+    revalidatePath(`/orders/${orderId}`);
+    revalidatePath(`/admin/orders/${orderId}`);
+  }
+}
+
+export async function revalidateCartAction(
+  productIds: string[]
+): Promise<LiveCartValidationItem[]> {
+  return getLiveProductsForCart(productIds);
+}
+
+export async function placeOrderAction(
+  _prevState: OrderActionState,
+  formData: FormData
+): Promise<OrderActionState> {
+  if (!isSupabaseConfigured()) {
+    return { status: 'error', message: 'Supabase is not configured.' };
+  }
+  const auth = await getServerAuthContext();
+  if (!auth.userId) {
+    return { status: 'error', message: 'Please sign in before placing an order.' };
+  }
+
+  let parsedItems: unknown = [];
+  try {
+    parsedItems = JSON.parse(String(formData.get('itemsJson') ?? '[]'));
+  } catch {
+    return { status: 'error', message: 'Invalid cart payload.' };
+  }
+
+  const parsed = placeOrderSchema.safeParse({
+    customerName: formData.get('customerName'),
+    customerPhone: formData.get('customerPhone'),
+    customerEmail: String(formData.get('customerEmail') ?? ''),
+    division: formData.get('division'),
+    district: formData.get('district'),
+    area: formData.get('area'),
+    streetAddress: formData.get('streetAddress'),
+    postalCode: String(formData.get('postalCode') ?? ''),
+    deliveryInstructions: String(formData.get('deliveryInstructions') ?? ''),
+    paymentMethod: formData.get('paymentMethod'),
+    manualReference: String(formData.get('manualReference') ?? ''),
+    policyAccepted: formData.get('policyAccepted') === 'on',
+    items: parsedItems,
+  });
+
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: 'Please review the highlighted checkout fields.',
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
+    };
+  }
+
+  const d = parsed.data;
+  const normalizedItems = normalizeCartItemsForOrder(d.items);
+
+  // Server passes ONLY product_id + quantity; create_order_atomic() calculates authoritative
+  // prices, shipping fee (from site_settings), total, locks stock FOR UPDATE, and sets status='pending_confirmation'
+  const supabase = await createServerSupabaseClient();
+  const shippingAddress = {
+    division: d.division,
+    district: d.district,
+    area: d.area,
+    street_address: d.streetAddress,
+    postal_code: d.postalCode || '',
+  };
+  const policySnapshot = {
+    accepted_at: new Date().toISOString(),
+    payment_method: d.paymentMethod,
+    note: 'Testing warranty & return eligibility disclosed per item.',
+  };
+
+  const rpcItems = normalizedItems.map((i) => ({
+    product_id: i.productId,
+    quantity: i.quantity,
+  }));
+
+  let orderId: string | null = null;
+  let orderNumber = '';
+  let lastError: string | null = null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    orderNumber = generateOrderNumber();
+    const { data, error } = await supabase.rpc('create_order_atomic', {
+      p_order_number: orderNumber,
+      p_customer_name: d.customerName,
+      p_customer_phone: d.customerPhone,
+      p_customer_email: d.customerEmail || auth.email || null,
+      p_shipping_address: shippingAddress,
+      p_delivery_method: d.paymentMethod === 'cash_pickup' ? 'hub_pickup' : 'standard_courier',
+      p_delivery_instructions: d.deliveryInstructions || '',
+      p_payment_method: d.paymentMethod,
+      p_policy_snapshot: policySnapshot,
+      p_items: rpcItems,
+      p_manual_reference:
+        ['manual_bkash', 'manual_nagad', 'manual_bank_transfer'].includes(d.paymentMethod)
+          ? d.manualReference || null
+          : null,
+    });
+
+    if (!error && data) {
+      orderId = String(data);
+      break;
+    }
+    lastError = error?.message ?? 'Order creation failed.';
+    if (!/unique|duplicate/i.test(lastError)) {
+      break;
+    }
+  }
+
+  if (!orderId) {
+    return {
+      status: 'error',
+      message: lastError ?? 'Could not place your order. Please verify stock and try again.',
+    };
+  }
+
+  await notifyAndAudit({
+    actorId: auth.userId,
+    auditAction: 'order_placed',
+    entityType: 'order',
+    entityId: orderId,
+    newValues: { order_number: orderNumber, payment_method: d.paymentMethod },
+    notifyUserId: auth.userId,
+    notifyTitle: `Order ${orderNumber} received`,
+    notifyBody:
+      d.paymentMethod === 'cash_on_delivery'
+        ? 'Your Cash on Delivery order is pending staff confirmation. Payment remains unpaid until delivery.'
+        : 'Your order is pending confirmation and manual payment verification.',
+    notifyEvent: 'order_placed',
+  });
+
+  revalidateOrderPaths(orderId);
+  return {
+    status: 'success',
+    orderId,
+    orderNumber,
+    message: `Order ${orderNumber} placed successfully.`,
+  };
+}
+
+export async function cancelOrderAction(
+  _prevState: OrderActionState,
+  formData: FormData
+): Promise<OrderActionState> {
+  if (!isSupabaseConfigured()) return { status: 'error', message: 'Supabase not configured.' };
+  const auth = await getServerAuthContext();
+  if (!auth.userId) return { status: 'error', message: 'Authentication required.' };
+
+  const parsed = cancelOrderSchema.safeParse({
+    orderId: formData.get('orderId'),
+    reason: formData.get('reason'),
+  });
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: 'Provide a short cancellation reason (at least 3 characters).',
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc('cancel_order_atomic', {
+    p_order_id: parsed.data.orderId,
+    p_reason: parsed.data.reason,
+  });
+
+  if (error) {
+    const missing = /could not find the function|does not exist/i.test(error.message);
+    return {
+      status: 'error',
+      message: missing
+        ? 'Apply supabase/migrations/0007_orders_cancellation_refunds_hardening.sql in Supabase SQL Editor first.'
+        : error.message,
+    };
+  }
+
+  await notifyAndAudit({
+    actorId: auth.userId,
+    auditAction: 'order_cancelled',
+    entityType: 'order',
+    entityId: parsed.data.orderId,
+    newValues: { reason: parsed.data.reason, by_staff: auth.isStaff },
+  });
+
+  revalidateOrderPaths(parsed.data.orderId);
+  return {
+    status: 'success',
+    message: 'Order cancelled and deducted stock restored safely.',
+  };
+}
+
+export async function updateOrderStatusAction(
+  _prevState: OrderActionState,
+  formData: FormData
+): Promise<OrderActionState> {
+  const auth = await getServerAuthContext();
+  if (!auth.userId || !auth.isStaff) {
+    return { status: 'error', message: 'Unauthorized: staff privileges required.' };
+  }
+
+  const parsed = updateOrderStatusSchema.safeParse({
+    orderId: formData.get('orderId'),
+    toStatus: formData.get('toStatus'),
+    note: String(formData.get('note') ?? ''),
+  });
+  if (!parsed.success) {
+    return { status: 'error', message: 'Invalid order status update.' };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: order } = await supabase
+    .from('orders')
+    .select('id, order_number, user_id, status')
+    .eq('id', parsed.data.orderId)
+    .maybeSingle();
+
+  if (!order) return { status: 'error', message: 'Order not found.' };
+
+  if (parsed.data.toStatus === 'cancelled') {
+    const { error } = await supabase.rpc('cancel_order_atomic', {
+      p_order_id: order.id,
+      p_reason: parsed.data.note || 'Cancelled by staff',
+    });
+    if (error) return { status: 'error', message: error.message };
+
+    await notifyAndAudit({
+      actorId: auth.userId,
+      auditAction: 'order_cancelled_by_staff',
+      entityType: 'order',
+      entityId: order.id,
+      oldValues: { status: order.status },
+      newValues: { status: 'cancelled', note: parsed.data.note || '' },
+      notifyUserId: order.user_id,
+      notifyTitle: `Order ${order.order_number} cancelled`,
+      notifyBody: `Your order was cancelled.${parsed.data.note ? ` Reason: ${parsed.data.note}` : ''}`,
+      notifyEvent: 'order_cancelled',
+    });
+
+    revalidateOrderPaths(order.id);
+    return { status: 'success', message: 'Order cancelled and stock restored atomically.' };
+  }
+
+  if (!canTransitionOrderStatus(order.status as OrderStatus, parsed.data.toStatus)) {
+    return {
+      status: 'error',
+      message: `Invalid order transition: ${order.status} → ${parsed.data.toStatus}.`,
+    };
+  }
+
+  const { error } = await supabase
+    .from('orders')
+    .update({ status: parsed.data.toStatus })
+    .eq('id', order.id);
+  if (error) return { status: 'error', message: error.message };
+
+  if (isServiceRoleConfigured()) {
+    const admin = createAdminSupabaseClient();
+    await admin.from('order_status_history').insert({
+      order_id: order.id,
+      from_status: order.status,
+      to_status: parsed.data.toStatus,
+      note: parsed.data.note || `Updated to ${parsed.data.toStatus} by staff.`,
+      changed_by: auth.userId,
+    });
+  }
+
+  await notifyAndAudit({
+    actorId: auth.userId,
+    auditAction: 'order_status_updated',
+    entityType: 'order',
+    entityId: order.id,
+    oldValues: { status: order.status },
+    newValues: { status: parsed.data.toStatus, note: parsed.data.note || '' },
+    notifyUserId: order.user_id,
+    notifyTitle: `Order ${order.order_number}: ${parsed.data.toStatus.replace(/_/g, ' ')}`,
+    notifyBody:
+      parsed.data.note ||
+      `Your order status is now ${parsed.data.toStatus.replace(/_/g, ' ')}.`,
+    notifyEvent: 'order_status_changed',
+  });
+
+  revalidateOrderPaths(order.id);
+  return { status: 'success', message: `Order status updated to ${parsed.data.toStatus}.` };
+}
+
+export async function updatePaymentStatusAction(
+  _prevState: OrderActionState,
+  formData: FormData
+): Promise<OrderActionState> {
+  const auth = await getServerAuthContext();
+  if (!auth.userId || !auth.isStaff) {
+    return { status: 'error', message: 'Unauthorized: staff privileges required.' };
+  }
+
+  const parsed = updatePaymentStatusSchema.safeParse({
+    paymentId: formData.get('paymentId'),
+    orderId: formData.get('orderId'),
+    status: formData.get('status'),
+    manualReference: String(formData.get('manualReference') ?? ''),
+    notes: String(formData.get('notes') ?? ''),
+  });
+  if (!parsed.success) {
+    return { status: 'error', message: 'Invalid payment update input.' };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: existing } = await supabase
+    .from('payments')
+    .select('id, order_id, status, amount_bdt, manual_reference')
+    .eq('id', parsed.data.paymentId)
+    .maybeSingle();
+
+  if (!existing) return { status: 'error', message: 'Payment record not found.' };
+
+  const updates: Record<string, unknown> = {
+    status: parsed.data.status,
+    notes: parsed.data.notes ?? '',
+    verified_by: auth.userId,
+  };
+  if (parsed.data.manualReference) {
+    updates.manual_reference = parsed.data.manualReference;
+  }
+  if (parsed.data.status === 'paid' && existing.status !== 'paid') {
+    updates.paid_at = new Date().toISOString();
+  }
+
+  const { error } = await supabase
+    .from('payments')
+    .update(updates)
+    .eq('id', existing.id);
+  if (error) return { status: 'error', message: error.message };
+
+  await notifyAndAudit({
+    actorId: auth.userId,
+    auditAction: 'payment_status_updated',
+    entityType: 'order',
+    entityId: parsed.data.orderId,
+    oldValues: { status: existing.status },
+    newValues: {
+      payment_id: existing.id,
+      status: parsed.data.status,
+      manual_reference: parsed.data.manualReference || existing.manual_reference,
+    },
+  });
+
+  revalidateOrderPaths(parsed.data.orderId);
+  return { status: 'success', message: `Payment status saved as "${parsed.data.status}".` };
+}
+
+export async function updateShipmentAction(
+  _prevState: OrderActionState,
+  formData: FormData
+): Promise<OrderActionState> {
+  const auth = await getServerAuthContext();
+  if (!auth.userId || !auth.isStaff) {
+    return { status: 'error', message: 'Unauthorized: staff privileges required.' };
+  }
+
+  const parsed = updateShipmentSchema.safeParse({
+    shipmentId: formData.get('shipmentId'),
+    orderId: formData.get('orderId'),
+    courierName: String(formData.get('courierName') ?? ''),
+    trackingNumber: String(formData.get('trackingNumber') ?? ''),
+    status: formData.get('status'),
+    notes: String(formData.get('notes') ?? ''),
+  });
+  if (!parsed.success) {
+    return { status: 'error', message: 'Invalid shipment update input.' };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const updates: Record<string, unknown> = {
+    courier_name: parsed.data.courierName ?? '',
+    tracking_number: parsed.data.trackingNumber ?? '',
+    status: parsed.data.status,
+    notes: parsed.data.notes ?? '',
+    updated_by: auth.userId,
+  };
+  if (parsed.data.status === 'dispatched') {
+    updates.dispatched_at = new Date().toISOString();
+  } else if (parsed.data.status === 'delivered') {
+    updates.delivered_at = new Date().toISOString();
+  }
+
+  const { error } = await supabase
+    .from('shipments')
+    .update(updates)
+    .eq('id', parsed.data.shipmentId);
+  if (error) return { status: 'error', message: error.message };
+
+  await notifyAndAudit({
+    actorId: auth.userId,
+    auditAction: 'shipment_updated',
+    entityType: 'order',
+    entityId: parsed.data.orderId,
+    newValues: {
+      courier: parsed.data.courierName,
+      tracking: parsed.data.trackingNumber,
+      status: parsed.data.status,
+    },
+  });
+
+  revalidateOrderPaths(parsed.data.orderId);
+  return { status: 'success', message: 'Shipment tracking updated.' };
+}
+
+export async function requestRefundAction(
+  _prevState: OrderActionState,
+  formData: FormData
+): Promise<OrderActionState> {
+  const auth = await getServerAuthContext();
+  if (!auth.userId) return { status: 'error', message: 'Please sign in to request a refund.' };
+
+  const parsed = requestRefundSchema.safeParse({
+    orderId: formData.get('orderId'),
+    reasonCategory: formData.get('reasonCategory'),
+    customerNotes: formData.get('customerNotes'),
+    requestedAmountBdt: Number(formData.get('requestedAmountBdt')),
+  });
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: 'Please complete all refund request fields.',
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: order } = await supabase
+    .from('orders')
+    .select('id, user_id, order_number, payments(amount_bdt, status)')
+    .eq('id', parsed.data.orderId)
+    .maybeSingle();
+
+  if (!order || order.user_id !== auth.userId) {
+    return { status: 'error', message: 'Order not found or unauthorized.' };
+  }
+
+  const paidTotal = ((order.payments ?? []) as { amount_bdt: number | string; status: string }[])
+    .filter((p) => p.status === 'paid')
+    .reduce((sum, p) => sum + Number(p.amount_bdt ?? 0), 0);
+
+  if (paidTotal <= 0) {
+    return {
+      status: 'error',
+      message:
+        'No verified paid payment exists on this order yet. Unpaid COD orders should be cancelled instead of refunded.',
+    };
+  }
+
+  const check = validateRefundAmount(parsed.data.requestedAmountBdt, paidTotal);
+  if (!check.valid) {
+    return { status: 'error', message: check.reason };
+  }
+
+  const { data: created, error } = await supabase
+    .from('refunds')
+    .insert({
+      order_id: order.id,
+      requested_by: auth.userId,
+      reason_category: parsed.data.reasonCategory,
+      customer_notes: parsed.data.customerNotes,
+      eligible_max_bdt: paidTotal,
+      requested_amount_bdt: parsed.data.requestedAmountBdt,
+      status: 'requested',
+    })
+    .select('id')
+    .single();
+
+  if (error) return { status: 'error', message: error.message };
+
+  await notifyAndAudit({
+    actorId: auth.userId,
+    auditAction: 'refund_requested',
+    entityType: 'refund',
+    entityId: created.id,
+    newValues: {
+      order_id: order.id,
+      requested_amount_bdt: parsed.data.requestedAmountBdt,
+      reason: parsed.data.reasonCategory,
+    },
+  });
+
+  revalidateOrderPaths(order.id);
+  return { status: 'success', message: 'Refund claim submitted for administrator review.' };
+}
+
+export async function decideRefundAction(
+  _prevState: OrderActionState,
+  formData: FormData
+): Promise<OrderActionState> {
+  const auth = await getServerAuthContext();
+  if (!auth.userId || !auth.isAdmin) {
+    return { status: 'error', message: 'Unauthorized: admin privileges required to decide refunds.' };
+  }
+
+  const rawApproved = String(formData.get('approvedAmountBdt') ?? '').trim();
+  const parsed = decideRefundSchema.safeParse({
+    refundId: formData.get('refundId'),
+    status: formData.get('status'),
+    approvedAmountBdt: rawApproved === '' ? null : Number(rawApproved),
+    shippingResponsibility: formData.get('shippingResponsibility'),
+    adminNotes: String(formData.get('adminNotes') ?? ''),
+  });
+  if (!parsed.success) {
+    return { status: 'error', message: 'Invalid refund decision input.' };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: refund } = await supabase
+    .from('refunds')
+    .select('id, order_id, requested_by, status, eligible_max_bdt, requested_amount_bdt, orders(order_number, payments(amount_bdt, status))')
+    .eq('id', parsed.data.refundId)
+    .maybeSingle();
+
+  if (!refund) return { status: 'error', message: 'Refund claim not found.' };
+
+  const order = (Array.isArray(refund.orders) ? refund.orders[0] : refund.orders) as {
+    order_number?: string;
+    payments?: { amount_bdt: number | string; status: string }[];
+  } | null;
+  const paidTotal = (order?.payments ?? [])
+    .filter((p) => p.status === 'paid')
+    .reduce((sum, p) => sum + Number(p.amount_bdt ?? 0), 0);
+
+  if (parsed.data.status === 'refunded' && paidTotal <= 0) {
+    return {
+      status: 'error',
+      message: 'Blocked: cannot mark a refund as paid when no verified payment exists for this order.',
+    };
+  }
+
+  const updates: Record<string, unknown> = {
+    status: parsed.data.status,
+    approved_amount_bdt: parsed.data.approvedAmountBdt,
+    shipping_responsibility: parsed.data.shippingResponsibility,
+    admin_notes: parsed.data.adminNotes ?? '',
+    decided_by: auth.userId,
+    decided_at: new Date().toISOString(),
+  };
+  if (parsed.data.status === 'refunded') {
+    updates.refunded_at = new Date().toISOString();
+  }
+
+  const { error } = await supabase
+    .from('refunds')
+    .update(updates)
+    .eq('id', refund.id);
+  if (error) return { status: 'error', message: error.message };
+
+  await notifyAndAudit({
+    actorId: auth.userId,
+    auditAction: `refund_${parsed.data.status}`,
+    entityType: 'refund',
+    entityId: refund.id,
+    oldValues: { status: refund.status },
+    newValues: {
+      status: parsed.data.status,
+      approved_amount_bdt: parsed.data.approvedAmountBdt,
+      admin_notes: parsed.data.adminNotes ?? '',
+    },
+    notifyUserId: refund.requested_by,
+    notifyTitle: `Refund update (${order?.order_number ?? 'Order'})`,
+    notifyBody: `Your refund claim status was updated to ${parsed.data.status.replace(/_/g, ' ')}.`,
+    notifyEvent: 'refund_updated',
+  });
+
+  revalidateOrderPaths(refund.order_id);
+  return { status: 'success', message: `Refund updated to "${parsed.data.status.replace(/_/g, ' ')}".` };
+}

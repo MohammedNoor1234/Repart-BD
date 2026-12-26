@@ -8,6 +8,7 @@ import {
 } from '@/components/dashboard/DashboardClient';
 import { requireAuthenticatedUser } from '@/lib/auth/session';
 import { getCustomerBuybacks, getCustomerNotifications } from '@/lib/buyback/queries';
+import { getCustomerOrders } from '@/lib/orders/queries';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -64,7 +65,7 @@ export default async function DashboardPage() {
   const supabase = await createServerSupabaseClient();
   const userId = auth.userId!;
 
-  const [addressesRes, buybacksList, ordersRes, refundsRes, partReqRes, notificationsList] =
+  const [addressesRes, buybacksList, ordersList, refundsRes, partReqRes, notificationsList] =
     await Promise.all([
       supabase
         .from('addresses')
@@ -75,10 +76,7 @@ export default async function DashboardPage() {
         .order('is_default', { ascending: false })
         .order('created_at', { ascending: false }),
       getCustomerBuybacks(userId),
-      supabase
-        .from('orders')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', userId),
+      getCustomerOrders(userId),
       supabase
         .from('refunds')
         .select('id', { count: 'exact', head: true })
@@ -105,7 +103,7 @@ export default async function DashboardPage() {
 
   const counts: DashboardCounts = {
     buybacks: buybacksList.length,
-    orders: ordersRes.count ?? 0,
+    orders: ordersList.length,
     refunds: refundsRes.count ?? 0,
     partRequests: partReqRes.count ?? 0,
     unreadNotifications: notificationsList.filter((n) => !n.is_read).length,
@@ -129,6 +127,15 @@ export default async function DashboardPage() {
       addresses={addresses}
       counts={counts}
       buybacks={buybacksList}
+      orders={ordersList.map((o) => ({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        status: o.status,
+        totalBdt: o.totalBdt,
+        itemCount: o.itemCount,
+        paymentStatus: o.paymentStatus,
+        createdAt: o.createdAt,
+      }))}
       notifications={notificationsList.map((n) => ({
         id: n.id,
         title: n.title,

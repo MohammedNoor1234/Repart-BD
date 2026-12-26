@@ -59,6 +59,16 @@ interface DashboardNotification {
   createdAt: string;
 }
 
+interface DashboardOrderSummary {
+  id: string;
+  orderNumber: string;
+  status: string;
+  totalBdt: number;
+  itemCount: number;
+  paymentStatus: string | null;
+  createdAt: string;
+}
+
 interface DashboardClientProps {
   profile: ProfileSummary;
   roles: AppRole[];
@@ -66,6 +76,7 @@ interface DashboardClientProps {
   addresses: SavedAddress[];
   counts: DashboardCounts;
   buybacks?: BuybackListRow[];
+  orders?: DashboardOrderSummary[];
   notifications?: DashboardNotification[];
 }
 
@@ -89,6 +100,7 @@ export function DashboardClient({
   addresses,
   counts,
   buybacks = [],
+  orders = [],
   notifications = [],
 }: DashboardClientProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
@@ -492,13 +504,51 @@ export function DashboardClient({
           )}
 
           {activeTab === 'orders' && (
-            <EmptyModulePanel
-              title="Orders, Shipments & Refunds"
-              count={counts.orders}
-              description="Atomic checkout orders, manual bKash/Nagad/COD reference tracking, and audited refund requests arrive in Milestone 5."
-              href="/cart"
-              cta="Open Guest Cart"
-            />
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-serif text-2xl text-[#171717]">Your Orders &amp; Refunds</h2>
+                <Link
+                  href="/parts"
+                  className="rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white hover:bg-[#8E2F34]"
+                >
+                  Browse Spare Parts
+                </Link>
+              </div>
+              {orders.length === 0 ? (
+                <div className="rounded-2xl border border-[#E8E3DC] bg-white p-8 text-xs text-[#77736F]">
+                  You have not placed any orders yet. Add parts from the marketplace and proceed to checkout.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E8E3DC] rounded-2xl border border-[#E8E3DC] bg-white">
+                  {orders.map((o) => (
+                    <div
+                      key={o.id}
+                      className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs"
+                    >
+                      <div>
+                        <span className="font-mono text-[10.5px] font-semibold text-[#A83D42]">
+                          {o.orderNumber}
+                        </span>
+                        <p className="mt-0.5 font-medium text-[#171717]">
+                          {o.itemCount} unit(s) · {formatBdt(o.totalBdt)}
+                        </p>
+                        <p className="text-[11px] text-[#77736F]">
+                          Status: {o.status.replace(/_/g, ' ')} · Payment:{' '}
+                          {o.paymentStatus ?? 'pending'} ·{' '}
+                          {new Date(o.createdAt).toLocaleDateString('en-BD')}
+                        </p>
+                      </div>
+                      <Link
+                        href={`/orders/${o.id}`}
+                        className="rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-3.5 py-1.5 font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
+                      >
+                        View Details
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
 
           {activeTab === 'notifications' && (
@@ -567,38 +617,6 @@ function QuickActionCard({
         className="mt-4 inline-flex text-xs font-medium text-[#A83D42] hover:underline"
       >
         {cta} &rarr;
-      </Link>
-    </div>
-  );
-}
-
-function EmptyModulePanel({
-  title,
-  count,
-  description,
-  href,
-  cta,
-}: {
-  title: string;
-  count: number;
-  description: string;
-  href: string;
-  cta: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-[#E8E3DC] bg-white p-8">
-      <div className="flex items-center justify-between">
-        <h2 className="font-serif text-2xl text-[#171717]">{title}</h2>
-        <span className="rounded-full bg-[#F8F6F2] px-3 py-1 font-mono text-xs text-[#77736F]">
-          {count} record(s)
-        </span>
-      </div>
-      <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#77736F]">{description}</p>
-      <Link
-        href={href}
-        className="mt-5 inline-flex rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-4 py-2 text-xs font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
-      >
-        {cta}
       </Link>
     </div>
   );

@@ -20,6 +20,8 @@ export interface GuestCartItem {
   stockQty: number;
   conditionGrade: ConditionGrade;
   testStatus: TestStatus;
+  primaryImageUrl?: string | null;
+  available?: boolean;
   quantity: number;
 }
 
@@ -34,6 +36,16 @@ interface CartContextValue {
   updateQuantity: (productId: string, quantity: number) => void;
   removeItem: (productId: string) => void;
   clearCart: () => void;
+  syncFromLiveCatalog: (
+    liveItems: {
+      productId: string;
+      name: string;
+      priceBdt: number;
+      stockQty: number;
+      available: boolean;
+      primaryImageUrl: string | null;
+    }[]
+  ) => void;
 }
 
 const STORAGE_KEY = 'repart_bd_guest_cart_v1';
@@ -76,7 +88,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (existing) {
         const nextQty = Math.min(product.stockQty, existing.quantity + quantity);
         return prev.map((i) =>
-          i.productId === product.id ? { ...i, quantity: nextQty, stockQty: product.stockQty } : i
+          i.productId === product.id
+            ? {
+                ...i,
+                quantity: nextQty,
+                stockQty: product.stockQty,
+                priceBdt: product.priceBdt,
+                primaryImageUrl: product.primaryImageUrl,
+                available: product.stockQty > 0,
+              }
+            : i
         );
       }
       return [
@@ -90,6 +111,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
           stockQty: product.stockQty,
           conditionGrade: product.conditionGrade,
           testStatus: product.testStatus,
+          primaryImageUrl: product.primaryImageUrl,
+          available: product.stockQty > 0,
           quantity: Math.min(product.stockQty, Math.max(1, quantity)),
         },
       ];
@@ -118,6 +141,38 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems([]);
   }, []);
 
+  const syncFromLiveCatalog = useCallback(
+    (
+      liveItems: {
+        productId: string;
+        name: string;
+        priceBdt: number;
+        stockQty: number;
+        available: boolean;
+        primaryImageUrl: string | null;
+      }[]
+    ) => {
+      const map = new Map(liveItems.map((l) => [l.productId, l]));
+      setItems((prev) =>
+        prev.map((item) => {
+          const live = map.get(item.productId);
+          if (!live) {
+            return { ...item, stockQty: 0, available: false };
+          }
+          return {
+            ...item,
+            name: live.name,
+            priceBdt: live.priceBdt,
+            stockQty: live.stockQty,
+            available: live.available,
+            primaryImageUrl: live.primaryImageUrl,
+          };
+        })
+      );
+    },
+    []
+  );
+
   const value = useMemo<CartContextValue>(() => {
     const totalCount = items.reduce((sum, i) => sum + i.quantity, 0);
     const subtotalPaisa = items.reduce((sum, i) => sum + Math.round(i.priceBdt * 100) * i.quantity, 0);
@@ -132,8 +187,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       updateQuantity,
       removeItem,
       clearCart,
+      syncFromLiveCatalog,
     };
-  }, [items, isOpen, addItem, updateQuantity, removeItem, clearCart]);
+  }, [items, isOpen, addItem, updateQuantity, removeItem, clearCart, syncFromLiveCatalog]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

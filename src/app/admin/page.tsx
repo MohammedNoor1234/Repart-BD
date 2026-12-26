@@ -140,8 +140,8 @@ ON CONFLICT (user_id, role) DO NOTHING;`}
                   Orders, Payments, Shipments &amp; Refunds
                 </Link>
               </td>
-              <td className="px-4 py-3 text-[#77736F]">Dedicated status page</td>
-              <td className="px-4 py-3 text-right font-mono text-[10.5px] text-[#77736F]">Coming next</td>
+              <td className="px-4 py-3 text-[#77736F]">Phase 6</td>
+              <td className="px-4 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
             </tr>
             <tr>
               <td className="px-4 py-3 font-medium text-[#171717]">
