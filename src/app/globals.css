@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  /* Final Locked RePart BD Palette */
+  --color-ivory: #F8F6F2;
+  --color-surface: #FFFFFF;
+  --color-charcoal: #171717;
+  --color-soft-black: #242323;
+  --color-brand-red: #A83D42;
+  --color-brand-red-soft: #C65B60;
+  --color-sage: #849B83;
+  --color-stone: #E8E3DC;
+  --color-muted: #77736F;
+
+  /* Editorial Typography System */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #F8F6F2;
+    color: #171717;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #F8F6F2;
+    color: #171717;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: #A83D42;
+    color: #FFFFFF;
+  }
+}
+
+/* Subtle architectural blueprint grid for editorial hero & sections */
+.repart-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(23, 23, 23, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 23, 23, 0.04) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* Selective Liquid Glass Material Utilities */
+.glass-nav {
+  background-color: rgba(248, 246, 242, 0.78);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border-bottom: 1px solid rgba(23, 23, 23, 0.08);
+}
+
+.glass-panel {
+  background-color: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 10px 30px rgba(23, 23, 23, 0.055),
+    0 0 0 1px rgba(23, 23, 23, 0.06);
+}
+
+.glass-floating-card {
+  background-color: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 1) inset,
+    0 14px 36px rgba(23, 23, 23, 0.08),
+    0 0 0 1px rgba(23, 23, 23, 0.07);
+}
+
+.glass-pill {
+  background-color: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(23, 23, 23, 0.09);
+  box-shadow: 0 2px 10px rgba(23, 23, 23, 0.035);
+}
+
+.editorial-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E8E3DC;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(23, 23, 23, 0.025);
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.editorial-card:hover {
+  border-color: rgba(168, 61, 66, 0.32);
+  box-shadow: 0 14px 34px rgba(23, 23, 23, 0.065);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .editorial-card,
+  .editorial-card:hover {
+    transition: none;
+    transform: none;
+  }
+}

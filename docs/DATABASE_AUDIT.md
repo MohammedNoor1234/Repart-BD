@@ -1,0 +1,95 @@
+# RePart BD — Database Schema Correctness Audit
+
+**Scope Audited:**
+1. Project Requirements ([`README.md`](../README.md), [`docs/SRS_AND_ROADMAP.md`](./SRS_AND_ROADMAP.md), [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md))
+2. SQL Migrations ([`0001_initial_schema.sql`](../supabase/migrations/0001_initial_schema.sql), [`0002_rls_and_storage.sql`](../supabase/migrations/0002_rls_and_storage.sql), [`0003_atomic_rpc_and_bootstrap.sql`](../supabase/migrations/0003_atomic_rpc_and_bootstrap.sql))
+3. Modular DBML ([`docs/ERD_MODULAR.dbml`](./ERD_MODULAR.dbml))
+4. Short Table Guide ([`docs/DATABASE_TABLE_GUIDE.md`](./DATABASE_TABLE_GUIDE.md))
+5. Exported ER Diagrams ([`docs/diagrams/`](./diagrams/) — `00_module_overview` through `06_admin_and_website_management` and [`docs/ERD_MODULAR.md`](./ERD_MODULAR.md))
+
+**Audit Method:** Automated cross-check of SQL DDL against DBML, Table Guide, and SVGs, plus manual schema, constraint, RLS, and workflow inspection. **No schema, migration, diagram, or application files were modified during this audit.** *(Note: Migrations have not yet been executed against a live Supabase PostgreSQL instance.)*
+
+---
+
+## 1. Checklist Verification Against Audit Questions
+
+| Audit Question | Result | Findings |
+| --- | --- | --- |
+| Every SQL table in DBML & ER diagrams? | **Yes (38/38)** | All 37 `public` tables + `auth.users` match across SQL, `ERD_MODULAR.dbml`, `DATABASE_TABLE_GUIDE.md`, and all 7 SVGs/PNGs. |
+| All PKs and FKs correct? | **Yes (60/60)** | All 38 PKs, all columns, and all 60 explicit FKs (`ON DELETE` rules & nullability) match `0001_initial_schema.sql` with 0 missing or extra columns/refs. |
+| Relationships & cardinalities accurate? | **Yes in SQL/DBML; minor label count bug in Overview** | DBML `Ref:` operators (`-` vs `>`) and module SVGs match SQL constraints. However, `00_module_overview.svg`, `ERD_MODULAR.md`, and `DATABASE_TABLE_GUIDE.md` misstate some cross-module FK summary counts (detailed in Section D). |
+| Any important relationships missing? | **Yes** | Missing FK/constraints on `shipments` (no XOR check or `refund_id` link), `quotation_decisions` (no composite FK to guarantee matching `buyback_request_id`), and `recovery_records` (no DB check against `buyback_requests.status`). |
+| Any required business entities missing? | **Minor** | No `refund_status_history` table (unlike buybacks and orders) and no `saved_views` / `wishlist` table mentioned in Week 2 roadmap. |
+| Returns/refunds workflow represented correctly? | **Partial** | `refunds` + `refund_items` model partial/item returns well, but `refund_items` lacks an RLS `INSERT` policy, lacks `UNIQUE(refund_id, order_item_id)`, lacks quantity-cap validation against `order_items.quantity`, and `refunds.eligible_max_bdt` can be client-supplied. |
+| Buyback quotations & decisions represented correctly? | **Partial** | `stage` (`initial`/`final`), `status`, and `1:0..1` `quotation_decisions` exist, but SQL does not prevent multiple active `pending` final quotations or decisions on expired/initial quotes. |
+| Can rejected buyback devices be prevented from entering inventory? | **No (App-only, NOT enforced in DB)** | `recovery_records.purchase_verified = TRUE` is only a self-asserted boolean `CHECK`. PostgreSQL does **not** verify `buyback_requests.status IN ('paid', 'recovered')` before allowing rows in `recovery_records`, `products.source_buyback_id`, or `inventory_movements.source_buyback_id`. |
+| Can recovered components be linked to source devices? | **Yes (Dual Path)** | Linked via `recovered_components -> recovery_records -> buyback_requests` and via `products.source_buyback_id` / `inventory_movements.source_buyback_id` (though `products.source_buyback_id` only holds one source device per SKU). |
+| Orders, payments, shipments & inventory represented correctly? | **Partial** | Core snapshot design and `create_order_atomic` / `adjust_inventory_atomic` are strong, but `create_order_atomic` omits `p_manual_reference` for bKash/Nagad/bank, trusts `p_delivery_fee_bdt`, and `orders` allows direct client `INSERT` via RLS. |
+| Customer & admin relationships properly represented? | **Yes (with minor gaps)** | `auth.users` ↔ `profiles` (`1:1`), separate `user_roles` (`RBAC`), and `is_staff()` / `is_admin()` helpers are clean; however, `account_status = 'suspended'` is not enforced in RLS or RPCs. |
+
+---
+
+## A. Confirmed Correct Elements
+
+1. **100% Schema-to-Documentation Parity (Tables, Columns, Keys):** Every one of the **37 `public` tables + `auth.users`** (38 entities), all **14 custom enums**, and all **60 explicit foreign keys** in `0001_initial_schema.sql` appear accurately in `docs/ERD_MODULAR.dbml`, `docs/DATABASE_TABLE_GUIDE.md`, and the 7 exported ER diagrams (`00`–`06`).
+2. **Financial & Grading Integrity:** All monetary amounts use `NUMERIC(12, 2)` with `>= 0` `CHECK` constraints, and `products` / `recovered_components` strictly separate `condition_grade` (`A`–`E`) from `test_status`.
+3. **Historical Immutability on Orders:** `orders` (`shipping_address_snapshot`, `policy_snapshot`) and `order_items` (`sku_snapshot`, `name_snapshot`, `condition_grade_snapshot`, `test_status_snapshot`, `unit_price_bdt`, `line_total_bdt`) prevent catalog edits from altering historical orders.
+4. **Role & Inspection Isolation:** Roles live in `user_roles` (not `profiles`), and `device_inspections` (containing `restricted_device_identifier`), `device_receipts`, `recovery_records`, `recovered_components`, and `inventory_movements` are locked to `is_staff()` via RLS in `0002_rls_and_storage.sql`.
+5. **Concurrency-Safe Stock Deduction:** `create_order_atomic` uses `SELECT ... FOR UPDATE` on `products`, verifies `status = 'published'` and `stock_qty >= qty`, and writes `inventory_movements` in the same transaction.
+
+---
+
+## B. Missing Requirements
+
+1. **DB-Level Enforcement of Purchase-Verified Recovery:** No trigger/constraint prevents `recovery_records` or `inventory_movements` from referencing a `buyback_requests` row whose `status` is `'offer_rejected'` or `'returned'`.
+2. **Customer Submission of Manual MFS Payment References:** `create_order_atomic` has no `p_manual_reference` parameter, and `payments` RLS only allows `is_staff()` to insert/update, leaving customers no SQL/RLS path to submit bKash/Nagad/bank transaction IDs at checkout.
+3. **Refund Line-Item Insertion Path & Status History:** `refund_items` has no `INSERT` RLS policy in `0002_rls_and_storage.sql` (neither customer nor staff via non-service client), and there is no `refund_status_history` table (unlike `buyback_status_history` and `order_status_history`).
+4. **Guest Buyback Tracking Lookup:** `buyback_requests.tracking_token_hash` exists, but RLS requires `user_id = auth.uid()` and no RPC/lookup mechanism exists for token-based tracking.
+5. **First-Admin Bootstrap SQL & Saved Views:** `0003_atomic_rpc_and_bootstrap.sql` omits any admin bootstrap routine despite its filename, and Week 2 roadmap's `"saved views"` in `/dashboard` has no backing table.
+6. **Bangla Localization Columns for Catalog/CMS:** `profiles.preferred_locale` supports `'bn'`, but catalog/CMS tables (`products`, `product_categories`, `faqs`, `content_pages`) store English-only text columns.
+
+---
+
+## C. Potential Database Design Problems
+
+1. **Critical — Direct Client `INSERT` Bypass on `orders`, `buyback_requests`, `buyback_status_history`, and `refunds` (`0002_rls_and_storage.sql`):**
+   - `orders` allows `INSERT WITH CHECK (user_id = auth.uid())`, letting an authenticated user bypass `create_order_atomic` and insert forged totals (`total_bdt = 0`) or arbitrary `status` (`'delivered'`).
+   - `buyback_requests` `INSERT` does not require `status = 'submitted'`.
+   - `buyback_status_history` `INSERT` lets owners insert arbitrary status transitions.
+   - `refunds` `INSERT` lets users supply `eligible_max_bdt` and `status` directly (e.g., inflating `eligible_max_bdt` or inserting `status = 'approved'`).
+2. **Critical — Client-Controlled Delivery Fee in `create_order_atomic` (`0003_atomic_rpc_and_bootstrap.sql`):** `p_delivery_fee_bdt` is trusted from the caller rather than computed/validated server-side from `site_settings` (`shipping_rules`). Also `create_order_atomic` does not clear `cart_items` on checkout.
+3. **Critical — Unenforced `recovery_records` Eligibility:** `CHECK (purchase_verified = TRUE)` does not cross-check `buyback_requests.status IN ('paid', 'recovered')`.
+4. **Data Integrity — `quotation_decisions` Transitive Dependency:** `quotation_decisions` stores both `quotation_id` and `buyback_request_id` without a composite FK `(quotation_id, buyback_request_id) REFERENCES quotations(id, buyback_request_id)`, allowing mismatched IDs, and nothing restricts multiple `'pending'` final quotations per buyback.
+5. **Data Integrity — `shipments` Missing XOR Constraint & Refund Link:** Unlike `payments`, `shipments` lacks a `CHECK` ensuring `order_id` vs `buyback_request_id` matches `shippable_type` cleanly, and return shipments for refunds are tracked via a bare `refunds.return_tracking_number` string rather than `shipments`.
+6. **Data Integrity — Missing Uniqueness Constraints:**
+   - `refund_items` lacks `UNIQUE (refund_id, order_item_id)` and a check capping returned quantity to `order_items.quantity`.
+   - `addresses(user_id)` lacks a partial unique index for `is_default = TRUE`.
+   - `product_images(product_id)` lacks a partial unique index for `is_primary = TRUE`.
+7. **Unused / Unenforced Columns:** `products.reserved_qty` is never updated by `create_order_atomic`; `profiles.account_status = 'suspended'` is never checked in RLS or RPCs; `products.source_buyback_id` can only reference one buyback device even if multiple buybacks restock the same SKU.
+
+---
+
+## D. Differences Between Original Requirements, Code, and Documentation
+
+1. **Table Count Discrepancy in Docs:** [`docs/SRS_AND_ROADMAP.md`](./SRS_AND_ROADMAP.md) states `"35 tables across 3 SQL migrations"`, whereas `0001_initial_schema.sql` actually has **37 `public` tables** (`+ auth.users` = 38 entities).
+2. **Cross-Module FK Summary Counts in Modular Diagrams/Guide:**
+   - The **actual** cross-module FK count in `0001_initial_schema.sql` (and listed in `ERD_MODULAR.md`'s bottom reference table) is **34 cross-module FKs** (26 intra-module FKs, total 60).
+   - [`docs/DATABASE_TABLE_GUIDE.md`](./DATABASE_TABLE_GUIDE.md) line 9 incorrectly summarizes `"35 intra-module, 25 cross-module"`.
+   - [`00_module_overview.svg`](./diagrams/00_module_overview.svg) and [`docs/ERD_MODULAR.md`](./ERD_MODULAR.md) overview diagram mislabel two arrow totals:
+     - `Mod 1 <-> Mod 2` says `profiles (10 FKs)` — actual count is **7 FKs**.
+     - `Mod 2 <-> Mod 3` says `brands/recovery (6 FKs)` in the SVG and `brands & source_buyback (4)` in Markdown — actual count is **5 FKs** (`3` from Mod 3 → Mod 2 + `2` from Mod 2 → Mod 3).
+3. **`site_settings` Brand JSON Key Mismatch:** `supabase/seed.sql` uses `snake_case` keys (`supporting_message`, `hub_address`), while `src/lib/data/repository.ts` reads `camelCase` (`supportingMessage`, `hubAddress`).
+4. **State Machine Enforcement:** `src/lib/domain/status.ts` enforces strict buyback and order state transitions in TypeScript, but PostgreSQL has no triggers/RPCs enforcing those state transitions yet.
+
+---
+
+## Proposed Fixes (Awaiting Your Approval — Nothing Modified Yet)
+
+Before applying any changes, please confirm which of the following you want me to implement:
+
+1. **New SQL Migration (`0004_security_and_integrity_fixes.sql`)** to fix the critical database & RLS issues:
+   - Remove direct client `INSERT` on `orders` (force `create_order_atomic`) and constrain initial `status` on `buyback_requests` (`'submitted'`) and `refunds` (`'requested'`).
+   - Add a `BEFORE INSERT` trigger on `recovery_records` verifying `buyback_requests.status IN ('paid', 'recovered')`.
+   - Add `INSERT` policy / RPC for `refund_items`, `UNIQUE (refund_id, order_item_id)`, `shipments` XOR `CHECK`, composite FK on `quotation_decisions`, and partial unique indexes for `addresses.is_default` & `product_images.is_primary`.
+   - Update `create_order_atomic` to support `p_manual_reference`, validate/compute shipping fees from `site_settings`, and enforce `account_status = 'active'`.
+2. **Documentation Count Sync:** Update the overview arrow counts (`7 FKs`, `5 FKs` / `3+2`) in `docs/diagrams/00_module_overview.*` (re-exporting PNG/PDF), `docs/ERD_MODULAR.md`, and the `"26 intra-module, 34 cross-module"` summary line in `docs/DATABASE_TABLE_GUIDE.md`.

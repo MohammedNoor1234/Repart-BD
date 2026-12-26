@@ -1,0 +1,81 @@
+import type { Metadata } from 'next';
+import { Inter, Instrument_Serif, JetBrains_Mono } from 'next/font/google';
+import './globals.css';
+import { SiteHeader } from '@/components/layout/SiteHeader';
+import { SiteFooter } from '@/components/layout/SiteFooter';
+import { CartProvider } from '@/components/cart/CartProvider';
+import { CartDrawer } from '@/components/cart/CartDrawer';
+import { MotionProvider } from '@/components/motion/MotionPrimitives';
+import { getHomepageData } from '@/lib/data/repository';
+import { getServerAuthContext } from '@/lib/auth/session';
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const instrumentSerif = Instrument_Serif({
+  subsets: ['latin'],
+  weight: '400',
+  style: ['normal', 'italic'],
+  variable: '--font-instrument-serif',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: 'RePart BD — Old Electronics. Useful Parts. Less Waste.',
+    template: '%s | RePart BD',
+  },
+  description:
+    'Modern electronics recovery and graded spare-parts marketplace in Bangladesh. Sell damaged or unused devices and source honestly disclosed components.',
+  openGraph: {
+    title: 'RePart BD — Electronics Recovery & Spare Parts Marketplace',
+    description:
+      'Give old electronics a second chance. Sell unused or damaged devices and discover reusable spare parts across Bangladesh.',
+    type: 'website',
+    locale: 'en_BD',
+    siteName: 'RePart BD',
+  },
+};
+
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const [{ brand, source }, auth] = await Promise.all([
+    getHomepageData(),
+    getServerAuthContext(),
+  ]);
+
+  return (
+    <html
+      lang="en"
+      className={`${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="flex min-h-screen flex-col bg-[#F8F6F2] text-[#171717] antialiased">
+        <MotionProvider>
+          <CartProvider>
+            <SiteHeader
+              brand={brand}
+              dataSource={source}
+              isAuthenticated={Boolean(auth.userId)}
+              isStaff={auth.isStaff}
+            />
+            <main className="flex-1">{children}</main>
+            <SiteFooter brand={brand} />
+            <CartDrawer />
+          </CartProvider>
+        </MotionProvider>
+      </body>
+    </html>
+  );
+}
