@@ -210,7 +210,14 @@ export async function getHomepageData(): Promise<HomepageDataResult> {
     };
   } catch (err) {
     console.error('Failed to load homepage data from Supabase:', err);
-    return getDevHomepageData();
+    return {
+      source: 'supabase',
+      brand: DEV_BRAND_SETTINGS,
+      categories: [],
+      featuredProducts: [],
+      recentProducts: [],
+      faqs: [],
+    };
   }
 }
 
@@ -341,10 +348,10 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
   } catch (err) {
     console.error('Failed to query marketplace products:', err);
     return {
-      source: 'development_seed',
-      products: DEV_PRODUCTS,
-      categories: DEV_CATEGORIES,
-      brands: DEV_BRANDS,
+      source: 'supabase',
+      products: [],
+      categories: [],
+      brands: [],
     };
   }
 }
@@ -407,8 +414,8 @@ export async function getProductBySlug(slug: string): Promise<{
   } catch (err) {
     console.error('Failed to query product by slug:', err);
     return {
-      source: 'development_seed',
-      product: DEV_PRODUCTS.find((p) => p.slug === slug) ?? null,
+      source: 'supabase',
+      product: null,
     };
   }
 }

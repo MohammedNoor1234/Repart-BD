@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
+import Link from 'next/link';
 import {
   AlertCircle,
   CheckCircle2,
@@ -645,7 +646,21 @@ export function AdminBuybackDetailClient({ detail }: Props) {
                         Grade {c.conditionGrade} · {c.testStatus}
                       </span>
                     </div>
-                    <span className="font-mono text-[#171717]">{formatBdt(c.allocatedCostBdt)}</span>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-[#171717]">{formatBdt(c.allocatedCostBdt)}</span>
+                      {c.addedToInventory ? (
+                        <span className="rounded-full border border-[#849B83]/45 bg-[#849B83]/18 px-2 py-0.5 font-mono text-[10px] text-[#2F4430]">
+                          In Inventory
+                        </span>
+                      ) : (
+                        <Link
+                          href="/admin/inventory#recovery"
+                          className="rounded-full border border-[#E8E3DC] bg-white px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#A83D42] hover:border-[#A83D42]"
+                        >
+                          Promote →
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
