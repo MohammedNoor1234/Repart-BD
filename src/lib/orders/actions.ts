@@ -9,6 +9,7 @@ import { canTransitionOrderStatus } from '@/lib/domain/status';
 import { validateRefundAmount } from '@/lib/domain/pricing';
 import type { OrderStatus } from '@/types/domain';
 import {
+  calculateRemainingRefundableBdt,
   cancelOrderSchema,
   decideRefundSchema,
   normalizeCartItemsForOrder,
@@ -402,9 +403,12 @@ export async function updatePaymentStatusAction(
     .from('payments')
     .select('id, order_id, status, amount_bdt, manual_reference')
     .eq('id', parsed.data.paymentId)
+    .eq('order_id', parsed.data.orderId)
     .maybeSingle();
 
-  if (!existing) return { status: 'error', message: 'Payment record not found.' };
+  if (!existing) {
+    return { status: 'error', message: 'Payment record not found for this order.' };
+  }
 
   const updates: Record<string, unknown> = {
     status: parsed.data.status,
@@ -418,11 +422,17 @@ export async function updatePaymentStatusAction(
     updates.paid_at = new Date().toISOString();
   }
 
-  const { error } = await supabase
+  const { data: updatedPayment, error } = await supabase
     .from('payments')
     .update(updates)
-    .eq('id', existing.id);
+    .eq('id', existing.id)
+    .eq('order_id', parsed.data.orderId)
+    .select('id')
+    .maybeSingle();
   if (error) return { status: 'error', message: error.message };
+  if (!updatedPayment) {
+    return { status: 'error', message: 'Payment record could not be updated for this order.' };
+  }
 
   await notifyAndAudit({
     actorId: auth.userId,
@@ -476,11 +486,17 @@ export async function updateShipmentAction(
     updates.delivered_at = new Date().toISOString();
   }
 
-  const { error } = await supabase
+  const { data: updatedShipment, error } = await supabase
     .from('shipments')
     .update(updates)
-    .eq('id', parsed.data.shipmentId);
+    .eq('id', parsed.data.shipmentId)
+    .eq('order_id', parsed.data.orderId)
+    .select('id')
+    .maybeSingle();
   if (error) return { status: 'error', message: error.message };
+  if (!updatedShipment) {
+    return { status: 'error', message: 'Shipment record not found for this order.' };
+  }
 
   await notifyAndAudit({
     actorId: auth.userId,
@@ -522,7 +538,9 @@ export async function requestRefundAction(
   const supabase = await createServerSupabaseClient();
   const { data: order } = await supabase
     .from('orders')
-    .select('id, user_id, order_number, payments(amount_bdt, status)')
+    .select(
+      'id, user_id, order_number, payments(amount_bdt, status), refunds(status, requested_amount_bdt, approved_amount_bdt)'
+    )
     .eq('id', parsed.data.orderId)
     .maybeSingle();
 
@@ -530,11 +548,28 @@ export async function requestRefundAction(
     return { status: 'error', message: 'Order not found or unauthorized.' };
   }
 
-  const paidTotal = ((order.payments ?? []) as { amount_bdt: number | string; status: string }[])
-    .filter((p) => p.status === 'paid')
-    .reduce((sum, p) => sum + Number(p.amount_bdt ?? 0), 0);
+  const { paidTotalBdt, remainingBdt } = calculateRemainingRefundableBdt(
+    ((order.payments ?? []) as { amount_bdt: number | string; status: string }[]).map((p) => ({
+      amountBdt: Number(p.amount_bdt ?? 0),
+      status: p.status,
+    })),
+    (
+      (order.refunds ?? []) as {
+        status: string;
+        requested_amount_bdt: number | string;
+        approved_amount_bdt: number | string | null;
+      }[]
+    ).map((r) => ({
+      status: r.status,
+      requestedAmountBdt: Number(r.requested_amount_bdt ?? 0),
+      approvedAmountBdt:
+        r.approved_amount_bdt !== null && r.approved_amount_bdt !== undefined
+          ? Number(r.approved_amount_bdt)
+          : null,
+    }))
+  );
 
-  if (paidTotal <= 0) {
+  if (paidTotalBdt <= 0) {
     return {
       status: 'error',
       message:
@@ -542,7 +577,9 @@ export async function requestRefundAction(
     };
   }
 
-  const check = validateRefundAmount(parsed.data.requestedAmountBdt, paidTotal);
+  // Application-level pre-check against remaining refundable balance (including pending claims).
+  // Database trigger trg_refund_eligibility remains the authoritative concurrency lock.
+  const check = validateRefundAmount(parsed.data.requestedAmountBdt, remainingBdt);
   if (!check.valid) {
     return { status: 'error', message: check.reason };
   }
@@ -554,7 +591,7 @@ export async function requestRefundAction(
       requested_by: auth.userId,
       reason_category: parsed.data.reasonCategory,
       customer_notes: parsed.data.customerNotes,
-      eligible_max_bdt: paidTotal,
+      eligible_max_bdt: remainingBdt,
       requested_amount_bdt: parsed.data.requestedAmountBdt,
       status: 'requested',
     })

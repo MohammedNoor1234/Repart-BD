@@ -17,7 +17,7 @@ import {
   canTransitionOrderStatus,
   isEligibleForComponentRecovery,
 } from '../status';
-import { buybackSubmissionSchema, generateReferenceCode } from '../validation';
+import { bdPhoneRegex, contactMessageSchema, partRequestSchema } from '../validation';
 
 describe('Pricing & BDT Financial Integrity', () => {
   it('calculates exact subtotal without floating-point drift', () => {
@@ -96,47 +96,56 @@ describe('Buyback & Order State Machines', () => {
   });
 });
 
-describe('Input Validation & Reference Codes', () => {
-  it('requires ownership confirmation, policy acceptance, and valid BD mobile numbers', () => {
-    const invalid = buybackSubmissionSchema.safeParse({
-      categoryId: '11111111-1111-4111-8111-111111111111',
-      brandName: 'Dell',
-      modelName: 'Latitude 5400',
-      conditionSummary: 'Cracked hinge',
-      faultDescription: 'Display hinge broken on left side, screen works.',
-      powersOn: true,
-      expectedPriceBdt: 8500,
-      pickupPreference: 'pickup',
-      contactName: 'Tariq Hasan',
-      contactPhone: '12345',
-      collectionAddress: 'Mirpur 10, Dhaka',
-      ownershipConfirmed: false,
-      policyAccepted: true,
-      dataWipeAcknowledged: true,
-    });
-    expect(invalid.success).toBe(false);
-
-    const valid = buybackSubmissionSchema.safeParse({
-      categoryId: '11111111-1111-4111-8111-111111111111',
-      brandName: 'Dell',
-      modelName: 'Latitude 5400',
-      conditionSummary: 'Cracked hinge',
-      faultDescription: 'Display hinge broken on left side, screen works.',
-      powersOn: true,
-      expectedPriceBdt: 8500,
-      pickupPreference: 'pickup',
-      contactName: 'Tariq Hasan',
-      contactPhone: '01712345678',
-      collectionAddress: 'House 12, Mirpur 10, Dhaka',
-      ownershipConfirmed: true,
-      policyAccepted: true,
-      dataWipeAcknowledged: true,
-    });
-    expect(valid.success).toBe(true);
+describe('Shared Domain Input Validation', () => {
+  it('validates Bangladeshi mobile phone numbers accurately', () => {
+    expect(bdPhoneRegex.test('01712345678')).toBe(true);
+    expect(bdPhoneRegex.test('+8801812345678')).toBe(true);
+    expect(bdPhoneRegex.test('8801912345678')).toBe(true);
+    expect(bdPhoneRegex.test('01212345678')).toBe(false);
+    expect(bdPhoneRegex.test('0171234')).toBe(false);
   });
 
-  it('generates formatted RPB and ORD reference codes', () => {
-    const code = generateReferenceCode('RPB', new Date('2026-12-14T00:00:00Z'));
-    expect(code).toMatch(/^RPB-261214-[A-Z0-9]{4}$/);
+  it('validates part request and contact message schemas', () => {
+    expect(
+      partRequestSchema.safeParse({
+        partName: '14-inch 30-pin eDP FHD Panel',
+        categoryName: 'Displays & Panels',
+        brandModel: 'Dell Latitude 5420',
+        quantity: 1,
+        maxBudgetBdt: 5500,
+        contactName: 'Tariq Hasan',
+        contactPhone: '01712345678',
+      }).success
+    ).toBe(true);
+
+    expect(
+      partRequestSchema.safeParse({
+        partName: 'X',
+        categoryName: 'A',
+        brandModel: 'B',
+        quantity: 0,
+        contactName: 'T',
+        contactPhone: '12345',
+      }).success
+    ).toBe(false);
+
+    expect(
+      contactMessageSchema.safeParse({
+        name: 'Amina Rahman',
+        email: 'amina@example.com',
+        phone: '01812345678',
+        subject: 'Bulk order inquiry',
+        message: 'We would like to inquire about wholesale SSD pricing.',
+      }).success
+    ).toBe(true);
+
+    expect(
+      contactMessageSchema.safeParse({
+        name: 'A',
+        email: 'not-an-email',
+        subject: 'Hi',
+        message: 'short',
+      }).success
+    ).toBe(false);
   });
 });

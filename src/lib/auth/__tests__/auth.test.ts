@@ -48,12 +48,14 @@ describe('Role-Based Access Control Helpers', () => {
 });
 
 describe('Protected Route Matcher', () => {
-  it('protects dashboard, admin, and checkout while keeping public browsing open', () => {
+  it('protects dashboard, admin, checkout, and orders while keeping public browsing open', () => {
     expect(isProtectedRoutePath('/dashboard')).toBe(true);
     expect(isProtectedRoutePath('/dashboard/orders')).toBe(true);
     expect(isProtectedRoutePath('/admin')).toBe(true);
     expect(isProtectedRoutePath('/admin/products')).toBe(true);
     expect(isProtectedRoutePath('/checkout')).toBe(true);
+    expect(isProtectedRoutePath('/orders')).toBe(true);
+    expect(isProtectedRoutePath('/orders/11111111-1111-4111-8111-111111111111')).toBe(true);
 
     expect(isProtectedRoutePath('/')).toBe(false);
     expect(isProtectedRoutePath('/parts')).toBe(false);

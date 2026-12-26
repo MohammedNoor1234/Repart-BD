@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
   createQuotationSchema,
-  generateSecureBuybackRef,
   quotationDecisionSchema,
   recoveredComponentSchema,
   recoveryRecordSchema,
   submitBuybackSchema,
   validateBuybackImageMeta,
 } from '../validation';
+import { generateSecureBuybackRef } from '../ref-code';
 import { canTransitionBuybackStatus, isEligibleForComponentRecovery } from '@/lib/domain/status';
 
 describe('Buyback Submission & File Validation', () => {
-  it('generates cryptographically random RPB reference codes', () => {
-    const code = generateSecureBuybackRef(new Date('2026-12-24T00:00:00Z'));
-    expect(code).toMatch(/^RPB-261224-[A-HJ-NP-Z2-9]{4}$/);
+  it('generates cryptographically random RPB reference codes without ambiguous characters', () => {
+    const fixedDate = new Date('2026-12-24T00:00:00Z');
+    const codes = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      const code = generateSecureBuybackRef(fixedDate);
+      expect(code).toMatch(/^RPB-261224-[A-HJ-NP-Z2-9]{4}$/);
+      codes.add(code);
+    }
+    expect(codes.size).toBeGreaterThan(15);
   });
 
   it('accepts valid JPEG/PNG/WebP images within 5 MB and rejects others', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calculateRemainingRefundableBdt,
   canAdminCancelOrder,
   canCustomerCancelOrder,
   cancelOrderSchema,
@@ -8,6 +9,7 @@ import {
   placeOrderSchema,
   requestRefundSchema,
   updatePaymentStatusSchema,
+  updateShipmentSchema,
 } from '../validation';
 import { generateOrderNumber } from '../order-number';
 import { calculateOrderTotals, validateRefundAmount } from '@/lib/domain/pricing';
@@ -143,5 +145,53 @@ describe('Phase 6 — Cart, Checkout, Orders, Payments & Refunds', () => {
         adminNotes: 'Verified DOA video.',
       }).success
     ).toBe(true);
+  });
+
+  it('subtracts active and completed refunds when computing remaining refundable balance', () => {
+    const res = calculateRemainingRefundableBdt(
+      [
+        { amountBdt: 3000, status: 'paid' },
+        { amountBdt: 500, status: 'pending' }, // Unpaid payment must not count
+      ],
+      [
+        { status: 'requested', requestedAmountBdt: 600, approvedAmountBdt: null },
+        { status: 'approved', requestedAmountBdt: 1000, approvedAmountBdt: 900 },
+        { status: 'rejected', requestedAmountBdt: 800, approvedAmountBdt: null }, // Ignored
+        { status: 'closed', requestedAmountBdt: 400, approvedAmountBdt: null }, // Ignored
+      ]
+    );
+    expect(res).toEqual({
+      paidTotalBdt: 3000,
+      committedRefundsBdt: 1500,
+      remainingBdt: 1500,
+    });
+    expect(validateRefundAmount(1600, res.remainingBdt).valid).toBe(false);
+    expect(validateRefundAmount(1500, res.remainingBdt).valid).toBe(true);
+
+    // Exhausted balance clamps safely to 0
+    const exhausted = calculateRemainingRefundableBdt(
+      [{ amountBdt: 1000, status: 'paid' }],
+      [{ status: 'refunded', requestedAmountBdt: 1000, approvedAmountBdt: 1000 }]
+    );
+    expect(exhausted.remainingBdt).toBe(0);
+    expect(validateRefundAmount(100, exhausted.remainingBdt).valid).toBe(false);
+  });
+
+  it('requires valid UUIDs for both payment/shipment ID and parent orderId', () => {
+    expect(
+      updatePaymentStatusSchema.safeParse({
+        paymentId: '11111111-1111-4111-8111-111111111111',
+        orderId: 'not-a-uuid',
+        status: 'paid',
+      }).success
+    ).toBe(false);
+
+    expect(
+      updateShipmentSchema.safeParse({
+        shipmentId: '11111111-1111-4111-8111-111111111111',
+        orderId: 'not-a-uuid',
+        status: 'dispatched',
+      }).success
+    ).toBe(false);
   });
 });

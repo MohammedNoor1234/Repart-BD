@@ -59,6 +59,46 @@ export function canAdminCancelOrder(status: OrderStatus): boolean {
   return ['pending_confirmation', 'confirmed', 'processing'].includes(status);
 }
 
+const ACTIVE_REFUND_COMMITTED_STATUSES = new Set<string>([
+  'requested',
+  'under_review',
+  'approved',
+  'return_in_progress',
+  'refund_processing',
+  'refunded',
+]);
+
+/**
+ * Computes remaining refundable BDT balance using integer paisa math,
+ * subtracting previous active or completed refund claims from verified paid payments.
+ * Database triggers remain the authoritative concurrency guard.
+ */
+export function calculateRemainingRefundableBdt(
+  payments: readonly { amountBdt: number; status: string }[],
+  existingRefunds: readonly {
+    status: string;
+    requestedAmountBdt: number;
+    approvedAmountBdt: number | null;
+  }[]
+): { paidTotalBdt: number; committedRefundsBdt: number; remainingBdt: number } {
+  const paidPaisa = payments
+    .filter((p) => p.status === 'paid')
+    .reduce((sum, p) => sum + Math.round(p.amountBdt * 100), 0);
+
+  const committedPaisa = existingRefunds
+    .filter((r) => ACTIVE_REFUND_COMMITTED_STATUSES.has(r.status))
+    .reduce(
+      (sum, r) => sum + Math.round((r.approvedAmountBdt ?? r.requestedAmountBdt) * 100),
+      0
+    );
+
+  return {
+    paidTotalBdt: paidPaisa / 100,
+    committedRefundsBdt: committedPaisa / 100,
+    remainingBdt: Math.max(0, paidPaisa - committedPaisa) / 100,
+  };
+}
+
 /**
  * Deduplicates product IDs and rejects invalid quantities before calling create_order_atomic().
  */

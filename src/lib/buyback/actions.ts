@@ -14,7 +14,6 @@ import {
   createQuotationSchema,
   deviceInspectionSchema,
   deviceReceiptSchema,
-  generateSecureBuybackRef,
   quotationDecisionSchema,
   recoveredComponentSchema,
   recoveryRecordSchema,
@@ -22,6 +21,7 @@ import {
   updateBuybackStatusSchema,
   validateBuybackImageMeta,
 } from './validation';
+import { generateSecureBuybackRef } from './ref-code';
 import type { BuybackStatus } from '@/types/domain';
 
 export interface BuybackActionState {

@@ -6,7 +6,7 @@ import { SiteFooter } from '@/components/layout/SiteFooter';
 import { CartProvider } from '@/components/cart/CartProvider';
 import { CartDrawer } from '@/components/cart/CartDrawer';
 import { MotionProvider } from '@/components/motion/MotionPrimitives';
-import { getHomepageData } from '@/lib/data/repository';
+import { getSiteBrandSettings } from '@/lib/data/repository';
 import { getServerAuthContext } from '@/lib/auth/session';
 
 const inter = Inter({
@@ -52,7 +52,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const [{ brand, source }, auth] = await Promise.all([
-    getHomepageData(),
+    getSiteBrandSettings(),
     getServerAuthContext(),
   ]);
 

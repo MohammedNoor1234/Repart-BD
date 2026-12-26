@@ -18,9 +18,10 @@ interface Props {
 }
 
 export default async function CustomerOrderDetailPage({ params, searchParams }: Props) {
-  const auth = await requireAuthenticatedUser('/dashboard');
   const { id } = await params;
   const qs = await searchParams;
+  const nextPath = qs.placed === '1' ? `/orders/${id}?placed=1` : `/orders/${id}`;
+  const auth = await requireAuthenticatedUser(nextPath);
 
   if (!auth.userId) {
     notFound();

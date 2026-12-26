@@ -146,6 +146,37 @@ function getDevHomepageData(): HomepageDataResult {
   };
 }
 
+export async function getSiteBrandSettings(): Promise<{
+  source: 'supabase' | 'development_seed';
+  brand: BrandSettings;
+}> {
+  if (!isSupabaseConfigured()) {
+    return { source: 'development_seed', brand: DEV_BRAND_SETTINGS };
+  }
+
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from('site_settings')
+      .select('value')
+      .eq('key', 'brand')
+      .maybeSingle();
+
+    if (error) {
+      console.error('Failed to load site brand settings from Supabase:', error);
+      return { source: 'supabase', brand: DEV_BRAND_SETTINGS };
+    }
+
+    return {
+      source: 'supabase',
+      brand: normalizeBrandSettings(data?.value as Record<string, unknown> | undefined),
+    };
+  } catch (err) {
+    console.error('Unexpected error loading site brand settings:', err);
+    return { source: 'supabase', brand: DEV_BRAND_SETTINGS };
+  }
+}
+
 export async function getHomepageData(): Promise<HomepageDataResult> {
   if (!isSupabaseConfigured()) {
     return getDevHomepageData();
