@@ -41,6 +41,7 @@ supabase/.temp/
 *.tsbuildinfo
 next-env.d.ts
 
-# IDE / OS
+# IDE / OS / Office temp lock files
 .DS_Store
 Thumbs.db
+~$*
