@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ProductCard } from '@/components/marketplace/ProductCard';
 import { getMarketplaceProducts } from '@/lib/data/repository';
 import { CONDITION_GRADES, TEST_STATUS_LABELS } from '@/lib/domain/grades';
@@ -26,10 +26,27 @@ interface PartsPageProps {
   }>;
 }
 
+function buildFilterUrl(
+  params: Awaited<PartsPageProps['searchParams']>,
+  overrides: Partial<Awaited<PartsPageProps['searchParams']>>
+): string {
+  const merged = { ...params, ...overrides };
+  const qs = new URLSearchParams();
+  if (merged.q) qs.set('q', merged.q);
+  if (merged.category) qs.set('category', merged.category);
+  if (merged.brand) qs.set('brand', merged.brand);
+  if (merged.grade) qs.set('grade', merged.grade);
+  if (merged.testStatus) qs.set('testStatus', merged.testStatus);
+  if (merged.inStock === '1') qs.set('inStock', '1');
+  if (merged.sort && merged.sort !== 'newest') qs.set('sort', merged.sort);
+  const str = qs.toString();
+  return str ? `/parts?${str}` : '/parts';
+}
+
 export default async function PartsMarketplacePage({ searchParams }: PartsPageProps) {
   const params = await searchParams;
 
-  const { products, categories, brands, source } = await getMarketplaceProducts({
+  const { products, categories, brands, source, loadError } = await getMarketplaceProducts({
     query: params.q,
     category: params.category,
     brand: params.brand,
@@ -43,10 +60,52 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
   const testStatuses = Object.keys(TEST_STATUS_LABELS) as TestStatus[];
   const isSample = source === 'development_seed';
 
+  const activeCategoryName =
+    categories.find((c) => c.slug === params.category)?.name ?? params.category;
+  const activeBrandName = brands.find((b) => b.slug === params.brand)?.name ?? params.brand;
+
+  const activeChips: { label: string; clearHref: string }[] = [];
+  if (params.q) {
+    activeChips.push({
+      label: `Search: "${params.q}"`,
+      clearHref: buildFilterUrl(params, { q: undefined }),
+    });
+  }
+  if (params.category) {
+    activeChips.push({
+      label: `Category: ${activeCategoryName}`,
+      clearHref: buildFilterUrl(params, { category: undefined }),
+    });
+  }
+  if (params.brand) {
+    activeChips.push({
+      label: `Brand: ${activeBrandName}`,
+      clearHref: buildFilterUrl(params, { brand: undefined }),
+    });
+  }
+  if (params.grade && params.grade in CONDITION_GRADES) {
+    activeChips.push({
+      label: CONDITION_GRADES[params.grade as ConditionGrade].shortLabel,
+      clearHref: buildFilterUrl(params, { grade: undefined }),
+    });
+  }
+  if (params.testStatus && params.testStatus in TEST_STATUS_LABELS) {
+    activeChips.push({
+      label: TEST_STATUS_LABELS[params.testStatus as TestStatus].label,
+      clearHref: buildFilterUrl(params, { testStatus: undefined }),
+    });
+  }
+  if (params.inStock === '1') {
+    activeChips.push({
+      label: 'In stock only',
+      clearHref: buildFilterUrl(params, { inStock: undefined }),
+    });
+  }
+
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
       <div className="repart-grid-bg border-b border-[#E8E3DC] bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
           <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
             Marketplace · {isSample ? 'Sample Development Seed' : 'Live Database'}
           </span>
@@ -54,39 +113,71 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
             Graded &amp; disclosed <span className="italic">spare parts</span>
           </h1>
           <p className="mt-2.5 max-w-2xl text-sm text-[#77736F]">
-            Filter recovered components by category, brand, condition grade, and actual test status. Need an unavailable part?{' '}
+            Filter recovered components by category, brand, condition grade, and actual test status—no
+            account required to browse. Need an unavailable part?{' '}
             <Link
               href="/request-part"
               className="font-medium text-[#A83D42] underline underline-offset-4 hover:text-[#8E2F34]"
             >
-              Submit a part request
+              Part requests (Coming Soon)
             </Link>
             .
           </p>
+
+          {/* One-click category navigation strip */}
+          {categories.length > 0 && (
+            <nav
+              aria-label="Filter by category"
+              className="mt-6 flex flex-wrap items-center gap-2"
+            >
+              <Link
+                href={buildFilterUrl(params, { category: undefined })}
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  !params.category
+                    ? 'border-[#171717] bg-[#171717] text-[#F8F6F2]'
+                    : 'border-[#E8E3DC] bg-white text-[#77736F] hover:border-[#171717]/40 hover:text-[#171717]'
+                }`}
+              >
+                All Categories
+              </Link>
+              {categories.map((cat) => {
+                const isActive = params.category === cat.slug;
+                return (
+                  <Link
+                    key={cat.id}
+                    href={buildFilterUrl(params, { category: cat.slug })}
+                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                      isActive
+                        ? 'border-[#A83D42] bg-[#A83D42] text-white'
+                        : 'border-[#E8E3DC] bg-white text-[#77736F] hover:border-[#A83D42]/45 hover:text-[#171717]'
+                    }`}
+                  >
+                    {cat.name}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
         </div>
       </div>
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Liquid-glass GET Filter Form */}
-        <form
-          method="GET"
-          action="/parts"
-          className="glass-panel rounded-3xl p-5"
-        >
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-            <div className="relative md:col-span-3">
-              <Search className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-[#77736F]" />
+        <form method="GET" action="/parts" className="glass-panel rounded-3xl p-4 sm:p-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+            <div className="relative sm:col-span-2 lg:col-span-4">
+              <Search className="pointer-events-none absolute top-2.5 left-3.5 h-4 w-4 text-[#77736F]" />
               <input
                 type="search"
                 name="q"
                 defaultValue={params.q ?? ''}
-                placeholder="Search part, SKU, or brand..."
+                placeholder="Search part name, SKU, or description..."
                 aria-label="Search spare parts"
                 className="w-full rounded-full border border-[#E8E3DC] bg-white py-2 pr-4 pl-10 text-sm text-[#171717] placeholder:text-[#77736F]/70 focus:border-[#A83D42] focus:outline-none"
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div className="lg:col-span-2">
               <select
                 name="category"
                 defaultValue={params.category ?? ''}
@@ -102,7 +193,7 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
               </select>
             </div>
 
-            <div className="md:col-span-2">
+            <div className="lg:col-span-2">
               <select
                 name="brand"
                 defaultValue={params.brand ?? ''}
@@ -118,7 +209,7 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
               </select>
             </div>
 
-            <div className="md:col-span-2">
+            <div className="lg:col-span-2">
               <select
                 name="grade"
                 defaultValue={params.grade ?? ''}
@@ -134,7 +225,7 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
               </select>
             </div>
 
-            <div className="md:col-span-2">
+            <div className="lg:col-span-2">
               <select
                 name="testStatus"
                 defaultValue={params.testStatus ?? ''}
@@ -149,32 +240,35 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
                 ))}
               </select>
             </div>
-
-            <div className="md:col-span-1">
-              <select
-                name="sort"
-                defaultValue={params.sort ?? 'newest'}
-                aria-label="Sort products"
-                className="w-full rounded-full border border-[#E8E3DC] bg-white px-3 py-2 text-xs font-medium text-[#171717] focus:border-[#A83D42] focus:outline-none"
-              >
-                <option value="newest">New</option>
-                <option value="price_asc">৳ Low</option>
-                <option value="price_desc">৳ High</option>
-              </select>
-            </div>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#E8E3DC]/80 pt-3">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-[#242323]">
-              <input
-                type="checkbox"
-                name="inStock"
-                value="1"
-                defaultChecked={params.inStock === '1'}
-                className="h-4 w-4 rounded border-[#E8E3DC] accent-[#A83D42]"
-              />
-              <span>In stock only</span>
-            </label>
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#242323]">
+                <input
+                  type="checkbox"
+                  name="inStock"
+                  value="1"
+                  defaultChecked={params.inStock === '1'}
+                  className="h-4 w-4 rounded border-[#E8E3DC] accent-[#A83D42]"
+                />
+                <span>In stock only</span>
+              </label>
+
+              <label className="inline-flex items-center gap-2 text-xs text-[#77736F]">
+                <span>Sort:</span>
+                <select
+                  name="sort"
+                  defaultValue={params.sort ?? 'newest'}
+                  aria-label="Sort products"
+                  className="rounded-full border border-[#E8E3DC] bg-white px-3 py-1.5 text-xs font-medium text-[#171717] focus:border-[#A83D42] focus:outline-none"
+                >
+                  <option value="newest">Newest first</option>
+                  <option value="price_asc">Price: Low to High</option>
+                  <option value="price_desc">Price: High to Low</option>
+                </select>
+              </label>
+            </div>
 
             <div className="flex items-center gap-2">
               <Link
@@ -194,30 +288,85 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
           </div>
         </form>
 
-        {/* Results Meta */}
-        <div className="mt-6 flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.06em] text-[#77736F]">
-          <span>Showing {products.length} matching component(s)</span>
-          {isSample && <span>Local Preview Seed</span>}
-        </div>
+        {/* Active filter chips */}
+        {activeChips.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#77736F]">
+              Active:
+            </span>
+            {activeChips.map((chip) => (
+              <Link
+                key={chip.label}
+                href={chip.clearHref}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#A83D42]/30 bg-white px-3 py-1 text-xs font-medium text-[#171717] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
+              >
+                <span>{chip.label}</span>
+                <X className="h-3 w-3" aria-hidden="true" />
+              </Link>
+            ))}
+            <Link
+              href="/parts"
+              className="ml-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#77736F] hover:text-[#A83D42]"
+            >
+              Clear all
+            </Link>
+          </div>
+        )}
 
-        {products.length === 0 ? (
+        {/* Results Meta */}
+        {!loadError && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[#77736F]">
+            <span>
+              Showing {products.length} matching component{products.length === 1 ? '' : 's'}
+            </span>
+            {isSample && <span>Local Preview Seed</span>}
+          </div>
+        )}
+
+        {/* Real DB error state vs empty search state */}
+        {loadError ? (
+          <div
+            role="alert"
+            className="mt-6 rounded-3xl border border-[#A83D42]/35 bg-[#A83D42]/[0.05] p-10 text-center"
+          >
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#A83D42]">
+              <AlertCircle className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 className="mt-4 font-serif text-2xl text-[#171717]">Catalog temporarily unavailable</h2>
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-[#8E2F34]">{loadError}</p>
+            <div className="mt-6 flex justify-center gap-3">
+              <Link
+                href={buildFilterUrl(params, {})}
+                className="rounded-full bg-[#171717] px-5 py-2 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42]"
+              >
+                Retry
+              </Link>
+              <Link
+                href="/"
+                className="rounded-full border border-[#E8E3DC] bg-white px-5 py-2 text-xs font-medium text-[#171717]"
+              >
+                Return Home
+              </Link>
+            </div>
+          </div>
+        ) : products.length === 0 ? (
           <div className="mt-6 rounded-3xl border border-[#E8E3DC] bg-white p-14 text-center">
             <h2 className="font-serif text-2xl text-[#171717]">No matching spare parts found</h2>
             <p className="mt-1.5 text-sm text-[#77736F]">
-              Try resetting your filters or send a sourcing request for the exact model you need.
+              Try clearing one or more filters, or broaden your search query.
             </p>
-            <div className="mt-6 flex justify-center gap-3">
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
                 href="/parts"
-                className="rounded-full border border-[#E8E3DC] bg-white px-5 py-2 text-xs font-medium text-[#171717]"
+                className="rounded-full bg-[#171717] px-5 py-2 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42]"
               >
                 Clear Filters
               </Link>
               <Link
                 href="/request-part"
-                className="rounded-full bg-[#A83D42] px-5 py-2 text-xs font-medium text-white"
+                className="rounded-full border border-[#E8E3DC] bg-white px-5 py-2 text-xs font-medium text-[#171717]"
               >
-                Request a Part
+                Request a Part (Coming Soon)
               </Link>
             </div>
           </div>

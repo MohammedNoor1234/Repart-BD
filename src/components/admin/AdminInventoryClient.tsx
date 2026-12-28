@@ -3,16 +3,15 @@
 import { useActionState, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
   AlertTriangle,
   ArrowUpRight,
-  CheckCircle2,
   Loader2,
   Lock,
   Recycle,
   ShieldCheck,
   Sliders,
 } from 'lucide-react';
+import { StatusBanner } from '@/components/shared/StatusBanner';
 import {
   adjustInventoryAction,
   promoteRecoveredComponentAction,
@@ -30,23 +29,6 @@ import type {
 } from '@/lib/catalog/queries';
 
 const INITIAL_STATE: CatalogActionState = { status: 'idle' };
-
-function StatusBanner({ state }: { state: CatalogActionState }) {
-  if (state.status === 'idle' || !state.message) return null;
-  const ok = state.status === 'success';
-  return (
-    <div
-      className={`flex items-center gap-2 rounded-lg border p-3 text-xs ${
-        ok
-          ? 'border-[#849B83]/45 bg-[#849B83]/15 text-[#2F4430]'
-          : 'border-[#A83D42]/35 bg-[#A83D42]/[0.06] text-[#8E2F34]'
-      }`}
-    >
-      {ok ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
-      <span>{state.message}</span>
-    </div>
-  );
-}
 
 export function AdminStockAdjustmentForm({
   products,
@@ -96,7 +78,7 @@ export function AdminStockAdjustmentForm({
         )}
       </div>
 
-      <StatusBanner state={state} />
+      <StatusBanner state={state} radius="lg" />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
         <div className="sm:col-span-4">
@@ -347,7 +329,7 @@ function ComponentPromotionCard({
         )}
       </div>
 
-      <StatusBanner state={state} />
+      <StatusBanner state={state} radius="lg" />
 
       {!comp.addedToInventory && !eligibility.canPromoteToDraft && (
         <p className="text-[11px] text-[#8E2F34]">{eligibility.reason}</p>
@@ -398,7 +380,7 @@ function ComponentPromotionCard({
               <button
                 type="submit"
                 disabled={pending || existingTargets.length === 0}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#849B83] px-3 py-2 text-xs font-medium text-white hover:bg-[#6E846D] disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#2F4430] px-3 py-2 text-xs font-medium text-white hover:bg-[#1F3020] disabled:opacity-50"
               >
                 {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>Add +{comp.quantity} Units</span>

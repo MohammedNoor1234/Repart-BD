@@ -25,7 +25,7 @@ export function SiteFooter({ brand }: SiteFooterProps) {
           </div>
 
           <div>
-            <h3 className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#F8F6F2]/45">
+            <h3 className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#F8F6F2]/65">
               Platform
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-[#F8F6F2]/80">
@@ -58,7 +58,7 @@ export function SiteFooter({ brand }: SiteFooterProps) {
           </div>
 
           <div>
-            <h3 className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#F8F6F2]/45">
+            <h3 className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#F8F6F2]/65">
               Policies &amp; Info
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-[#F8F6F2]/80">
@@ -101,7 +101,7 @@ export function SiteFooter({ brand }: SiteFooterProps) {
           </div>
 
           <div>
-            <h3 className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#F8F6F2]/45">
+            <h3 className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#F8F6F2]/65">
               Dhaka Recovery Hub
             </h3>
             <ul className="mt-4 space-y-3 text-xs leading-relaxed text-[#F8F6F2]/75">
@@ -127,7 +127,7 @@ export function SiteFooter({ brand }: SiteFooterProps) {
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-[#F8F6F2]/10 pt-6 text-xs text-[#F8F6F2]/50 sm:flex-row sm:items-center">
+        <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-[#F8F6F2]/10 pt-6 text-xs text-[#F8F6F2]/60 sm:flex-row sm:items-center">
           <p>
             &copy; {new Date().getFullYear()} {brand.name}. Software Development 3 (SD3) Project.
           </p>

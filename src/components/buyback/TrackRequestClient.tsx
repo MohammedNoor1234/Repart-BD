@@ -2,15 +2,23 @@
 
 import { useActionState, useState } from 'react';
 import {
-  AlertCircle,
   CheckCircle2,
   Clock,
+  Info,
   Loader2,
   Search,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
+import { StatusBanner } from '@/components/shared/StatusBanner';
+import { StatusProgressBar } from '@/components/shared/StatusProgressBar';
 import { respondToQuotationAction, type BuybackActionState } from '@/lib/buyback/actions';
+import {
+  getBuybackBadgeTone,
+  getBuybackNextStep,
+  getBuybackStageSteps,
+  getToneBadgeClasses,
+} from '@/lib/domain/customer-guidance';
 import { BUYBACK_STATUS_LABELS } from '@/lib/domain/status';
 import { formatBdt } from '@/lib/domain/pricing';
 import type { TrackingViewData } from '@/lib/buyback/queries';
@@ -38,28 +46,23 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
           No accessible request found for <span className="font-mono text-lg">{queryRef}</span>
         </h2>
         <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#77736F]">
-          Check that the <code className="font-mono">RPB-</code> reference code is spelled correctly and that you are signed into the account that submitted it. Private buyback details are never exposed to other accounts.
+          Check that the <code className="font-mono">RPB-</code> reference code is spelled correctly
+          and that you are signed into the account that submitted it. Private buyback details are
+          never exposed to other accounts.
         </p>
       </div>
     );
   }
 
+  const nextStep = getBuybackNextStep(tracking.status);
+  const stageSteps = getBuybackStageSteps(tracking.status);
+  const badgeTone = getBuybackBadgeTone(tracking.status);
+
   return (
     <div className="space-y-6">
-      {state.status === 'success' && state.message && (
-        <div className="flex items-start gap-2 rounded-2xl border border-[#849B83]/45 bg-[#849B83]/15 p-4 text-xs text-[#2F4430]">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{state.message}</span>
-        </div>
-      )}
-      {state.status === 'error' && state.message && (
-        <div className="flex items-start gap-2 rounded-2xl border border-[#A83D42]/35 bg-[#A83D42]/[0.06] p-4 text-xs text-[#8E2F34]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{state.message}</span>
-        </div>
-      )}
+      <StatusBanner state={state} radius="xl" align="start" />
 
-      {/* Header Summary Card */}
+      {/* Header Summary + Visual Progress */}
       <div className="rounded-3xl border border-[#E8E3DC] bg-white p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E8E3DC] pb-5">
           <div>
@@ -70,13 +73,36 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
               {tracking.brandName} {tracking.modelName}
             </h2>
             <p className="mt-1 text-xs text-[#77736F]">
-              Submitted {new Date(tracking.createdAt).toLocaleDateString('en-BD', { dateStyle: 'medium' })} ·{' '}
+              Submitted{' '}
+              {new Date(tracking.createdAt).toLocaleDateString('en-BD', { dateStyle: 'medium' })} ·{' '}
               Collection: <span className="uppercase">{tracking.pickupPreference}</span>
             </p>
           </div>
-          <span className="rounded-full border border-[#A83D42]/30 bg-[#A83D42]/10 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-[#8E2F34]">
+          <span
+            className={`rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-semibold ${getToneBadgeClasses(
+              badgeTone
+            )}`}
+          >
             {BUYBACK_STATUS_LABELS[tracking.status] ?? tracking.status}
           </span>
+        </div>
+
+        {/* 6-Stage Progress Tracker */}
+        <div className="mt-6">
+          <StatusProgressBar steps={stageSteps} label="Buyback workflow progress" />
+        </div>
+
+        {/* Next-Step Guidance Callout */}
+        <div
+          className={`mt-6 flex items-start gap-3 rounded-2xl border p-4 text-xs ${getToneBadgeClasses(
+            nextStep.tone
+          )}`}
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div>
+            <p className="font-semibold">{nextStep.headline}</p>
+            <p className="mt-0.5 leading-relaxed opacity-90">{nextStep.actionHint}</p>
+          </div>
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-4 text-xs sm:grid-cols-3">
@@ -116,7 +142,7 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
                   <img
                     src={img.url}
                     alt={img.caption ?? 'Submitted device photo'}
-                    className="h-24 w-full object-cover"
+                    className="h-24 w-full object-cover transition-transform duration-300 hover:scale-105"
                   />
                 </a>
               ))}
@@ -126,10 +152,23 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
       </div>
 
       {/* Quotations & Owner Actions */}
-      {tracking.quotations.length > 0 && (
-        <div className="space-y-4">
-          <h3 className="font-serif text-2xl text-[#171717]">Quotations &amp; Offers</h3>
-          {tracking.quotations.map((q) => {
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="font-serif text-2xl text-[#171717]">Inspection &amp; Quotations</h3>
+          {tracking.quotations.length > 0 && (
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#77736F]">
+              {tracking.quotations.length} quote{tracking.quotations.length === 1 ? '' : 's'} issued
+            </span>
+          )}
+        </div>
+
+        {tracking.quotations.length === 0 ? (
+          <div className="rounded-2xl border border-[#E8E3DC] bg-white p-6 text-xs text-[#77736F]">
+            No quotations have been issued yet. Preliminary estimates appear here after manual review
+            of your photos and fault notes.
+          </div>
+        ) : (
+          tracking.quotations.map((q) => {
             const canDecide =
               tracking.isOwner &&
               q.stage === 'final' &&
@@ -138,7 +177,12 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
               tracking.status === 'final_offered';
 
             return (
-              <div key={q.id} className="rounded-2xl border border-[#E8E3DC] bg-white p-6">
+              <div
+                key={q.id}
+                className={`rounded-2xl border bg-white p-6 ${
+                  canDecide ? 'border-[#A83D42]/45 ring-1 ring-[#A83D42]/10' : 'border-[#E8E3DC]'
+                }`}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#A83D42]">
@@ -150,18 +194,23 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
                       {formatBdt(q.offeredAmountBdt)}
                     </p>
                     <p className="mt-1 text-[11px] text-[#77736F]">
-                      Return shipping if rejected: <strong className="capitalize text-[#242323]">{q.shippingResponsibility}</strong>
+                      Return shipping if rejected:{' '}
+                      <strong className="capitalize text-[#242323]">
+                        {q.shippingResponsibility}
+                      </strong>
                       {q.validUntil &&
-                        ` · Valid until ${new Date(q.validUntil).toLocaleDateString('en-BD', { dateStyle: 'medium' })}`}
+                        ` · Valid until ${new Date(q.validUntil).toLocaleDateString('en-BD', {
+                          dateStyle: 'medium',
+                        })}`}
                     </p>
                   </div>
                   <span
-                    className={`rounded-full px-3 py-1 font-mono text-[10.5px] font-medium uppercase ${
+                    className={`rounded-full border px-3 py-1 font-mono text-[10.5px] font-medium uppercase ${
                       q.status === 'accepted'
-                        ? 'bg-[#849B83]/20 text-[#2F4430]'
+                        ? 'border-[#849B83]/45 bg-[#849B83]/20 text-[#2F4430]'
                         : q.status === 'rejected'
-                          ? 'bg-[#A83D42]/12 text-[#8E2F34]'
-                          : 'bg-[#F8F6F2] text-[#77736F]'
+                          ? 'border-[#A83D42]/35 bg-[#A83D42]/12 text-[#8E2F34]'
+                          : 'border-[#E8E3DC] bg-[#F8F6F2] text-[#77736F]'
                     }`}
                   >
                     {q.status}
@@ -169,22 +218,23 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
                 </div>
 
                 {q.inspectionSummary && (
-                  <p className="mt-3 rounded-xl bg-[#F8F6F2] p-3 text-xs text-[#242323]">
+                  <p className="mt-4 rounded-xl bg-[#F8F6F2] p-3.5 text-xs leading-relaxed text-[#242323]">
                     <strong>Inspection Summary:</strong> {q.inspectionSummary}
                   </p>
                 )}
                 {q.changeExplanation && (
-                  <p className="mt-2 text-xs text-[#77736F]">
-                    <strong className="text-[#171717]">Price Adjustment Note:</strong> {q.changeExplanation}
+                  <p className="mt-2.5 text-xs leading-relaxed text-[#77736F]">
+                    <strong className="text-[#171717]">Price Adjustment Note:</strong>{' '}
+                    {q.changeExplanation}
                   </p>
                 )}
                 {q.quotationNotes && (
-                  <p className="mt-2 text-xs text-[#77736F]">{q.quotationNotes}</p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#77736F]">{q.quotationNotes}</p>
                 )}
 
                 {q.decision && (
-                  <div className="mt-4 flex items-center gap-2 border-t border-[#E8E3DC] pt-3 text-xs text-[#242323]">
-                    <ShieldCheck className="h-4 w-4 text-[#849B83]" aria-hidden="true" />
+                  <div className="mt-4 flex items-start gap-2 border-t border-[#E8E3DC] pt-3 text-xs text-[#242323]">
+                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#849B83]" aria-hidden="true" />
                     <span>
                       You <strong>{q.decision.decision}</strong> this offer on{' '}
                       {new Date(q.decision.decidedAt).toLocaleString('en-BD')}
@@ -194,16 +244,25 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
                 )}
 
                 {canDecide && (
-                  <div className="mt-5 border-t border-[#E8E3DC] pt-4">
+                  <div className="mt-5 space-y-3 border-t border-[#E8E3DC] pt-4">
+                    <p className="text-[11.5px] leading-relaxed text-[#77736F]">
+                      Accepting queues manual payout verification. Rejecting ensures your device will{' '}
+                      <strong className="text-[#171717]">never enter inventory</strong> and follows
+                      the return-shipping rule shown above.
+                    </p>
                     {rejectQuoteId === q.id ? (
                       <form action={formAction} className="space-y-3">
                         <input type="hidden" name="quotationId" value={q.id} />
                         <input type="hidden" name="buybackRequestId" value={tracking.id} />
                         <input type="hidden" name="decision" value="rejected" />
-                        <label className="block text-xs font-medium text-[#242323]">
+                        <label
+                          htmlFor={`reject-reason-${q.id}`}
+                          className="block text-xs font-medium text-[#242323]"
+                        >
                           Optional reason for declining this final offer
                         </label>
                         <input
+                          id={`reject-reason-${q.id}`}
                           name="rejectionReason"
                           type="text"
                           placeholder="e.g., Price too low, prefer return"
@@ -213,15 +272,19 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
                           <button
                             type="submit"
                             disabled={pending}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-[#A83D42] px-5 py-2 text-xs font-medium text-white hover:bg-[#8E2F34]"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#A83D42] px-5 py-2 text-xs font-medium text-white hover:bg-[#8E2F34] disabled:opacity-50"
                           >
-                            {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
+                            {pending ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <XCircle className="h-3.5 w-3.5" />
+                            )}
                             <span>Confirm Rejection</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setRejectQuoteId(null)}
-                            className="rounded-full border border-[#E8E3DC] px-4 py-2 text-xs font-medium text-[#77736F]"
+                            className="rounded-full border border-[#E8E3DC] px-4 py-2 text-xs font-medium text-[#77736F] hover:border-[#171717] hover:text-[#171717]"
                           >
                             Cancel
                           </button>
@@ -236,9 +299,13 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
                           <button
                             type="submit"
                             disabled={pending}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-[#849B83] px-5 py-2.5 text-xs font-medium text-white hover:bg-[#6E856D]"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#2F4430] px-5 py-2.5 text-xs font-medium text-white hover:bg-[#1F3020] disabled:opacity-50"
                           >
-                            {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                            {pending ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            )}
                             <span>Accept Final Offer ({formatBdt(q.offeredAmountBdt)})</span>
                           </button>
                         </form>
@@ -256,9 +323,9 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
                 )}
               </div>
             );
-          })}
-        </div>
-      )}
+          })
+        )}
+      </div>
 
       {/* Status Timeline */}
       <div className="rounded-3xl border border-[#E8E3DC] bg-white p-6 sm:p-8">
@@ -270,13 +337,17 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
           <p className="mt-3 text-xs text-[#77736F]">No status transitions logged yet.</p>
         ) : (
           <ol className="mt-5 space-y-4 border-l border-[#E8E3DC] pl-5">
-            {tracking.history.map((h) => (
+            {tracking.history.map((h, idx) => (
               <li key={h.id} className="relative">
-                <span className="absolute -left-[25px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#A83D42]" />
+                <span
+                  className={`absolute -left-[25px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white ${
+                    idx === tracking.history.length - 1 ? 'bg-[#A83D42]' : 'bg-[#849B83]'
+                  }`}
+                />
                 <p className="text-xs font-semibold text-[#171717]">
                   {BUYBACK_STATUS_LABELS[h.toStatus] ?? h.toStatus}
                 </p>
-                <p className="mt-0.5 text-xs text-[#77736F]">{h.note}</p>
+                {h.note && <p className="mt-0.5 text-xs text-[#77736F]">{h.note}</p>}
                 <p className="mt-0.5 font-mono text-[10px] text-[#77736F]">
                   {new Date(h.createdAt).toLocaleString('en-BD')}
                 </p>

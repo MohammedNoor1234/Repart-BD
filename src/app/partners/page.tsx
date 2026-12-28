@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
-import { CheckCircle2, Layers, ShieldCheck, Truck, Wrench } from 'lucide-react';
+import { CheckCircle2, Clock, Layers, ShieldCheck, Truck, Wrench } from 'lucide-react';
 import { PartnerApplicationForm } from '@/components/partners/PartnerApplicationForm';
 import { getServerAuthContext } from '@/lib/auth/session';
+import { getCustomerPartnerApplications } from '@/lib/partners/queries';
+import { PARTNER_STATUS_LABELS } from '@/lib/partners/validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +45,8 @@ const ELIGIBILITY = [
 
 export default async function PartnersPage() {
   const auth = await getServerAuthContext();
+  const ownApplications =
+    auth.configured && auth.userId ? await getCustomerPartnerApplications(auth.userId) : [];
 
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
@@ -80,6 +84,71 @@ export default async function PartnersPage() {
             );
           })}
         </div>
+
+        {/* Signed-in Applicant Status Tracker (applicant-safe columns only, migration 0005) */}
+        {ownApplications.length > 0 && (
+          <section className="mt-10 rounded-3xl border border-[#E8E3DC] bg-white p-6 sm:p-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E8E3DC] pb-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#A83D42]">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Your Submitted Applications</span>
+                </span>
+                <h2 className="mt-1 font-serif text-2xl text-[#171717]">Application status</h2>
+              </div>
+              <span className="font-mono text-[10.5px] text-[#77736F]">
+                Internal reviewer notes remain private
+              </span>
+            </div>
+
+            <div className="mt-4 divide-y divide-[#E8E3DC]">
+              {ownApplications.map((app) => (
+                <div
+                  key={app.id}
+                  className="flex flex-col justify-between gap-3 py-4 text-xs sm:flex-row sm:items-center"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[10.5px] font-semibold text-[#77736F]">
+                        {app.id.slice(0, 8).toUpperCase()}
+                      </span>
+                      <span className="font-semibold text-sm text-[#171717]">
+                        {app.businessName}
+                      </span>
+                    </div>
+                    <p className="text-[#77736F]">
+                      {app.location} · Submitted{' '}
+                      {new Date(app.createdAt).toLocaleDateString('en-BD', { dateStyle: 'medium' })}
+                    </p>
+                    {app.repairCategories.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {app.repairCategories.map((cat) => (
+                          <span
+                            key={cat}
+                            className="rounded-md border border-[#E8E3DC] bg-[#F8F6F2] px-2 py-0.5 text-[10.5px] text-[#242323]"
+                          >
+                            {cat}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <span
+                    className={`inline-flex w-fit shrink-0 rounded-full border px-3 py-1 font-mono text-[10.5px] font-semibold ${
+                      app.status === 'approved'
+                        ? 'border-[#849B83]/45 bg-[#849B83]/18 text-[#2F4430]'
+                        : app.status === 'rejected'
+                          ? 'border-[#A83D42]/35 bg-[#A83D42]/12 text-[#8E2F34]'
+                          : 'border-[#E8E3DC] bg-[#F8F6F2] text-[#242323]'
+                    }`}
+                  >
+                    {PARTNER_STATUS_LABELS[app.status]}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Eligibility + Form */}
         <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-12">

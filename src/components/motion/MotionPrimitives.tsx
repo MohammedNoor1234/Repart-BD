@@ -1,14 +1,32 @@
 'use client';
 
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   MotionConfig,
   motion,
   useMotionValue,
+  useReducedMotion,
   useSpring,
 } from 'framer-motion';
 
 export const EDITORIAL_EASE = [0.22, 1, 0.36, 1] as const;
+
+/**
+ * Hydration-safe wrapper around Framer Motion's `useReducedMotion()`.
+ * Returns `false` on SSR and the initial client hydration render so server and
+ * client inline styles always match, then mirrors OS `prefers-reduced-motion`
+ * immediately after mount without disabling SSR or suppressing warnings.
+ */
+export function useHydratedReducedMotion(): boolean {
+  const prefersReduced = useReducedMotion();
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
+  return hydrated && Boolean(prefersReduced);
+}
 
 export function MotionProvider({ children }: { children: ReactNode }) {
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>;

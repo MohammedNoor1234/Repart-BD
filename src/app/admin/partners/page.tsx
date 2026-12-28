@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowUpRight, Search } from 'lucide-react';
+import { AdminEmptyRow } from '@/components/admin/AdminEmptyRow';
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { requireStaffUser } from '@/lib/auth/session';
 import { getAdminPartnerApplications } from '@/lib/partners/queries';
 import { PARTNER_STATUS_LABELS, type PartnerApplicationStatus } from '@/lib/partners/validation';
@@ -16,22 +18,55 @@ interface Props {
 }
 
 const STATUS_KEYS = Object.keys(PARTNER_STATUS_LABELS) as PartnerApplicationStatus[];
+const QUICK_FILTERS: { label: string; status?: PartnerApplicationStatus }[] = [
+  { label: 'All' },
+  { label: 'Pending', status: 'pending' },
+  { label: 'Under Review', status: 'under_review' },
+  { label: 'Approved', status: 'approved' },
+  { label: 'Rejected', status: 'rejected' },
+];
 
 export default async function AdminPartnersPage({ searchParams }: Props) {
   await requireStaffUser('/admin/partners');
   const params = await searchParams;
   const rows = await getAdminPartnerApplications({ q: params.q, status: params.status });
+  const hasFilters = Boolean(params.q || params.status);
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E8E3DC] pb-4">
-        <div>
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#A83D42]">
-            B2B Partnerships
-          </span>
-          <h1 className="mt-1 font-serif text-3xl text-[#171717]">Partner Applications</h1>
-        </div>
-        <span className="font-mono text-xs text-[#77736F]">{rows.length} application(s)</span>
+      <AdminPageHeader
+        eyebrow="B2B Partnerships"
+        title="Partner Applications"
+        subtitle="Review repair-shop partnership requests and record private internal notes (protected by migration 0005)."
+        count={rows.length}
+        countLabel="application"
+      />
+
+      <div className="flex flex-wrap gap-1.5">
+        {QUICK_FILTERS.map((f) => {
+          const active = (params.status ?? '') === (f.status ?? '');
+          const href = f.status
+            ? `/admin/partners?status=${encodeURIComponent(f.status)}${
+                params.q ? `&q=${encodeURIComponent(params.q)}` : ''
+              }`
+            : params.q
+              ? `/admin/partners?q=${encodeURIComponent(params.q)}`
+              : '/admin/partners';
+
+          return (
+            <Link
+              key={f.label}
+              href={href}
+              className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
+                active
+                  ? 'border-[#171717] bg-[#171717] text-[#F8F6F2]'
+                  : 'border-[#E8E3DC] bg-white text-[#77736F] hover:border-[#A83D42] hover:text-[#171717]'
+              }`}
+            >
+              {f.label}
+            </Link>
+          );
+        })}
       </div>
 
       <form
@@ -46,12 +81,14 @@ export default async function AdminPartnersPage({ searchParams }: Props) {
             name="q"
             defaultValue={params.q ?? ''}
             placeholder="Search business name, contact person, phone, or city..."
+            aria-label="Search partner applications"
             className="w-full rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/40 py-2 pr-3 pl-9 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
           />
         </div>
         <select
           name="status"
           defaultValue={params.status ?? ''}
+          aria-label="Filter applications by status"
           className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 text-xs text-[#171717]"
         >
           <option value="">All Statuses</option>
@@ -61,19 +98,31 @@ export default async function AdminPartnersPage({ searchParams }: Props) {
             </option>
           ))}
         </select>
-        <button
-          type="submit"
-          className="rounded-lg bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42]"
-        >
-          Filter
-        </button>
+        <div className="flex gap-1.5">
+          <button
+            type="submit"
+            className="flex-1 rounded-lg bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42] sm:flex-none"
+          >
+            Filter
+          </button>
+          {hasFilters && (
+            <Link
+              href="/admin/partners"
+              className="rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs text-[#77736F] hover:text-[#171717]"
+            >
+              Reset
+            </Link>
+          )}
+        </div>
       </form>
 
       <div className="overflow-x-auto rounded-xl border border-[#E8E3DC] bg-white">
         {rows.length === 0 ? (
-          <div className="p-10 text-center text-xs text-[#77736F]">
-            No partner applications match the current filter.
-          </div>
+          <AdminEmptyRow
+            title="No partner applications found"
+            description="No repair-shop applications match the current filter."
+            resetHref={hasFilters ? '/admin/partners' : undefined}
+          />
         ) : (
           <table className="w-full min-w-[740px] text-left text-xs">
             <thead className="border-b border-[#E8E3DC] bg-[#F8F6F2] font-mono text-[10px] uppercase tracking-[0.06em] text-[#77736F]">

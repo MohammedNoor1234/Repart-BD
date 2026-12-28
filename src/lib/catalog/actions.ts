@@ -2,10 +2,10 @@
 
 import crypto from 'node:crypto';
 import { revalidatePath } from 'next/cache';
-import { isServiceRoleConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { createAdminSupabaseClient } from '@/lib/supabase/admin';
-import { getServerAuthContext } from '@/lib/auth/session';
+import { getVerifiedStaffContext } from '@/lib/auth/staff';
+import { writeAuditLog } from '@/lib/server/audit';
+import { fieldErrorsFromZod } from '@/lib/server/validation';
 import type { BuybackStatus, TestStatus } from '@/types/domain';
 import {
   adjustInventorySchema,
@@ -26,46 +26,6 @@ export interface CatalogActionState {
   fieldErrors?: Record<string, string>;
 }
 
-function fieldErrorsFromZod(issues: { path: (string | number)[]; message: string }[]) {
-  const out: Record<string, string> = {};
-  for (const issue of issues) {
-    const k = String(issue.path[0] ?? 'form');
-    if (!out[k]) out[k] = issue.message;
-  }
-  return out;
-}
-
-async function verifyStaff() {
-  if (!isSupabaseConfigured()) return null;
-  const auth = await getServerAuthContext();
-  if (!auth.userId || !auth.isStaff) return null;
-  return auth;
-}
-
-async function logAudit(entry: {
-  actorId: string;
-  action: string;
-  entityType: string;
-  entityId: string;
-  oldValues?: Record<string, unknown> | null;
-  newValues?: Record<string, unknown> | null;
-}) {
-  if (!isServiceRoleConfigured()) return;
-  try {
-    const admin = createAdminSupabaseClient();
-    await admin.from('audit_logs').insert({
-      actor_id: entry.actorId,
-      action: entry.action,
-      entity_type: entry.entityType,
-      entity_id: entry.entityId,
-      old_values: entry.oldValues ?? null,
-      new_values: entry.newValues ?? null,
-    });
-  } catch (err) {
-    console.error('Audit log insert failed:', err);
-  }
-}
-
 function revalidateCatalogPaths(productId?: string, slug?: string) {
   revalidatePath('/admin');
   revalidatePath('/admin/products');
@@ -80,7 +40,7 @@ export async function createProductAction(
   _prevState: CatalogActionState,
   formData: FormData
 ): Promise<CatalogActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff || !staff.userId) {
     return { status: 'error', message: 'Unauthorized: staff privileges required.' };
   }
@@ -170,7 +130,7 @@ export async function createProductAction(
       p_reason: d.initialStockReason || 'Opening stock on product creation',
     });
     if (stockErr) {
-      await logAudit({
+      await writeAuditLog({
         actorId: staff.userId,
         action: 'product_created',
         entityType: 'product',
@@ -186,7 +146,7 @@ export async function createProductAction(
     }
   }
 
-  await logAudit({
+  await writeAuditLog({
     actorId: staff.userId,
     action: 'product_created',
     entityType: 'product',
@@ -212,7 +172,7 @@ export async function updateProductAction(
   _prevState: CatalogActionState,
   formData: FormData
 ): Promise<CatalogActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff || !staff.userId) {
     return { status: 'error', message: 'Unauthorized: staff privileges required.' };
   }
@@ -306,7 +266,7 @@ export async function updateProductAction(
     };
   }
 
-  await logAudit({
+  await writeAuditLog({
     actorId: staff.userId,
     action: 'product_updated',
     entityType: 'product',
@@ -324,7 +284,7 @@ export async function toggleProductStatusAction(
   _prevState: CatalogActionState,
   formData: FormData
 ): Promise<CatalogActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff || !staff.userId) {
     return { status: 'error', message: 'Unauthorized: staff privileges required.' };
   }
@@ -355,7 +315,7 @@ export async function toggleProductStatusAction(
     .eq('id', existing.id);
   if (error) return { status: 'error', message: error.message };
 
-  await logAudit({
+  await writeAuditLog({
     actorId: staff.userId,
     action: `product_status_${parsed.data.status}`,
     entityType: 'product',
@@ -383,7 +343,7 @@ export async function uploadProductImageAction(
   _prevState: CatalogActionState,
   formData: FormData
 ): Promise<CatalogActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff || !staff.userId) {
     return { status: 'error', message: 'Unauthorized: staff privileges required.' };
   }
@@ -485,7 +445,7 @@ export async function uploadProductImageAction(
     return { status: 'error', message: dbErr.message };
   }
 
-  await logAudit({
+  await writeAuditLog({
     actorId: staff.userId,
     action: 'product_image_uploaded',
     entityType: 'product',
@@ -501,7 +461,7 @@ export async function setPrimaryProductImageAction(
   _prevState: CatalogActionState,
   formData: FormData
 ): Promise<CatalogActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff || !staff.userId) {
     return { status: 'error', message: 'Unauthorized.' };
   }
@@ -539,7 +499,7 @@ export async function deleteProductImageAction(
   _prevState: CatalogActionState,
   formData: FormData
 ): Promise<CatalogActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff || !staff.userId) {
     return { status: 'error', message: 'Unauthorized.' };
   }
@@ -580,7 +540,7 @@ export async function deleteProductImageAction(
     }
   }
 
-  await logAudit({
+  await writeAuditLog({
     actorId: staff.userId,
     action: 'product_image_deleted',
     entityType: 'product',
@@ -596,7 +556,7 @@ export async function addProductCompatibilityAction(
   _prevState: CatalogActionState,
   formData: FormData
 ): Promise<CatalogActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff) return { status: 'error', message: 'Unauthorized.' };
 
   const parsed = productCompatibilitySchema.safeParse({
@@ -631,7 +591,7 @@ export async function removeProductCompatibilityAction(
   _prevState: CatalogActionState,
   formData: FormData
 ): Promise<CatalogActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff) return { status: 'error', message: 'Unauthorized.' };
 
   const productId = String(formData.get('productId') ?? '');
@@ -658,7 +618,7 @@ export async function adjustInventoryAction(
   _prevState: CatalogActionState,
   formData: FormData
 ): Promise<CatalogActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff || !staff.userId) {
     return { status: 'error', message: 'Unauthorized: staff privileges required.' };
   }
@@ -703,7 +663,7 @@ export async function adjustInventoryAction(
     .eq('id', d.productId)
     .maybeSingle();
 
-  await logAudit({
+  await writeAuditLog({
     actorId: staff.userId,
     action: 'inventory_adjusted',
     entityType: 'product',
@@ -728,7 +688,7 @@ export async function promoteRecoveredComponentAction(
   _prevState: CatalogActionState,
   formData: FormData
 ): Promise<CatalogActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff || !staff.userId) {
     return { status: 'error', message: 'Unauthorized: staff privileges required.' };
   }
@@ -842,7 +802,7 @@ export async function promoteRecoveredComponentAction(
       };
     }
 
-    await logAudit({
+    await writeAuditLog({
       actorId: staff.userId,
       action: 'recovered_component_promoted',
       entityType: 'product',
@@ -895,7 +855,7 @@ export async function promoteRecoveredComponentAction(
     };
   }
 
-  await logAudit({
+  await writeAuditLog({
     actorId: staff.userId,
     action: 'recovered_component_promoted',
     entityType: 'product',

@@ -2,8 +2,6 @@
 
 import { useActionState } from 'react';
 import {
-  AlertCircle,
-  CheckCircle2,
   Cpu,
   ImagePlus,
   Loader2,
@@ -11,6 +9,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import { StatusBanner } from '@/components/shared/StatusBanner';
 import {
   addProductCompatibilityAction,
   deleteProductImageAction,
@@ -25,23 +24,6 @@ import type {
 } from '@/lib/catalog/queries';
 
 const INITIAL_STATE: CatalogActionState = { status: 'idle' };
-
-function StatusBanner({ state }: { state: CatalogActionState }) {
-  if (state.status === 'idle' || !state.message) return null;
-  const ok = state.status === 'success';
-  return (
-    <div
-      className={`flex items-center gap-2 rounded-lg border p-2.5 text-xs ${
-        ok
-          ? 'border-[#849B83]/45 bg-[#849B83]/15 text-[#2F4430]'
-          : 'border-[#A83D42]/35 bg-[#A83D42]/[0.06] text-[#8E2F34]'
-      }`}
-    >
-      {ok ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> : <AlertCircle className="h-3.5 w-3.5 shrink-0" />}
-      <span>{state.message}</span>
-    </div>
-  );
-}
 
 export function AdminProductImagesPanel({
   productId,
@@ -80,9 +62,9 @@ export function AdminProductImagesPanel({
         <span className="font-mono text-[10.5px] text-[#77736F]">{images.length} image(s)</span>
       </div>
 
-      <StatusBanner state={uploadState} />
-      <StatusBanner state={primaryState} />
-      <StatusBanner state={delState} />
+      <StatusBanner state={uploadState} size="compact" radius="lg" />
+      <StatusBanner state={primaryState} size="compact" radius="lg" />
+      <StatusBanner state={delState} size="compact" radius="lg" />
 
       <form
         action={uploadAction}
@@ -258,8 +240,8 @@ export function AdminProductCompatibilityPanel({
         </p>
       </div>
 
-      <StatusBanner state={addState} />
-      <StatusBanner state={remState} />
+      <StatusBanner state={addState} size="compact" radius="lg" />
+      <StatusBanner state={remState} size="compact" radius="lg" />
 
       <form
         action={addAction}

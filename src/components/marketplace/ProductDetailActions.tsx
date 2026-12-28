@@ -96,7 +96,7 @@ export function ProductPurchaseControls({ product }: { product: ProductDetail })
         href="/request-part"
         className="inline-flex items-center justify-center rounded-full border border-[#E8E3DC] bg-white px-5 py-3 text-sm font-medium text-[#171717] transition-colors hover:border-[#171717]"
       >
-        Ask Compatibility
+        Ask Compatibility (Coming Soon)
       </Link>
     </div>
   );

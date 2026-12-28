@@ -2,7 +2,8 @@
 
 import { useActionState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { StatusBanner } from '@/components/shared/StatusBanner';
 import { decideRefundAction, type OrderActionState } from '@/lib/orders/actions';
 import { REFUND_STATUS_LABELS } from '@/lib/orders/validation';
 import { formatBdt } from '@/lib/domain/pricing';
@@ -47,18 +48,7 @@ export function AdminRefundDecisionCard({
         </div>
       </div>
 
-      {state.status === 'success' && state.message && (
-        <div className="flex items-center gap-2 rounded-lg border border-[#849B83]/45 bg-[#849B83]/15 p-2.5 text-[#2F4430]">
-          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-          <span>{state.message}</span>
-        </div>
-      )}
-      {state.status === 'error' && state.message && (
-        <div className="flex items-center gap-2 rounded-lg border border-[#A83D42]/35 bg-[#A83D42]/[0.06] p-2.5 text-[#8E2F34]">
-          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-          <span>{state.message}</span>
-        </div>
-      )}
+      <StatusBanner state={state} size="compact" radius="lg" />
 
       {!isAdmin ? (
         <p className="text-[11px] text-[#77736F]">
@@ -68,8 +58,14 @@ export function AdminRefundDecisionCard({
         <form action={formAction} className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end">
           <input type="hidden" name="refundId" value={refund.id} />
           <div className="sm:col-span-3">
-            <label className="block text-[10.5px] font-medium text-[#77736F]">Decision Status</label>
+            <label
+              htmlFor={`refund-status-${refund.id}`}
+              className="block text-[10.5px] font-medium text-[#77736F]"
+            >
+              Decision Status
+            </label>
             <select
+              id={`refund-status-${refund.id}`}
               name="status"
               defaultValue={refund.status === 'requested' ? 'under_review' : refund.status}
               className="mt-1 w-full rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-2 text-xs"
@@ -86,8 +82,14 @@ export function AdminRefundDecisionCard({
             </select>
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-[10.5px] font-medium text-[#77736F]">Approved BDT</label>
+            <label
+              htmlFor={`refund-amount-${refund.id}`}
+              className="block text-[10.5px] font-medium text-[#77736F]"
+            >
+              Approved BDT
+            </label>
             <input
+              id={`refund-amount-${refund.id}`}
               name="approvedAmountBdt"
               type="number"
               min={0}
@@ -97,8 +99,14 @@ export function AdminRefundDecisionCard({
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-[10.5px] font-medium text-[#77736F]">Return Shipping</label>
+            <label
+              htmlFor={`refund-shipping-${refund.id}`}
+              className="block text-[10.5px] font-medium text-[#77736F]"
+            >
+              Return Shipping
+            </label>
             <select
+              id={`refund-shipping-${refund.id}`}
               name="shippingResponsibility"
               defaultValue={refund.shippingResponsibility}
               className="mt-1 w-full rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-2 text-xs"
@@ -109,8 +117,14 @@ export function AdminRefundDecisionCard({
             </select>
           </div>
           <div className="sm:col-span-3">
-            <label className="block text-[10.5px] font-medium text-[#77736F]">Admin Notes</label>
+            <label
+              htmlFor={`refund-notes-${refund.id}`}
+              className="block text-[10.5px] font-medium text-[#77736F]"
+            >
+              Admin Notes
+            </label>
             <input
+              id={`refund-notes-${refund.id}`}
               name="adminNotes"
               defaultValue={refund.adminNotes}
               placeholder="Reason / payout ref..."

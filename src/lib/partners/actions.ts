@@ -6,6 +6,10 @@ import { isSupabaseConfigured, isServiceRoleConfigured } from '@/lib/supabase/co
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { getServerAuthContext } from '@/lib/auth/session';
+import { getVerifiedStaffContext } from '@/lib/auth/staff';
+import { writeAuditLog } from '@/lib/server/audit';
+import { writeUserNotification } from '@/lib/server/notifications';
+import { fieldErrorsFromZod } from '@/lib/server/validation';
 import {
   submitPartnerApplicationSchema,
   updatePartnerApplicationSchema,
@@ -16,15 +20,6 @@ export interface PartnerActionState {
   message?: string;
   applicationId?: string;
   fieldErrors?: Record<string, string>;
-}
-
-function fieldErrorsFromZod(issues: { path: (string | number)[]; message: string }[]) {
-  const out: Record<string, string> = {};
-  for (const issue of issues) {
-    const k = String(issue.path[0] ?? 'form');
-    if (!out[k]) out[k] = issue.message;
-  }
-  return out;
 }
 
 export async function submitPartnerApplicationAction(
@@ -108,8 +103,8 @@ export async function updatePartnerApplicationAction(
   _prevState: PartnerActionState,
   formData: FormData
 ): Promise<PartnerActionState> {
-  const auth = await getServerAuthContext();
-  if (!auth.userId || !auth.isStaff) {
+  const auth = await getVerifiedStaffContext();
+  if (!auth) {
     return { status: 'error', message: 'Unauthorized: staff privileges required.' };
   }
 
@@ -155,24 +150,24 @@ export async function updatePartnerApplicationAction(
     return { status: 'error', message: error.message };
   }
 
-  // Record audit history + notify applicant if linked to an account
-  await admin.from('audit_logs').insert({
-    actor_id: auth.userId,
+  // Record audit history + notify applicant if linked to an account (best-effort)
+  await writeAuditLog({
+    actorId: auth.userId,
     action: `partner_application_${parsed.data.status}`,
-    entity_type: 'partner_application',
-    entity_id: existing.id,
-    old_values: { status: existing.status, admin_notes: existing.admin_notes },
-    new_values: { status: parsed.data.status, admin_notes: parsed.data.adminNotes ?? '' },
+    entityType: 'partner_application',
+    entityId: existing.id,
+    oldValues: { status: existing.status, admin_notes: existing.admin_notes },
+    newValues: { status: parsed.data.status, admin_notes: parsed.data.adminNotes ?? '' },
   });
 
   if (existing.user_id && existing.status !== parsed.data.status) {
-    await admin.from('notifications').insert({
-      user_id: existing.user_id,
+    await writeUserNotification({
+      userId: existing.user_id,
       title: `Partnership application: ${parsed.data.status.replace(/_/g, ' ')}`,
       body: `Your application for "${existing.business_name}" was updated to ${parsed.data.status.replace(/_/g, ' ')}.`,
-      event_type: 'partner_application_updated',
-      entity_type: 'partner_application',
-      entity_id: existing.id,
+      eventType: 'partner_application_updated',
+      entityType: 'partner_application',
+      entityId: existing.id,
     });
   }
 

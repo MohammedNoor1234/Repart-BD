@@ -68,6 +68,20 @@ const ACTIVE_REFUND_COMMITTED_STATUSES = new Set<string>([
   'refunded',
 ]);
 
+const DECIDED_REFUND_COMMITTED_STATUSES = new Set<string>([
+  'approved',
+  'return_in_progress',
+  'refund_processing',
+  'refunded',
+]);
+
+export const REFUND_BALANCE_ENFORCED_DECISIONS = new Set<string>([
+  'approved',
+  'return_in_progress',
+  'refund_processing',
+  'refunded',
+]);
+
 /**
  * Computes remaining refundable BDT balance using integer paisa math,
  * subtracting previous active or completed refund claims from verified paid payments.
@@ -81,12 +95,44 @@ export function calculateRemainingRefundableBdt(
     approvedAmountBdt: number | null;
   }[]
 ): { paidTotalBdt: number; committedRefundsBdt: number; remainingBdt: number } {
+  return computeRefundableBalance(payments, existingRefunds, ACTIVE_REFUND_COMMITTED_STATUSES);
+}
+
+/**
+ * Computes remaining refundable BDT balance for an admin deciding a specific refund.
+ * Excludes the refund currently being decided and counts only sibling refunds that are
+ * already approved, return_in_progress, refund_processing, or refunded so unreviewed
+ * duplicate pending claims do not deadlock a legitimate approval.
+ */
+export function calculateRemainingBalanceForDecision(
+  payments: readonly { amountBdt: number; status: string }[],
+  existingRefunds: readonly {
+    id: string;
+    status: string;
+    requestedAmountBdt: number;
+    approvedAmountBdt: number | null;
+  }[],
+  excludeRefundId: string
+): { paidTotalBdt: number; committedRefundsBdt: number; remainingBdt: number } {
+  const siblingRefunds = existingRefunds.filter((r) => r.id !== excludeRefundId);
+  return computeRefundableBalance(payments, siblingRefunds, DECIDED_REFUND_COMMITTED_STATUSES);
+}
+
+function computeRefundableBalance(
+  payments: readonly { amountBdt: number; status: string }[],
+  refunds: readonly {
+    status: string;
+    requestedAmountBdt: number;
+    approvedAmountBdt: number | null;
+  }[],
+  committedStatuses: ReadonlySet<string>
+): { paidTotalBdt: number; committedRefundsBdt: number; remainingBdt: number } {
   const paidPaisa = payments
     .filter((p) => p.status === 'paid')
     .reduce((sum, p) => sum + Math.round(p.amountBdt * 100), 0);
 
-  const committedPaisa = existingRefunds
-    .filter((r) => ACTIVE_REFUND_COMMITTED_STATUSES.has(r.status))
+  const committedPaisa = refunds
+    .filter((r) => committedStatuses.has(r.status))
     .reduce(
       (sum, r) => sum + Math.round((r.approvedAmountBdt ?? r.requestedAmountBdt) * 100),
       0

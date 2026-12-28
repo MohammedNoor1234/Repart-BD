@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, ArrowUpRight, CheckCircle2, ShieldAlert, ShoppingBag, X } from 'lucide-react';
@@ -23,6 +24,20 @@ export function ProductQuickView({
   onClose,
 }: ProductQuickViewProps) {
   const { addItem } = useCart();
+
+  useEffect(() => {
+    if (!product) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [product, onClose]);
 
   return (
     <AnimatePresence>

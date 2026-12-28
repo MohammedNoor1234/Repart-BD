@@ -1,5 +1,7 @@
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { sanitizePostgrestSearch } from '@/lib/supabase/search';
+import { buildPublicStorageUrl } from '@/lib/supabase/storage';
 import { getServerAuthContext } from '@/lib/auth/session';
 import { DEFAULT_SHIPPING_RULES } from '@/lib/domain/pricing';
 import type {
@@ -10,15 +12,6 @@ import type {
   ShippingRules,
   TestStatus,
 } from '@/types/domain';
-
-function publicImageUrl(storagePath: string): string {
-  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!baseUrl) return storagePath;
-  if (storagePath.startsWith('http://') || storagePath.startsWith('https://')) {
-    return storagePath;
-  }
-  return `${baseUrl.replace(/\/$/, '')}/storage/v1/object/public/product-images/${storagePath}`;
-}
 
 export async function getShippingRules(): Promise<ShippingRules> {
   if (!isSupabaseConfigured()) return DEFAULT_SHIPPING_RULES;
@@ -86,7 +79,7 @@ export async function getLiveProductsForCart(
       stockQty: Number(p.stock_qty ?? 0),
       status: p.status,
       available: p.status === 'published' && Number(p.stock_qty ?? 0) > 0,
-      primaryImageUrl: primary ? publicImageUrl(primary.storage_path) : null,
+      primaryImageUrl: primary ? buildPublicStorageUrl('product-images', primary.storage_path) : null,
       conditionGrade: p.condition_grade as ConditionGrade,
       testStatus: p.test_status as TestStatus,
     };
@@ -220,7 +213,7 @@ export async function getAdminOrders(filters: {
     query = query.eq('status', filters.status);
   }
   if (filters.q) {
-    const safe = filters.q.replace(/[,()%*\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const safe = sanitizePostgrestSearch(filters.q);
     if (safe) {
       query = query.or(
         `order_number.ilike.%${safe}%,customer_name.ilike.%${safe}%,customer_phone.ilike.%${safe}%`

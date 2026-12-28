@@ -1,9 +1,26 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { isSupabaseConfigured, isServiceRoleConfigured } from '@/lib/supabase/config';
+import { sanitizePostgrestSearch } from '@/lib/supabase/search';
+import {
+  computeInspectionSummary,
+  filterAndSortInspections,
+  normalizeInspectionFilters,
+  type InspectionFilterParams,
+  type InspectionQueueRow,
+  type InspectionQueueSummary,
+} from './inspections';
 import type { BuybackListRow, BuybackStatus, ConditionGrade, TestStatus } from '@/types/domain';
 
 export type { BuybackListRow };
+
+function unwrapOne<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface BuybackFormOptions {
   configured: boolean;
@@ -339,7 +356,7 @@ export async function getAdminBuybacks(filters: {
     query = query.eq('status', filters.status);
   }
   if (filters.q) {
-    const safe = filters.q.replace(/[,()%*\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const safe = sanitizePostgrestSearch(filters.q);
     if (safe) {
       query = query.or(
         `reference_code.ilike.%${safe}%,model_name.ilike.%${safe}%,brand_name.ilike.%${safe}%,contact_name.ilike.%${safe}%,contact_phone.ilike.%${safe}%`
@@ -466,8 +483,180 @@ export interface AdminBuybackDetail {
   productCategories: { id: string; name: string }[];
 }
 
+export interface AdminInspectionsData {
+  configured: boolean;
+  error: string | null;
+  rows: InspectionQueueRow[];
+  awaitingRows: InspectionQueueRow[];
+  inspectingRows: InspectionQueueRow[];
+  summary: InspectionQueueSummary;
+  categories: { id: string; name: string }[];
+  filters: InspectionFilterParams;
+}
+
+export async function getAdminInspections(rawFilters: {
+  q?: string;
+  stage?: string;
+  category?: string;
+  method?: string;
+  sort?: string;
+}): Promise<AdminInspectionsData> {
+  const filters = normalizeInspectionFilters(rawFilters);
+  const emptySummary: InspectionQueueSummary = {
+    totalActive: 0,
+    awaitingInspection: 0,
+    currentlyInspecting: 0,
+    readyForFinalOffer: 0,
+    flaggedCount: 0,
+  };
+
+  if (!isSupabaseConfigured()) {
+    return {
+      configured: false,
+      error: null,
+      rows: [],
+      awaitingRows: [],
+      inspectingRows: [],
+      summary: emptySummary,
+      categories: [],
+      filters,
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const [reqRes, catRes] = await Promise.all([
+    supabase
+      .from('buyback_requests')
+      .select(
+        'id, reference_code, category_id, brand_name, model_name, condition_summary, fault_description, powers_on, pickup_preference, expected_price_bdt, status, contact_name, contact_phone, created_at, updated_at, device_categories(name), device_receipts(received_at, receipt_method, package_condition, tracking_reference), device_inspections(id, inspected_at, received_condition, power_status, ownership_verified, battery_safety_ok, restricted_device_identifier)'
+      )
+      .in('status', ['received', 'inspecting'])
+      .order('created_at', { ascending: true })
+      .limit(200),
+    supabase
+      .from('device_categories')
+      .select('id, name')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true }),
+  ]);
+
+  if (reqRes.error) {
+    return {
+      configured: true,
+      error: reqRes.error.message || 'Could not load the inspection queue.',
+      rows: [],
+      awaitingRows: [],
+      inspectingRows: [],
+      summary: emptySummary,
+      categories: catRes.data ?? [],
+      filters,
+    };
+  }
+
+  const allRows: InspectionQueueRow[] = (reqRes.data ?? []).map((r) => {
+    const category = unwrapOne(
+      r.device_categories as { name?: string } | { name?: string }[] | null
+    );
+    const receipt = unwrapOne(
+      r.device_receipts as
+        | {
+            received_at: string;
+            receipt_method: 'pickup' | 'dropoff' | 'courier';
+            package_condition: string;
+            tracking_reference: string | null;
+          }
+        | {
+            received_at: string;
+            receipt_method: 'pickup' | 'dropoff' | 'courier';
+            package_condition: string;
+            tracking_reference: string | null;
+          }[]
+        | null
+    );
+    const insp = unwrapOne(
+      r.device_inspections as
+        | {
+            id: string;
+            inspected_at: string;
+            received_condition: string;
+            power_status: string;
+            ownership_verified: boolean;
+            battery_safety_ok: boolean;
+            restricted_device_identifier: string | null;
+          }
+        | {
+            id: string;
+            inspected_at: string;
+            received_condition: string;
+            power_status: string;
+            ownership_verified: boolean;
+            battery_safety_ok: boolean;
+            restricted_device_identifier: string | null;
+          }[]
+        | null
+    );
+
+    const status = r.status as 'received' | 'inspecting';
+    const inspection = insp
+      ? {
+          id: insp.id,
+          inspectedAt: insp.inspected_at,
+          receivedCondition: insp.received_condition,
+          powerStatus: insp.power_status,
+          ownershipVerified: Boolean(insp.ownership_verified),
+          batterySafetyOk: Boolean(insp.battery_safety_ok),
+          hasRestrictedIdentifier: Boolean(insp.restricted_device_identifier),
+        }
+      : null;
+
+    const readyForFinalOffer = status === 'inspecting' && inspection !== null;
+    const isFlagged =
+      inspection !== null && (!inspection.ownershipVerified || !inspection.batterySafetyOk);
+
+    return {
+      id: r.id,
+      referenceCode: r.reference_code,
+      categoryId: r.category_id,
+      categoryName: category?.name ?? 'Electronics',
+      brandName: r.brand_name,
+      modelName: r.model_name,
+      conditionSummary: r.condition_summary,
+      faultDescription: r.fault_description,
+      powersOn: Boolean(r.powers_on),
+      pickupPreference: r.pickup_preference as 'pickup' | 'dropoff' | 'courier',
+      expectedPriceBdt: r.expected_price_bdt !== null ? Number(r.expected_price_bdt) : null,
+      status,
+      contactName: r.contact_name,
+      contactPhone: r.contact_phone,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      receivedAt: receipt?.received_at ?? null,
+      receiptMethod: receipt?.receipt_method ?? null,
+      packageCondition: receipt?.package_condition ?? null,
+      trackingReference: receipt?.tracking_reference ?? null,
+      inspection,
+      readyForFinalOffer,
+      isFlagged,
+    };
+  });
+
+  const summary = computeInspectionSummary(allRows);
+  const rows = filterAndSortInspections(allRows, filters);
+
+  return {
+    configured: true,
+    error: catRes.error ? catRes.error.message : null,
+    rows,
+    awaitingRows: rows.filter((row) => row.status === 'received'),
+    inspectingRows: rows.filter((row) => row.status === 'inspecting'),
+    summary,
+    categories: catRes.data ?? [],
+    filters,
+  };
+}
+
 export async function getAdminBuybackDetail(id: string): Promise<AdminBuybackDetail | null> {
-  if (!isSupabaseConfigured()) return null;
+  if (!isSupabaseConfigured() || !UUID_REGEX.test(id)) return null;
   const supabase = await createServerSupabaseClient();
 
   const { data: req } = await supabase

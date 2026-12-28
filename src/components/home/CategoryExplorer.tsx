@@ -31,7 +31,7 @@ export function CategoryExplorer({
   return (
     <div>
       {/* Liquid-glass interactive category tabs */}
-      <div className="glass-pill inline-flex max-w-full flex-wrap items-center gap-1 rounded-2xl p-1.5 sm:rounded-full">
+      <div className="glass-pill isolate inline-flex max-w-full flex-wrap items-center gap-1 rounded-2xl p-1.5 sm:rounded-full">
         <button
           type="button"
           onClick={() => setActiveSlug('all')}
@@ -43,10 +43,10 @@ export function CategoryExplorer({
             <motion.span
               layoutId="category-explorer-pill"
               transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
-              className="absolute inset-0 -z-10 rounded-full bg-[#171717]"
+              className="absolute inset-0 z-0 rounded-full bg-[#171717]"
             />
           )}
-          All Categories
+          <span className="relative z-10">All Categories</span>
         </button>
 
         {categories.map((cat) => {
@@ -64,10 +64,10 @@ export function CategoryExplorer({
                 <motion.span
                   layoutId="category-explorer-pill"
                   transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
-                  className="absolute inset-0 -z-10 rounded-full bg-[#A83D42]"
+                  className="absolute inset-0 z-0 rounded-full bg-[#A83D42]"
                 />
               )}
-              {cat.name}
+              <span className="relative z-10">{cat.name}</span>
             </button>
           );
         })}
@@ -117,7 +117,7 @@ export function CategoryExplorer({
                 href="/request-part"
                 className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2]"
               >
-                Request a Part
+                Request a Part (Coming Soon)
               </Link>
             </div>
           ) : (

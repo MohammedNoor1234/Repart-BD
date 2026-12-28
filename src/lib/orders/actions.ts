@@ -5,10 +5,16 @@ import { isServiceRoleConfigured, isSupabaseConfigured } from '@/lib/supabase/co
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { getServerAuthContext } from '@/lib/auth/session';
+import { getVerifiedStaffContext } from '@/lib/auth/staff';
+import { writeAuditLog } from '@/lib/server/audit';
+import { writeUserNotification } from '@/lib/server/notifications';
+import { fieldErrorsFromZod } from '@/lib/server/validation';
 import { canTransitionOrderStatus } from '@/lib/domain/status';
 import { validateRefundAmount } from '@/lib/domain/pricing';
 import type { OrderStatus } from '@/types/domain';
 import {
+  REFUND_BALANCE_ENFORCED_DECISIONS,
+  calculateRemainingBalanceForDecision,
   calculateRemainingRefundableBdt,
   cancelOrderSchema,
   decideRefundSchema,
@@ -30,15 +36,6 @@ export interface OrderActionState {
   fieldErrors?: Record<string, string>;
 }
 
-function fieldErrorsFromZod(issues: { path: (string | number)[]; message: string }[]) {
-  const out: Record<string, string> = {};
-  for (const issue of issues) {
-    const k = String(issue.path[0] ?? 'form');
-    if (!out[k]) out[k] = issue.message;
-  }
-  return out;
-}
-
 async function notifyAndAudit(params: {
   actorId: string;
   auditAction: string;
@@ -51,35 +48,29 @@ async function notifyAndAudit(params: {
   notifyBody?: string;
   notifyEvent?: string;
 }) {
-  if (!isServiceRoleConfigured()) return;
-  try {
-    const admin = createAdminSupabaseClient();
-    const ops: PromiseLike<unknown>[] = [
-      admin.from('audit_logs').insert({
-        actor_id: params.actorId,
-        action: params.auditAction,
-        entity_type: params.entityType,
-        entity_id: params.entityId,
-        old_values: params.oldValues ?? null,
-        new_values: params.newValues ?? null,
-      }),
-    ];
-    if (params.notifyUserId && params.notifyTitle && params.notifyBody) {
-      ops.push(
-        admin.from('notifications').insert({
-          user_id: params.notifyUserId,
-          title: params.notifyTitle,
-          body: params.notifyBody,
-          event_type: params.notifyEvent ?? 'order_updated',
-          entity_type: params.entityType,
-          entity_id: params.entityId,
-        })
-      );
-    }
-    await Promise.all(ops);
-  } catch (err) {
-    console.error('Order notification/audit write failed:', err);
+  const ops: Promise<void>[] = [
+    writeAuditLog({
+      actorId: params.actorId,
+      action: params.auditAction,
+      entityType: params.entityType,
+      entityId: params.entityId,
+      oldValues: params.oldValues ?? null,
+      newValues: params.newValues ?? null,
+    }),
+  ];
+  if (params.notifyUserId && params.notifyTitle && params.notifyBody) {
+    ops.push(
+      writeUserNotification({
+        userId: params.notifyUserId,
+        title: params.notifyTitle,
+        body: params.notifyBody,
+        eventType: params.notifyEvent ?? 'order_updated',
+        entityType: params.entityType,
+        entityId: params.entityId,
+      })
+    );
   }
+  await Promise.all(ops);
 }
 
 function revalidateOrderPaths(orderId?: string) {
@@ -288,8 +279,8 @@ export async function updateOrderStatusAction(
   _prevState: OrderActionState,
   formData: FormData
 ): Promise<OrderActionState> {
-  const auth = await getServerAuthContext();
-  if (!auth.userId || !auth.isStaff) {
+  const auth = await getVerifiedStaffContext();
+  if (!auth) {
     return { status: 'error', message: 'Unauthorized: staff privileges required.' };
   }
 
@@ -382,8 +373,8 @@ export async function updatePaymentStatusAction(
   _prevState: OrderActionState,
   formData: FormData
 ): Promise<OrderActionState> {
-  const auth = await getServerAuthContext();
-  if (!auth.userId || !auth.isStaff) {
+  const auth = await getVerifiedStaffContext();
+  if (!auth) {
     return { status: 'error', message: 'Unauthorized: staff privileges required.' };
   }
 
@@ -455,8 +446,8 @@ export async function updateShipmentAction(
   _prevState: OrderActionState,
   formData: FormData
 ): Promise<OrderActionState> {
-  const auth = await getServerAuthContext();
-  if (!auth.userId || !auth.isStaff) {
+  const auth = await getVerifiedStaffContext();
+  if (!auth) {
     return { status: 'error', message: 'Unauthorized: staff privileges required.' };
   }
 
@@ -640,7 +631,9 @@ export async function decideRefundAction(
   const supabase = await createServerSupabaseClient();
   const { data: refund } = await supabase
     .from('refunds')
-    .select('id, order_id, requested_by, status, eligible_max_bdt, requested_amount_bdt, orders(order_number, payments(amount_bdt, status))')
+    .select(
+      'id, order_id, requested_by, status, eligible_max_bdt, requested_amount_bdt, orders(order_number, payments(amount_bdt, status), refunds(id, status, requested_amount_bdt, approved_amount_bdt))'
+    )
     .eq('id', parsed.data.refundId)
     .maybeSingle();
 
@@ -649,16 +642,50 @@ export async function decideRefundAction(
   const order = (Array.isArray(refund.orders) ? refund.orders[0] : refund.orders) as {
     order_number?: string;
     payments?: { amount_bdt: number | string; status: string }[];
+    refunds?: {
+      id: string;
+      status: string;
+      requested_amount_bdt: number | string;
+      approved_amount_bdt: number | string | null;
+    }[];
   } | null;
-  const paidTotal = (order?.payments ?? [])
-    .filter((p) => p.status === 'paid')
-    .reduce((sum, p) => sum + Number(p.amount_bdt ?? 0), 0);
 
-  if (parsed.data.status === 'refunded' && paidTotal <= 0) {
-    return {
-      status: 'error',
-      message: 'Blocked: cannot mark a refund as paid when no verified payment exists for this order.',
-    };
+  const { paidTotalBdt, remainingBdt } = calculateRemainingBalanceForDecision(
+    (order?.payments ?? []).map((p) => ({
+      amountBdt: Number(p.amount_bdt ?? 0),
+      status: p.status,
+    })),
+    (order?.refunds ?? []).map((r) => ({
+      id: r.id,
+      status: r.status,
+      requestedAmountBdt: Number(r.requested_amount_bdt ?? 0),
+      approvedAmountBdt:
+        r.approved_amount_bdt !== null && r.approved_amount_bdt !== undefined
+          ? Number(r.approved_amount_bdt)
+          : null,
+    })),
+    refund.id
+  );
+
+  // Enforce balance validation before approving, returning, processing, or finalizing a refund.
+  // Migration 0007 trigger trg_refund_requires_paid_payment remains the authoritative DB guard.
+  if (REFUND_BALANCE_ENFORCED_DECISIONS.has(parsed.data.status)) {
+    if (paidTotalBdt <= 0) {
+      return {
+        status: 'error',
+        message:
+          parsed.data.status === 'refunded'
+            ? 'Blocked: cannot mark a refund as paid when no verified payment exists for this order.'
+            : 'Blocked: no verified paid payment exists for this order. Unpaid orders cannot be approved for refund.',
+      };
+    }
+
+    const effectiveAmountBdt =
+      parsed.data.approvedAmountBdt ?? Number(refund.requested_amount_bdt ?? 0);
+    const amountCheck = validateRefundAmount(effectiveAmountBdt, remainingBdt);
+    if (!amountCheck.valid) {
+      return { status: 'error', message: amountCheck.reason };
+    }
   }
 
   const updates: Record<string, unknown> = {

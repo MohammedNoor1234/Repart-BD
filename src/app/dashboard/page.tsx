@@ -38,7 +38,7 @@ export default async function DashboardPage() {
             <div className="mt-6 flex items-start gap-2 rounded-2xl border border-[#E8E3DC] bg-[#F8F6F2] p-4 text-xs text-[#242323]">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#849B83]" aria-hidden="true" />
               <span>
-                Add your Supabase project URL and anon key to <code className="font-mono">.env.local</code> and apply migrations <code className="font-mono">0001–0004</code> to activate live sign-in.
+                Add your Supabase project URL and anon key to <code className="font-mono">.env.local</code> and apply migrations <code className="font-mono">0001–0007</code> to activate live sign-in.
               </span>
             </div>
             <div className="mt-7 flex flex-wrap gap-3">
@@ -109,6 +109,15 @@ export default async function DashboardPage() {
     unreadNotifications: notificationsList.filter((n) => !n.is_read).length,
   };
 
+  const loadErrors: string[] = [];
+  if (addressesRes.error) loadErrors.push('addresses');
+  if (refundsRes.error) loadErrors.push('refunds');
+  if (partReqRes.error) loadErrors.push('part requests');
+  const loadWarning =
+    loadErrors.length > 0
+      ? `Some account sections could not be loaded right now (${loadErrors.join(', ')}). Refresh the page to retry.`
+      : null;
+
   return (
     <DashboardClient
       profile={
@@ -126,6 +135,7 @@ export default async function DashboardPage() {
       isStaff={auth.isStaff}
       addresses={addresses}
       counts={counts}
+      loadWarning={loadWarning}
       buybacks={buybacksList}
       orders={ordersList.map((o) => ({
         id: o.id,
@@ -140,6 +150,9 @@ export default async function DashboardPage() {
         id: n.id,
         title: n.title,
         body: n.body,
+        eventType: n.event_type,
+        entityType: n.entity_type,
+        entityId: n.entity_id,
         isRead: Boolean(n.is_read),
         createdAt: n.created_at,
       }))}

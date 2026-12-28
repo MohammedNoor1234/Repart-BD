@@ -1,6 +1,7 @@
 import { isServiceRoleConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+import { sanitizePostgrestSearch } from '@/lib/supabase/search';
 import { getServerAuthContext } from '@/lib/auth/session';
 import type { PartnerApplicationStatus } from './validation';
 
@@ -31,6 +32,46 @@ export interface PartnerAuditEntry {
   createdAt: string;
 }
 
+export interface CustomerPartnerApplicationSummary {
+  id: string;
+  businessName: string;
+  location: string;
+  repairCategories: string[];
+  status: PartnerApplicationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Fetches the signed-in user's own partner applications using strictly the
+ * applicant-safe column list granted to `authenticated` in migration 0005
+ * (never selects internal `admin_notes` or `reviewed_by`).
+ */
+export async function getCustomerPartnerApplications(
+  userId: string
+): Promise<CustomerPartnerApplicationSummary[]> {
+  if (!isSupabaseConfigured()) return [];
+  const supabase = await createServerSupabaseClient();
+  const { data } = await supabase
+    .from('partner_applications')
+    .select('id, business_name, location, repair_categories, status, created_at, updated_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(10);
+
+  return (data ?? []).map((r) => ({
+    id: String(r.id),
+    businessName: String(r.business_name ?? ''),
+    location: String(r.location ?? ''),
+    repairCategories: Array.isArray(r.repair_categories)
+      ? (r.repair_categories as string[])
+      : [],
+    status: String(r.status ?? 'pending') as PartnerApplicationStatus,
+    createdAt: String(r.created_at ?? ''),
+    updatedAt: String(r.updated_at ?? ''),
+  }));
+}
+
 export async function getAdminPartnerApplications(filters: {
   q?: string;
   status?: string;
@@ -53,7 +94,7 @@ export async function getAdminPartnerApplications(filters: {
     query = query.eq('status', filters.status);
   }
   if (filters.q) {
-    const safe = filters.q.replace(/[,()%*\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const safe = sanitizePostgrestSearch(filters.q);
     if (safe) {
       query = query.or(
         `business_name.ilike.%${safe}%,contact_person.ilike.%${safe}%,phone.ilike.%${safe}%,location.ilike.%${safe}%`

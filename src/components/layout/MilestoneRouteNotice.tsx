@@ -5,7 +5,7 @@ interface MilestoneRouteNoticeProps {
   eyebrow: string;
   title: string;
   description: string;
-  targetWeek: string;
+  targetWeek?: string;
   schemaTables: string[];
 }
 
@@ -13,7 +13,6 @@ export function MilestoneRouteNotice({
   eyebrow,
   title,
   description,
-  targetWeek,
   schemaTables,
 }: MilestoneRouteNoticeProps) {
   return (
@@ -22,9 +21,7 @@ export function MilestoneRouteNotice({
         <div className="rounded-3xl border border-[#E8E3DC] bg-white p-8 sm:p-10">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#242323]">
             <CalendarClock className="h-3.5 w-3.5 text-[#A83D42]" aria-hidden="true" />
-            <span>
-              {eyebrow} · Scheduled for {targetWeek}
-            </span>
+            <span>{eyebrow} · Coming Soon</span>
           </div>
 
           <h1 className="mt-5 font-serif text-4xl tracking-[-0.02em] text-[#171717]">
@@ -56,7 +53,7 @@ export function MilestoneRouteNotice({
           <div className="mt-6 flex items-center gap-2 text-xs text-[#77736F]">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#849B83]" aria-hidden="true" />
             <span>
-              Interactive submission will be enabled in {targetWeek} (no simulated success states).
+              Interactive submission is coming soon — no submissions are simulated or faked.
             </span>
           </div>
 

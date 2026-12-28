@@ -1,54 +1,69 @@
 # RePart BD — 7-Week SD3 Progress Checklist & Setup Guide
 
+> **Updated to match the actual codebase and live Supabase migrations (`0001`–`0007`).**  
+> **GitHub:** https://github.com/MohammedNoor1234/Repart-BD  
+> **Production URL:** https://repart-bd.vercel.app *(push latest local `main` to deploy recent changes)*
+
 ## 1. Seven-Week SD3 Milestone Tracker
 
-### Week 1 — Planning and Setup (In Progress / Completing Now)
-- [x] Finalize requirements, scope, and database normalization (35 tables across 3 SQL migrations)
-- [x] Prepare Use-Case diagram, ER diagram, System Architecture diagram, and wireframes (`docs/ARCHITECTURE.md`)
-- [x] Initialize Next.js (App Router), TypeScript (strict), Tailwind CSS v4, Vitest, Zod, Lucide
-- [x] Configure Attio-inspired design system with custom palette (`#171719`, `#F0EEE9`, `#A8323B`, `#309D4B`)
+### Week 1 — Planning and Setup (Complete)
+- [x] Finalize requirements, scope, and database normalization (37 `public` tables, 14 enums, 60 explicit FKs across migrations `0001`–`0007`)
+- [x] Prepare Use-Case diagram, ER diagram, System Architecture diagram, and wireframes (`docs/ARCHITECTURE.md`, `docs/ERD_MODULAR.md`)
+- [x] Initialize Next.js 15 (App Router), React 19, TypeScript (strict), Tailwind CSS v4, Vitest, Zod, Lucide
+- [x] Establish locked RePart BD editorial palette (`#F8F6F2` warm ivory, `#FFFFFF`, `#171717` charcoal, `#242323`, `#A83D42` muted red, `#C65B60`, `#849B83` sage, `#E8E3DC` stone, `#77736F`) with `Instrument Serif`, `Inter`, and `JetBrains Mono`
 - [x] Create Supabase schema, RLS policies, storage bucket rules, atomic RPCs, and development seed (`supabase/`)
-- [x] Build initial shared layout, Homepage (`/`), Marketplace preview (`/parts`), Condition Grades section, and Environment Status banner
-- [x] Write initial README, `.env.example`, and Week 1 unit tests
-- [ ] Connect local Git repo to user's GitHub remote (awaiting user's GitHub repo URL)
-- [ ] Apply migrations to user's Supabase project (awaiting user's Supabase URL & keys in `.env.local`)
+- [x] Connect GitHub remote (`origin`) and apply migrations `0001`–`0007` to live Supabase
 
-### Week 2 — Frontend and Authentication
-- [ ] Complete responsive shared layout, navigation drawer, and footer
-- [ ] Complete `/parts` filters/pagination and `/parts/[slug]` product details page
-- [ ] Implement Supabase Auth signup, login, logout, and middleware session refresh
-- [ ] Build initial `/dashboard` customer portal (profile, addresses, saved views)
-- [ ] Verify mobile/tablet/desktop responsiveness
+### Week 2 — Frontend and Authentication (Complete)
+- [x] Responsive shared layout, liquid-glass header, mobile drawer, skip-to-content link, and footer
+- [x] Public 9-section editorial homepage (`/`) with hydration-safe reduced-motion animations
+- [x] `/parts` filters/search/sorting and `/parts/[slug]` product details page with compatibility disclosures
+- [x] Supabase Auth signup, login, logout, PKCE/OTP `/auth/callback`, resend-confirmation recovery, and middleware session refresh
+- [x] Customer `/dashboard` portal (profile, addresses, buybacks, orders, partner status, in-app notifications with mark-one/mark-all read)
 
-### Week 3 — Database and Buyback
-- [ ] Build multi-step `/sell-electronics` form with client + server Zod validation
-- [ ] Implement private `buyback-photos` upload to Supabase Storage with size/type validation
-- [ ] Persist `buyback_requests` + `buyback_status_history` and generate `RPB-` reference codes
-- [ ] Build `/track-request` authenticated tracking and history timeline
+### Week 3 — Database and Buyback (Complete — Live E2E Pending Test Data)
+- [x] Multi-step `/sell-electronics` form with client + server Zod validation (browser-safe `validation.ts`, server-only `ref-code.ts`)
+- [x] Private `buyback-photos` upload to Supabase Storage with size/type validation and signed URL access
+- [x] Persist `buyback_requests` + `buyback_status_history` and generate `RPB-YYMMDD-XXXX` reference codes
+- [x] Authenticated `/track-request` tracking, quote history, final-offer acceptance/rejection, and next-step guidance
+- [ ] Customer buyback edit/withdraw/cancel actions (deferred)
+- [ ] `inspection-evidence` Storage upload UI (bucket exists, UI deferred)
 
-### Week 4 — Admin and Inventory
-- [ ] Implement server-side admin role verification (`user_roles` + RLS) and first-admin bootstrap
-- [ ] Build `/admin` dashboard with live database KPIs
-- [ ] Build Admin Buyback management (initial quote, receipt, restricted inspection, final quote, CSV export)
-- [ ] Build Product CRUD, categories/brands management, and atomic inventory adjustments
+### Week 4 — Admin and Inventory (Complete)
+- [x] Server-side staff/admin role verification (`user_roles` + `requireStaffUser()` + `getVerifiedStaffContext()` + RLS)
+- [x] `/admin` Live Overview using standard `GET` row queries with honest `—` error states
+- [x] `/admin/buybacks` + `/admin/buybacks/[id]` (initial/final quotes, receipt, inspection, recovery gate) + `writeAuditLog()` across all 7 buyback/offer operations
+- [x] Dedicated `/admin/inspections` workspace and `/admin/inspections/[id]` bench view with mutually exclusive sidebar navigation
+- [x] Product CRUD, `product-images` management, compatibility CRUD, atomic inventory ledger (`adjust_inventory_atomic`), and purchase-verified component promotion (`promote_recovered_component_to_inventory`, migration `0006`)
 
-### Week 5 — Orders and Refunds
-- [ ] Implement `/cart` with server-side stock & price revalidation
-- [ ] Implement `/checkout` calling `create_order_atomic` (COD + manual bKash/Nagad/bank workflow)
-- [ ] Build customer order history + admin order/shipment/manual-payment management
-- [ ] Build return & refund request workflow with shipping responsibility rules and audit trail
+### Week 5 — Orders and Refunds (Complete)
+- [x] `/cart` with live catalog price and stock revalidation
+- [x] `/checkout` calling `create_order_atomic` (COD, hub pickup, and manual bKash/Nagad/bank references)
+- [x] Customer `/orders/[id]` and admin `/admin/orders` + `/admin/orders/[id]` (manual payment verification and courier tracking)
+- [x] Atomic cancellation & stock restoration (`cancel_order_atomic`, migration `0007`)
+- [x] Refund claim & admin decision workflow with remaining-balance validation (`decideRefundAction`) and DB trigger `trg_refund_requires_paid_payment`
 
-### Week 6 — Integration, Security and UI
-- [ ] Integrate purchase-verified component recovery into product inventory
-- [ ] Complete `/request-part`, `/partners`, `/contact`, and CMS-editable pages (`/about`, `/faq`, policies)
-- [ ] Security & RLS audit across all endpoints and storage buckets
-- [ ] Fix UI edge cases and verify full production build
+### Week 6 — Integration, Security and UI (Partially Complete / Deferred Items Tracked Honestly)
+- [x] Purchase-verified recovered component promotion into catalog/inventory
+- [x] `/partners` application & `/admin/partners` review hardened by migration `0005` (internal notes/reviewer restricted from customers)
+- [x] Modular shared helpers (`search.ts`, `storage.ts`, `server/{audit,notifications,validation}.ts`, `auth/staff.ts`, `StatusBanner.tsx`)
+- [x] Security boundary scans (`0` client/server leaks, `node:crypto` server-only, service-role strictly server-side)
+- [ ] `/contact` and `/request-part` forms (currently honest Coming Soon notices; excluded from `sitemap.xml`)
+- [ ] `/admin/cms` page/FAQ/settings editor and searchable `audit_logs` browser (currently live row-count status panel)
 
-### Week 7 — Testing and Submission
-- [ ] Run full unit, integration, and E2E test suites
-- [ ] Finalize SRS, test report, presentation slides outline, and demo script
-- [ ] Configure Vercel deployment and verify production smoke tests
-- [ ] Finalize GitHub repository documentation and screenshots
+### Week 7 — Testing and Submission (In Progress)
+- [x] Vitest unit/component/hydration suite passing (18 files, 114 tests), plus `typecheck`, `lint`, and `next build`
+- [x] Vercel project deployed (`https://repart-bd.vercel.app`) — push latest local commit to sync
+- [ ] Authenticated live-browser QA of `/admin/inspections`, `received → inspecting` test buyback, and refreshed `/admin` overview
+- [ ] Automated Playwright E2E suite (deferred)
+- [ ] Final academic metadata, screenshots, and submission polish
+
+### Deferred Beyond Core SD3 Scope
+- Live bKash / Nagad / SSLCommerz payment gateway APIs & webhooks
+- Automated Pathao / Steadfast / RedX / Paperfly courier APIs
+- External email (beyond Supabase Auth confirmation) and SMS notifications
+- AI customer support assistant (Phase 9)
+- Seeded `device_models` catalog, automated buyback pricing, partner portal, and Bangla UI toggle
 
 ---
 
@@ -56,7 +71,7 @@
 
 Never embed a hardcoded admin password in source code or seed files. To create the first admin safely:
 1. Sign up normally on `/auth/signup` (or create a user in Supabase Auth Dashboard).
-2. Open the Supabase SQL Editor (which runs with privileged service access) and run:
+2. Open the Supabase SQL Editor (privileged service access) and run:
 ```sql
 INSERT INTO public.user_roles (user_id, role)
 SELECT id, 'admin'::public.app_role
@@ -64,4 +79,3 @@ FROM auth.users
 WHERE email = 'your-admin-email@example.com'
 ON CONFLICT (user_id, role) DO NOTHING;
 ```
-3. Future admins can be promoted by an existing admin inside `/admin` or via the SQL Editor.

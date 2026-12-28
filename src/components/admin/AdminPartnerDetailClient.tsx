@@ -1,7 +1,8 @@
 'use client';
 
 import { useActionState } from 'react';
-import { AlertCircle, CheckCircle2, History, Loader2 } from 'lucide-react';
+import { History, Loader2 } from 'lucide-react';
+import { StatusBanner } from '@/components/shared/StatusBanner';
 import {
   updatePartnerApplicationAction,
   type PartnerActionState,
@@ -103,18 +104,7 @@ export function AdminPartnerDetailClient({ application, auditHistory }: Props) {
         <input type="hidden" name="applicationId" value={application.id} />
         <h2 className="text-sm font-semibold text-[#171717]">Administrative Review &amp; Decision</h2>
 
-        {state.status === 'success' && state.message && (
-          <div className="flex items-center gap-2 rounded-lg border border-[#849B83]/45 bg-[#849B83]/15 p-3 text-xs text-[#2F4430]">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{state.message}</span>
-          </div>
-        )}
-        {state.status === 'error' && state.message && (
-          <div className="flex items-center gap-2 rounded-lg border border-[#A83D42]/35 bg-[#A83D42]/[0.06] p-3 text-xs text-[#8E2F34]">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{state.message}</span>
-          </div>
-        )}
+        <StatusBanner state={state} radius="lg" />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
@@ -135,7 +125,8 @@ export function AdminPartnerDetailClient({ application, auditHistory }: Props) {
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="ap-notes" className="block text-[11px] font-medium text-[#242323]">
-              Internal Admin Notes
+              Internal Admin Notes{' '}
+              <span className="font-normal text-[#77736F]">(hidden from applicant)</span>
             </label>
             <input
               id="ap-notes"

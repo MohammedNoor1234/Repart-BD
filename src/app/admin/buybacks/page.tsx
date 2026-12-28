@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowUpRight, Search } from 'lucide-react';
+import { AdminEmptyRow } from '@/components/admin/AdminEmptyRow';
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { requireStaffUser } from '@/lib/auth/session';
 import { getAdminBuybacks } from '@/lib/buyback/queries';
+import { getBuybackBadgeTone, getToneBadgeClasses } from '@/lib/domain/customer-guidance';
 import { BUYBACK_STATUS_LABELS } from '@/lib/domain/status';
 import { formatBdt } from '@/lib/domain/pricing';
 import type { BuybackStatus } from '@/types/domain';
@@ -18,22 +21,57 @@ interface Props {
 }
 
 const STATUS_OPTIONS = Object.keys(BUYBACK_STATUS_LABELS) as BuybackStatus[];
+const QUICK_FILTERS: { label: string; status?: BuybackStatus }[] = [
+  { label: 'All' },
+  { label: 'Submitted', status: 'submitted' },
+  { label: 'Received', status: 'received' },
+  { label: 'Inspecting', status: 'inspecting' },
+  { label: 'Final Offered', status: 'final_offered' },
+  { label: 'Paid', status: 'paid' },
+];
 
 export default async function AdminBuybacksPage({ searchParams }: Props) {
   await requireStaffUser('/admin/buybacks');
   const params = await searchParams;
   const rows = await getAdminBuybacks({ q: params.q, status: params.status });
+  const hasFilters = Boolean(params.q || params.status);
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E8E3DC] pb-4">
-        <div>
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#A83D42]">
-            Buyback Operations
-          </span>
-          <h1 className="mt-1 font-serif text-3xl text-[#171717]">Buyback Requests</h1>
-        </div>
-        <span className="font-mono text-xs text-[#77736F]">{rows.length} request(s)</span>
+      <AdminPageHeader
+        eyebrow="Buyback Operations"
+        title="Buyback Requests"
+        subtitle="Review intake submissions, record hub receipts, log inspections, and send post-inspection offers."
+        count={rows.length}
+        countLabel="request"
+      />
+
+      {/* Quick status tabs */}
+      <div className="flex flex-wrap gap-1.5">
+        {QUICK_FILTERS.map((f) => {
+          const active = (params.status ?? '') === (f.status ?? '');
+          const href = f.status
+            ? `/admin/buybacks?status=${encodeURIComponent(f.status)}${
+                params.q ? `&q=${encodeURIComponent(params.q)}` : ''
+              }`
+            : params.q
+              ? `/admin/buybacks?q=${encodeURIComponent(params.q)}`
+              : '/admin/buybacks';
+
+          return (
+            <Link
+              key={f.label}
+              href={href}
+              className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
+                active
+                  ? 'border-[#171717] bg-[#171717] text-[#F8F6F2]'
+                  : 'border-[#E8E3DC] bg-white text-[#77736F] hover:border-[#A83D42] hover:text-[#171717]'
+              }`}
+            >
+              {f.label}
+            </Link>
+          );
+        })}
       </div>
 
       {/* Search & Status Filter */}
@@ -49,12 +87,14 @@ export default async function AdminBuybacksPage({ searchParams }: Props) {
             name="q"
             defaultValue={params.q ?? ''}
             placeholder="Search RPB reference, brand, model, or phone..."
+            aria-label="Search buyback requests"
             className="w-full rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/40 py-2 pr-3 pl-9 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
           />
         </div>
         <select
           name="status"
           defaultValue={params.status ?? ''}
+          aria-label="Filter buybacks by status"
           className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 text-xs text-[#171717]"
         >
           <option value="">All Statuses</option>
@@ -64,20 +104,32 @@ export default async function AdminBuybacksPage({ searchParams }: Props) {
             </option>
           ))}
         </select>
-        <button
-          type="submit"
-          className="rounded-lg bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42]"
-        >
-          Filter
-        </button>
+        <div className="flex gap-1.5">
+          <button
+            type="submit"
+            className="flex-1 rounded-lg bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42] sm:flex-none"
+          >
+            Filter
+          </button>
+          {hasFilters && (
+            <Link
+              href="/admin/buybacks"
+              className="rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs text-[#77736F] hover:text-[#171717]"
+            >
+              Reset
+            </Link>
+          )}
+        </div>
       </form>
 
       {/* Queue Table */}
       <div className="overflow-x-auto rounded-xl border border-[#E8E3DC] bg-white">
         {rows.length === 0 ? (
-          <div className="p-10 text-center text-xs text-[#77736F]">
-            No buyback requests match the current filter.
-          </div>
+          <AdminEmptyRow
+            title="No buyback requests found"
+            description="No submissions match the selected status or search query."
+            resetHref={hasFilters ? '/admin/buybacks' : undefined}
+          />
         ) : (
           <table className="w-full min-w-[760px] text-left text-xs">
             <thead className="border-b border-[#E8E3DC] bg-[#F8F6F2] font-mono text-[10px] uppercase tracking-[0.06em] text-[#77736F]">
@@ -122,7 +174,11 @@ export default async function AdminBuybacksPage({ searchParams }: Props) {
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <span className="inline-flex rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#171717]">
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${getToneBadgeClasses(
+                        getBuybackBadgeTone(r.status)
+                      )}`}
+                    >
                       {BUYBACK_STATUS_LABELS[r.status] ?? r.status}
                     </span>
                   </td>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -34,6 +34,15 @@ export function SiteHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const { totalCount, openDrawer } = useCart();
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   return (
     <header className="sticky top-0 z-40 w-full">
@@ -136,7 +145,7 @@ export function SiteHeader({
               type="button"
               onClick={openDrawer}
               aria-label={`Open cart (${totalCount} items)`}
-              className="glass-pill relative inline-flex h-9 w-9 items-center justify-center rounded-full text-[#171717]"
+              className="glass-pill relative inline-flex h-10 w-10 items-center justify-center rounded-full text-[#171717]"
             >
               <ShoppingBag className="h-4 w-4" />
               {totalCount > 0 && (
@@ -148,7 +157,7 @@ export function SiteHeader({
             <button
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
-              className="glass-pill inline-flex h-9 w-9 items-center justify-center rounded-full text-[#171717]"
+              className="glass-pill inline-flex h-10 w-10 items-center justify-center rounded-full text-[#171717]"
               aria-expanded={mobileOpen}
               aria-label="Toggle navigation menu"
             >

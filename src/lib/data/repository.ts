@@ -1,5 +1,7 @@
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { sanitizePostgrestSearch } from '@/lib/supabase/search';
+import { buildPublicStorageUrl } from '@/lib/supabase/storage';
 import type {
   BrandSettings,
   BrandSummary,
@@ -60,22 +62,6 @@ interface ProductRow {
   brands: { name: string; slug?: string } | { name: string; slug?: string }[] | null;
   product_images?: { id: string; storage_path: string; alt_text: string; is_primary: boolean }[] | null;
   product_compatibility?: { id: string; brand_name: string; model_name: string; notes: string }[] | null;
-}
-
-/**
- * Escapes PostgREST filter syntax characters so user search queries cannot alter `.or()` clauses.
- */
-function sanitizeSearchTerm(raw: string): string {
-  return raw.replace(/[,()%*\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-}
-
-function buildPublicStorageUrl(bucket: string, storagePath: string): string {
-  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!baseUrl) return storagePath;
-  if (storagePath.startsWith('http://') || storagePath.startsWith('https://')) {
-    return storagePath;
-  }
-  return `${baseUrl.replace(/\/$/, '')}/storage/v1/object/public/${bucket}/${storagePath}`;
 }
 
 function mapProductRow(row: ProductRow): ProductSummary {
@@ -257,6 +243,7 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
   products: ProductSummary[];
   categories: ProductCategory[];
   brands: BrandSummary[];
+  loadError?: string | null;
 }> {
   if (!isSupabaseConfigured()) {
     let items: ProductSummary[] = [...DEV_PRODUCTS];
@@ -327,7 +314,7 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
       .eq('status', 'published');
 
     if (filters.query) {
-      const safe = sanitizeSearchTerm(filters.query);
+      const safe = sanitizePostgrestSearch(filters.query, 80);
       if (safe) {
         query = query.or(
           `name.ilike.%${safe}%,sku.ilike.%${safe}%,short_description.ilike.%${safe}%`
@@ -383,6 +370,7 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
       products: [],
       categories: [],
       brands: [],
+      loadError: 'Unable to load the live spare-parts catalog right now. Please try again shortly.',
     };
   }
 }

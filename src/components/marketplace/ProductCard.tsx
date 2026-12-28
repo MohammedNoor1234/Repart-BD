@@ -22,7 +22,7 @@ export function ProductCard({ product, isSampleData = false }: ProductCardProps)
 
   return (
     <>
-      <article className="editorial-card group flex flex-col justify-between overflow-hidden hover:-translate-y-0.5">
+      <article className="editorial-card group flex h-full flex-col justify-between overflow-hidden hover:-translate-y-0.5">
         <div>
           {/* Visual Header */}
           <div className="relative h-44 overflow-hidden border-b border-[#E8E3DC]">
@@ -53,7 +53,7 @@ export function ProductCard({ product, isSampleData = false }: ProductCardProps)
               type="button"
               onClick={() => setQuickViewOpen(true)}
               aria-label={`Quick view ${product.name}`}
-              className="glass-pill absolute right-3 bottom-3 inline-flex translate-y-1 items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-medium text-[#171717] opacity-0 transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 focus:translate-y-0 focus:opacity-100 hover:border-[#A83D42] hover:text-[#A83D42]"
+              className="glass-pill absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-medium text-[#171717] opacity-100 transition-all duration-200 hover:border-[#A83D42] hover:text-[#A83D42] focus:translate-y-0 focus:opacity-100 sm:translate-y-1 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100"
             >
               <Eye className="h-3 w-3" aria-hidden="true" />
               <span>Quick view</span>

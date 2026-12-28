@@ -1,5 +1,7 @@
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { sanitizePostgrestSearch } from '@/lib/supabase/search';
+import { buildPublicStorageUrl } from '@/lib/supabase/storage';
 import { getServerAuthContext } from '@/lib/auth/session';
 import type {
   BuybackStatus,
@@ -8,15 +10,6 @@ import type {
   TestStatus,
 } from '@/types/domain';
 import { isLowStock, type InventoryMovementType } from './validation';
-
-function publicImageUrl(storagePath: string): string {
-  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!baseUrl) return storagePath;
-  if (storagePath.startsWith('http://') || storagePath.startsWith('https://')) {
-    return storagePath;
-  }
-  return `${baseUrl.replace(/\/$/, '')}/storage/v1/object/public/product-images/${storagePath}`;
-}
 
 export interface CatalogOptions {
   categories: { id: string; name: string; slug: string }[];
@@ -187,7 +180,7 @@ export async function getAdminProducts(filters: {
     query = query.eq('stock_qty', 0);
   }
   if (filters.q) {
-    const safe = filters.q.replace(/[,()%*\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const safe = sanitizePostgrestSearch(filters.q);
     if (safe) {
       query = query.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,slug.ilike.%${safe}%`);
     }
@@ -238,7 +231,7 @@ export async function getAdminProducts(filters: {
       testStatus: r.test_status as TestStatus,
       status: r.status as ProductStatus,
       isFeatured: Boolean(r.is_featured),
-      primaryImageUrl: primary ? publicImageUrl(primary.storage_path) : null,
+      primaryImageUrl: primary ? buildPublicStorageUrl('product-images', primary.storage_path) : null,
       sourceBuybackId: r.source_buyback_id,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
@@ -325,7 +318,7 @@ export async function getAdminProductById(id: string): Promise<AdminProductDetai
     images: (imgRes.data ?? []).map((img) => ({
       id: img.id,
       storagePath: img.storage_path,
-      url: publicImageUrl(img.storage_path),
+      url: buildPublicStorageUrl('product-images', img.storage_path),
       altText: img.alt_text ?? '',
       isPrimary: Boolean(img.is_primary),
       sortOrder: Number(img.sort_order ?? 0),

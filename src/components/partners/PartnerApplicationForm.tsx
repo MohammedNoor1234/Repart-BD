@@ -83,7 +83,10 @@ export function PartnerApplicationForm({
       </div>
 
       {state.status === 'error' && state.message && (
-        <div className="flex items-start gap-2 rounded-2xl border border-[#A83D42]/35 bg-[#A83D42]/[0.06] p-3.5 text-xs text-[#8E2F34]">
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-2xl border border-[#A83D42]/35 bg-[#A83D42]/[0.06] p-3.5 text-xs text-[#8E2F34]"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
             <p className="font-medium">{state.message}</p>

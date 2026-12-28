@@ -3,17 +3,20 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
   AlertTriangle,
-  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
+  ChevronRight,
+  RotateCcw,
   ShieldAlert,
   Truck,
 } from 'lucide-react';
 import { ConditionBadge } from '@/components/ui/ConditionBadge';
+import { ProductCard } from '@/components/marketplace/ProductCard';
 import {
   ProductGallery,
   ProductPurchaseControls,
 } from '@/components/marketplace/ProductDetailActions';
-import { getProductBySlug } from '@/lib/data/repository';
+import { getMarketplaceProducts, getProductBySlug } from '@/lib/data/repository';
 import { CONDITION_GRADES } from '@/lib/domain/grades';
 import { formatBdt } from '@/lib/domain/pricing';
 
@@ -43,19 +46,39 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
     notFound();
   }
 
+  const relatedRes = await getMarketplaceProducts({
+    category: product.categorySlug,
+    sort: 'newest',
+  });
+  const relatedProducts = relatedRes.products
+    .filter((p) => p.id !== product.id)
+    .slice(0, 3);
+
   const gradeSpec = CONDITION_GRADES[product.conditionGrade];
   const isSample = source === 'development_seed';
 
   return (
     <div className="min-h-screen bg-[#F8F6F2] py-10">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <Link
-          href="/parts"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#77736F] transition-colors hover:text-[#171717]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Back to Spare Parts</span>
-        </Link>
+        {/* Breadcrumbs */}
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-[#77736F]">
+          <Link href="/" className="transition-colors hover:text-[#171717]">
+            Home
+          </Link>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Link href="/parts" className="transition-colors hover:text-[#171717]">
+            Spare Parts
+          </Link>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Link
+            href={`/parts?category=${encodeURIComponent(product.categorySlug)}`}
+            className="transition-colors hover:text-[#171717]"
+          >
+            {product.categoryName}
+          </Link>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate font-medium text-[#171717]">{product.name}</span>
+        </nav>
 
         <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Left: Gallery */}
@@ -71,14 +94,19 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
                   {product.categoryName}
                   {product.brandName ? ` · ${product.brandName}` : ''}
                 </span>
-                {isSample && (
-                  <span className="rounded-full bg-[#E8E3DC] px-2.5 py-0.5 text-[10px] text-[#242323]">
-                    Sample Demo Entry
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-2.5 py-0.5 text-[10px] text-[#242323]">
+                    SKU: {product.sku}
                   </span>
-                )}
+                  {isSample && (
+                    <span className="rounded-full bg-[#E8E3DC] px-2.5 py-0.5 text-[10px] text-[#242323]">
+                      Sample Demo Entry
+                    </span>
+                  )}
+                </div>
               </div>
 
-              <h1 className="mt-2 font-serif text-3xl leading-tight tracking-[-0.02em] text-[#171717] sm:text-4xl">
+              <h1 className="mt-3 font-serif text-3xl leading-tight tracking-[-0.02em] text-[#171717] sm:text-4xl">
                 {product.name}
               </h1>
 
@@ -139,7 +167,8 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
                       aria-hidden="true"
                     />
                     <span>
-                      <strong>Compatibility Warning:</strong> Connector pinouts and sub-revisions can vary by hardware generation. Match your original part number before ordering.
+                      <strong>Compatibility Warning:</strong> Connector pinouts and sub-revisions can
+                      vary by hardware generation. Match your original part number before ordering.
                     </span>
                   </div>
                 )}
@@ -167,18 +196,24 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
                 </div>
               )}
 
-              <div className="mt-6 grid grid-cols-1 gap-3 text-xs text-[#242323] sm:grid-cols-2">
+              <div className="mt-6 grid grid-cols-1 gap-3 text-xs text-[#242323] sm:grid-cols-3">
                 <div className="flex items-center gap-2 rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/60 p-3">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-[#849B83]" aria-hidden="true" />
                   <span>
                     {product.warrantyDays > 0
-                      ? `${product.warrantyDays}-day testing warranty`
-                      : 'No warranty (Donor / As-is)'}
+                      ? `${product.warrantyDays}-day test warranty`
+                      : 'No warranty (Donor)'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/60 p-3">
+                  <RotateCcw className="h-4 w-4 shrink-0 text-[#242323]" aria-hidden="true" />
+                  <span>
+                    {product.returnEligible ? 'Return eligible (policy)' : 'Final sale / As-is'}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/60 p-3">
                   <Truck className="h-4 w-4 shrink-0 text-[#A83D42]" aria-hidden="true" />
-                  <span>{product.shippingInfo}</span>
+                  <span className="line-clamp-2">{product.shippingInfo}</span>
                 </div>
               </div>
 
@@ -188,6 +223,34 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
             </div>
           </div>
         </div>
+
+        {/* Related parts in same category (real catalog data only) */}
+        {relatedProducts.length > 0 && (
+          <section className="mt-14 border-t border-[#E8E3DC] pt-10">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+              <div>
+                <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#77736F]">
+                  Same Category
+                </span>
+                <h2 className="mt-1 font-serif text-3xl text-[#171717]">
+                  More in <span className="italic">{product.categoryName}</span>
+                </h2>
+              </div>
+              <Link
+                href={`/parts?category=${encodeURIComponent(product.categorySlug)}`}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A83D42] hover:text-[#8E2F34]"
+              >
+                <span>Browse category</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {relatedProducts.map((item) => (
+                <ProductCard key={item.id} product={item} isSampleData={isSample} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

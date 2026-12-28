@@ -7,6 +7,8 @@ import {
   Plus,
   Search,
 } from 'lucide-react';
+import { AdminEmptyRow } from '@/components/admin/AdminEmptyRow';
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { requireStaffUser } from '@/lib/auth/session';
 import { getAdminProducts, getCatalogOptions } from '@/lib/catalog/queries';
 import { PRODUCT_STATUS_LABELS } from '@/lib/catalog/validation';
@@ -52,29 +54,30 @@ export default async function AdminProductsPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E8E3DC] pb-4">
-        <div>
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#A83D42]">
-            Catalog Management
-          </span>
-          <h1 className="mt-1 font-serif text-3xl text-[#171717]">Products</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/admin/inventory"
-            className="rounded-lg border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs font-medium text-[#171717] hover:border-[#171717]"
-          >
-            Inventory Ledger
-          </Link>
-          <Link
-            href="/admin/products/new"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#A83D42] px-4 py-2 text-xs font-medium text-white hover:bg-[#8E2F34]"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Add Product</span>
-          </Link>
-        </div>
-      </div>
+      <AdminPageHeader
+        eyebrow="Catalog Management"
+        title="Products"
+        subtitle="Create, edit, publish, and monitor graded spare-part inventory."
+        count={products.length}
+        countLabel="SKU"
+        actions={
+          <>
+            <Link
+              href="/admin/inventory"
+              className="rounded-lg border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs font-medium text-[#171717] hover:border-[#171717]"
+            >
+              Inventory Ledger
+            </Link>
+            <Link
+              href="/admin/products/new"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#A83D42] px-4 py-2 text-xs font-medium text-white hover:bg-[#8E2F34]"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Add Product</span>
+            </Link>
+          </>
+        }
+      />
 
       {(lowCount > 0 || outCount > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C65B60]/35 bg-[#A83D42]/[0.05] px-4 py-3 text-xs text-[#8E2F34]">
@@ -103,12 +106,14 @@ export default async function AdminProductsPage({ searchParams }: Props) {
             name="q"
             defaultValue={params.q ?? ''}
             placeholder="Search name, SKU, or slug..."
+            aria-label="Search products"
             className="w-full rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/40 py-2 pr-3 pl-9 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
           />
         </div>
         <select
           name="category"
           defaultValue={params.category ?? ''}
+          aria-label="Filter products by category"
           className="rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-2 text-xs text-[#171717] lg:col-span-2"
         >
           <option value="">All Categories</option>
@@ -121,6 +126,7 @@ export default async function AdminProductsPage({ searchParams }: Props) {
         <select
           name="brand"
           defaultValue={params.brand ?? ''}
+          aria-label="Filter products by brand"
           className="rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-2 text-xs text-[#171717] lg:col-span-2"
         >
           <option value="">All Brands</option>
@@ -133,6 +139,7 @@ export default async function AdminProductsPage({ searchParams }: Props) {
         <select
           name="status"
           defaultValue={params.status ?? ''}
+          aria-label="Filter products by status"
           className="rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-2 text-xs text-[#171717]"
         >
           <option value="">All Statuses</option>
@@ -143,6 +150,7 @@ export default async function AdminProductsPage({ searchParams }: Props) {
         <select
           name="stock"
           defaultValue={params.stock ?? ''}
+          aria-label="Filter products by stock level"
           className="rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-2 text-xs text-[#171717]"
         >
           <option value="">All Stock</option>
@@ -153,6 +161,7 @@ export default async function AdminProductsPage({ searchParams }: Props) {
         <select
           name="sort"
           defaultValue={params.sort ?? 'newest'}
+          aria-label="Sort products"
           className="rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-2 text-xs text-[#171717]"
         >
           <option value="newest">Newest</option>
@@ -179,13 +188,13 @@ export default async function AdminProductsPage({ searchParams }: Props) {
 
       <div className="overflow-x-auto rounded-xl border border-[#E8E3DC] bg-white">
         {products.length === 0 ? (
-          <div className="p-10 text-center text-xs text-[#77736F]">
-            No products match your filters.{' '}
-            <Link href="/admin/products/new" className="font-medium text-[#A83D42] underline">
-              Create your first product
-            </Link>
-            .
-          </div>
+          <AdminEmptyRow
+            title="No products match your filters"
+            description="Adjust your search or filter selections, or add a new spare-part SKU."
+            resetHref="/admin/products"
+            actionHref="/admin/products/new"
+            actionLabel="Add Product"
+          />
         ) : (
           <table className="w-full min-w-[880px] text-left text-xs">
             <thead className="border-b border-[#E8E3DC] bg-[#F8F6F2] font-mono text-[10px] uppercase tracking-[0.06em] text-[#77736F]">

@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowUpRight, Search } from 'lucide-react';
+import { AdminEmptyRow } from '@/components/admin/AdminEmptyRow';
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { requireStaffUser } from '@/lib/auth/session';
+import { getOrderBadgeTone, getToneBadgeClasses } from '@/lib/domain/customer-guidance';
 import { getAdminOrders } from '@/lib/orders/queries';
 import {
   ORDER_STATUS_LABELS,
@@ -22,22 +25,66 @@ interface Props {
 }
 
 const STATUS_KEYS = Object.keys(ORDER_STATUS_LABELS) as OrderStatus[];
+const QUICK_FILTERS: { label: string; status?: OrderStatus }[] = [
+  { label: 'All' },
+  { label: 'Pending', status: 'pending_confirmation' },
+  { label: 'Confirmed', status: 'confirmed' },
+  { label: 'Processing', status: 'processing' },
+  { label: 'Shipped', status: 'shipped' },
+  { label: 'Delivered', status: 'delivered' },
+  { label: 'Cancelled', status: 'cancelled' },
+];
 
 export default async function AdminOrdersPage({ searchParams }: Props) {
   await requireStaffUser('/admin/orders');
   const params = await searchParams;
   const rows = await getAdminOrders({ q: params.q, status: params.status });
+  const hasFilters = Boolean(params.q || params.status);
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E8E3DC] pb-4">
-        <div>
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#A83D42]">
-            Fulfillment &amp; Payments
-          </span>
-          <h1 className="mt-1 font-serif text-3xl text-[#171717]">Orders</h1>
-        </div>
-        <span className="font-mono text-xs text-[#77736F]">{rows.length} order(s)</span>
+      <AdminPageHeader
+        eyebrow="Fulfillment & Payments"
+        title="Orders"
+        subtitle="Confirm orders, verify manual COD/MFS payments, log courier tracking, and handle cancellations."
+        count={rows.length}
+        countLabel="order"
+        actions={
+          <Link
+            href="/admin/refunds"
+            className="rounded-lg border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs font-medium text-[#171717] hover:border-[#171717]"
+          >
+            Refunds Queue
+          </Link>
+        }
+      />
+
+      {/* Quick status tabs */}
+      <div className="flex flex-wrap gap-1.5">
+        {QUICK_FILTERS.map((f) => {
+          const active = (params.status ?? '') === (f.status ?? '');
+          const href = f.status
+            ? `/admin/orders?status=${encodeURIComponent(f.status)}${
+                params.q ? `&q=${encodeURIComponent(params.q)}` : ''
+              }`
+            : params.q
+              ? `/admin/orders?q=${encodeURIComponent(params.q)}`
+              : '/admin/orders';
+
+          return (
+            <Link
+              key={f.label}
+              href={href}
+              className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
+                active
+                  ? 'border-[#171717] bg-[#171717] text-[#F8F6F2]'
+                  : 'border-[#E8E3DC] bg-white text-[#77736F] hover:border-[#A83D42] hover:text-[#171717]'
+              }`}
+            >
+              {f.label}
+            </Link>
+          );
+        })}
       </div>
 
       <form
@@ -52,12 +99,14 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
             name="q"
             defaultValue={params.q ?? ''}
             placeholder="Search RPO order number, customer name, or phone..."
-            className="w-full rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/40 py-2 pr-3 pl-9 text-xs text-[#171717]"
+            aria-label="Search orders"
+            className="w-full rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/40 py-2 pr-3 pl-9 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
           />
         </div>
         <select
           name="status"
           defaultValue={params.status ?? ''}
+          aria-label="Filter orders by status"
           className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 text-xs"
         >
           <option value="">All Statuses</option>
@@ -67,19 +116,31 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
             </option>
           ))}
         </select>
-        <button
-          type="submit"
-          className="rounded-lg bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42]"
-        >
-          Filter
-        </button>
+        <div className="flex gap-1.5">
+          <button
+            type="submit"
+            className="flex-1 rounded-lg bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42] sm:flex-none"
+          >
+            Filter
+          </button>
+          {hasFilters && (
+            <Link
+              href="/admin/orders"
+              className="rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs text-[#77736F] hover:text-[#171717]"
+            >
+              Reset
+            </Link>
+          )}
+        </div>
       </form>
 
       <div className="overflow-x-auto rounded-xl border border-[#E8E3DC] bg-white">
         {rows.length === 0 ? (
-          <div className="p-10 text-center text-xs text-[#77736F]">
-            No orders match the current filter.
-          </div>
+          <AdminEmptyRow
+            title="No orders found"
+            description="No customer orders match the selected status or search query."
+            resetHref={hasFilters ? '/admin/orders' : undefined}
+          />
         ) : (
           <table className="w-full min-w-[820px] text-left text-xs">
             <thead className="border-b border-[#E8E3DC] bg-[#F8F6F2] font-mono text-[10px] uppercase tracking-[0.06em] text-[#77736F]">
@@ -127,13 +188,9 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
                   </td>
                   <td className="px-4 py-3">
                     <span
-                      className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${
-                        o.status === 'cancelled'
-                          ? 'border-[#A83D42]/35 bg-[#A83D42]/12 text-[#8E2F34]'
-                          : o.status === 'delivered' || o.status === 'confirmed'
-                            ? 'border-[#849B83]/45 bg-[#849B83]/18 text-[#2F4430]'
-                            : 'border-[#E8E3DC] bg-[#F8F6F2] text-[#242323]'
-                      }`}
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${getToneBadgeClasses(
+                        getOrderBadgeTone(o.status)
+                      )}`}
                     >
                       {ORDER_STATUS_LABELS[o.status]}
                     </span>

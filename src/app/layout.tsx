@@ -62,6 +62,12 @@ export default async function RootLayout({
       className={`${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
     >
       <body className="flex min-h-screen flex-col bg-[#F8F6F2] text-[#171717] antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-[#171717] focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:text-[#F8F6F2] focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
         <MotionProvider>
           <CartProvider>
             <SiteHeader
@@ -70,7 +76,9 @@ export default async function RootLayout({
               isAuthenticated={Boolean(auth.userId)}
               isStaff={auth.isStaff}
             />
-            <main className="flex-1">{children}</main>
+            <main id="main-content" className="flex-1">
+              {children}
+            </main>
             <SiteFooter brand={brand} />
             <CartDrawer />
           </CartProvider>

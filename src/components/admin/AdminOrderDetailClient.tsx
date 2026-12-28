@@ -2,13 +2,12 @@
 
 import { useActionState } from 'react';
 import {
-  AlertCircle,
-  CheckCircle2,
   CreditCard,
   Loader2,
   Truck,
   XCircle,
 } from 'lucide-react';
+import { StatusBanner } from '@/components/shared/StatusBanner';
 import {
   cancelOrderAction,
   updateOrderStatusAction,
@@ -41,23 +40,6 @@ const ALL_STATUSES: OrderStatus[] = [
   'refund_pending',
   'refunded',
 ];
-
-function StatusBanner({ state }: { state: OrderActionState }) {
-  if (state.status === 'idle' || !state.message) return null;
-  const ok = state.status === 'success';
-  return (
-    <div
-      className={`flex items-center gap-2 rounded-lg border p-2.5 text-xs ${
-        ok
-          ? 'border-[#849B83]/45 bg-[#849B83]/15 text-[#2F4430]'
-          : 'border-[#A83D42]/35 bg-[#A83D42]/[0.06] text-[#8E2F34]'
-      }`}
-    >
-      {ok ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> : <AlertCircle className="h-3.5 w-3.5 shrink-0" />}
-      <span>{state.message}</span>
-    </div>
-  );
-}
 
 export function AdminOrderDetailClient({ order }: { order: OrderDetailData }) {
   const [statusState, statusAction, statusPending] = useActionState(
@@ -173,7 +155,7 @@ export function AdminOrderDetailClient({ order }: { order: OrderDetailData }) {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="space-y-3 rounded-xl border border-[#E8E3DC] bg-white p-5">
           <h2 className="text-sm font-semibold text-[#171717]">Update Order Status</h2>
-          <StatusBanner state={statusState} />
+          <StatusBanner state={statusState} size="compact" radius="lg" />
           {validNextStatuses.length === 0 ? (
             <p className="text-xs text-[#77736F]">No further forward transitions from this status.</p>
           ) : (
@@ -212,7 +194,7 @@ export function AdminOrderDetailClient({ order }: { order: OrderDetailData }) {
             <XCircle className="h-4 w-4 text-[#A83D42]" />
             <span>Cancel &amp; Restore Stock</span>
           </h2>
-          <StatusBanner state={cancelState} />
+          <StatusBanner state={cancelState} size="compact" radius="lg" />
           {allowCancel ? (
             <form action={cancelAction} className="space-y-3">
               <input type="hidden" name="orderId" value={order.id} />
@@ -263,7 +245,7 @@ export function AdminOrderDetailClient({ order }: { order: OrderDetailData }) {
                   order.payment.status}
               </strong>
             </p>
-            <StatusBanner state={payState} />
+            <StatusBanner state={payState} size="compact" radius="lg" />
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <select
                 name="status"
@@ -311,7 +293,7 @@ export function AdminOrderDetailClient({ order }: { order: OrderDetailData }) {
               <Truck className="h-4 w-4 text-[#849B83]" />
               <span>Shipment &amp; Tracking</span>
             </h2>
-            <StatusBanner state={shipState} />
+            <StatusBanner state={shipState} size="compact" radius="lg" />
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <input
                 name="courierName"

@@ -5,6 +5,10 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { isSupabaseConfigured, isServiceRoleConfigured } from '@/lib/supabase/config';
 import { getServerAuthContext } from '@/lib/auth/session';
+import { getVerifiedStaffContext } from '@/lib/auth/staff';
+import { writeAuditLog } from '@/lib/server/audit';
+import { writeUserNotification } from '@/lib/server/notifications';
+import { fieldErrorsFromZod } from '@/lib/server/validation';
 import {
   canTransitionBuybackStatus,
   isEligibleForComponentRecovery,
@@ -32,15 +36,6 @@ export interface BuybackActionState {
   fieldErrors?: Record<string, string>;
 }
 
-function fieldErrorsFromZod(issues: { path: (string | number)[]; message: string }[]) {
-  const out: Record<string, string> = {};
-  for (const issue of issues) {
-    const k = String(issue.path[0] ?? 'form');
-    if (!out[k]) out[k] = issue.message;
-  }
-  return out;
-}
-
 function safeExt(filename: string, mime: string): string {
   if (mime === 'image/png') return 'png';
   if (mime === 'image/webp') return 'webp';
@@ -56,20 +51,14 @@ async function notifyCustomer(params: {
   eventType: string;
   entityId: string;
 }) {
-  if (!params.userId || !isServiceRoleConfigured()) return;
-  try {
-    const admin = createAdminSupabaseClient();
-    await admin.from('notifications').insert({
-      user_id: params.userId,
-      title: params.title,
-      body: params.body,
-      event_type: params.eventType,
-      entity_type: 'buyback_request',
-      entity_id: params.entityId,
-    });
-  } catch (err) {
-    console.error('Failed to insert buyback notification:', err);
-  }
+  await writeUserNotification({
+    userId: params.userId,
+    title: params.title,
+    body: params.body,
+    eventType: params.eventType,
+    entityType: 'buyback_request',
+    entityId: params.entityId,
+  });
 }
 
 export async function submitBuybackAction(
@@ -354,10 +343,29 @@ export async function respondToQuotationAction(
     }),
   ]);
 
+  await writeAuditLog({
+    actorId: auth.userId,
+    action:
+      decision === 'accepted' ? 'buyback_quotation_accepted' : 'buyback_quotation_rejected',
+    entityType: 'buyback_request',
+    entityId: buybackRequestId,
+    oldValues: { status: req.status },
+    newValues: {
+      status: targetStatus,
+      reference_code: req.reference_code,
+      quotation_id: quotationId,
+      offered_amount_bdt: Number(quote.offered_amount_bdt),
+      decision,
+      has_rejection_reason: Boolean(rejectionReason),
+    },
+  });
+
   revalidatePath('/track-request');
   revalidatePath('/dashboard');
   revalidatePath(`/admin/buybacks/${buybackRequestId}`);
   revalidatePath('/admin/buybacks');
+  revalidatePath('/admin/inspections');
+  revalidatePath(`/admin/inspections/${buybackRequestId}`);
 
   return {
     status: 'success',
@@ -372,19 +380,11 @@ export async function respondToQuotationAction(
 // STAFF / ADMIN SERVER ACTIONS (Strictly gated by isStaff on server)
 // ============================================================================
 
-async function verifyStaff() {
-  const auth = await getServerAuthContext();
-  if (!auth.userId || !auth.isStaff) {
-    return null;
-  }
-  return auth;
-}
-
 export async function updateBuybackStatusAction(
   _prevState: BuybackActionState,
   formData: FormData
 ): Promise<BuybackActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff) return { status: 'error', message: 'Unauthorized: staff privileges required.' };
 
   const parsed = updateBuybackStatusSchema.safeParse({
@@ -427,6 +427,19 @@ export async function updateBuybackStatusAction(
     changed_by: staff.userId,
   });
 
+  await writeAuditLog({
+    actorId: staff.userId,
+    action: 'buyback_status_updated',
+    entityType: 'buyback_request',
+    entityId: req.id,
+    oldValues: { status: fromStatus },
+    newValues: {
+      status: parsed.data.toStatus,
+      reference_code: req.reference_code,
+      has_note: Boolean(parsed.data.note),
+    },
+  });
+
   await notifyCustomer({
     userId: req.user_id,
     title: `Buyback ${req.reference_code} updated`,
@@ -437,6 +450,8 @@ export async function updateBuybackStatusAction(
 
   revalidatePath(`/admin/buybacks/${req.id}`);
   revalidatePath('/admin/buybacks');
+  revalidatePath('/admin/inspections');
+  revalidatePath(`/admin/inspections/${req.id}`);
   revalidatePath('/track-request');
   return { status: 'success', message: `Status updated to ${parsed.data.toStatus}.` };
 }
@@ -445,7 +460,7 @@ export async function recordDeviceReceiptAction(
   _prevState: BuybackActionState,
   formData: FormData
 ): Promise<BuybackActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff) return { status: 'error', message: 'Unauthorized.' };
 
   const parsed = deviceReceiptSchema.safeParse({
@@ -482,7 +497,8 @@ export async function recordDeviceReceiptAction(
   );
   if (error) return { status: 'error', message: error.message };
 
-  if (canTransitionBuybackStatus(req.status as BuybackStatus, 'received')) {
+  const transitionedToReceived = canTransitionBuybackStatus(req.status as BuybackStatus, 'received');
+  if (transitionedToReceived) {
     await supabase.from('buyback_requests').update({ status: 'received' }).eq('id', req.id);
     await supabase.from('buyback_status_history').insert({
       buyback_request_id: req.id,
@@ -500,8 +516,25 @@ export async function recordDeviceReceiptAction(
     });
   }
 
+  await writeAuditLog({
+    actorId: staff.userId,
+    action: 'buyback_receipt_recorded',
+    entityType: 'buyback_request',
+    entityId: req.id,
+    oldValues: { status: req.status },
+    newValues: {
+      status: transitionedToReceived ? 'received' : req.status,
+      reference_code: req.reference_code,
+      receipt_method: parsed.data.receiptMethod,
+      package_condition: parsed.data.packageCondition,
+      has_tracking_reference: Boolean(parsed.data.trackingReference),
+    },
+  });
+
   revalidatePath(`/admin/buybacks/${req.id}`);
   revalidatePath('/admin/buybacks');
+  revalidatePath('/admin/inspections');
+  revalidatePath(`/admin/inspections/${req.id}`);
   return { status: 'success', message: 'Hub receipt recorded.' };
 }
 
@@ -509,7 +542,7 @@ export async function saveDeviceInspectionAction(
   _prevState: BuybackActionState,
   formData: FormData
 ): Promise<BuybackActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff) return { status: 'error', message: 'Unauthorized.' };
 
   const parsed = deviceInspectionSchema.safeParse({
@@ -533,7 +566,7 @@ export async function saveDeviceInspectionAction(
   const supabase = await createServerSupabaseClient();
   const { data: req } = await supabase
     .from('buyback_requests')
-    .select('id, status')
+    .select('id, status, reference_code')
     .eq('id', parsed.data.buybackRequestId)
     .maybeSingle();
   if (!req) return { status: 'error', message: 'Buyback request not found.' };
@@ -558,7 +591,11 @@ export async function saveDeviceInspectionAction(
   );
   if (error) return { status: 'error', message: error.message };
 
-  if (canTransitionBuybackStatus(req.status as BuybackStatus, 'inspecting')) {
+  const transitionedToInspecting = canTransitionBuybackStatus(
+    req.status as BuybackStatus,
+    'inspecting'
+  );
+  if (transitionedToInspecting) {
     await supabase.from('buyback_requests').update({ status: 'inspecting' }).eq('id', req.id);
     await supabase.from('buyback_status_history').insert({
       buyback_request_id: req.id,
@@ -569,7 +606,26 @@ export async function saveDeviceInspectionAction(
     });
   }
 
+  // Strictly omit restrictedDeviceIdentifier (IMEI/serial) and private notes from audit metadata
+  await writeAuditLog({
+    actorId: staff.userId,
+    action: 'buyback_inspection_saved',
+    entityType: 'buyback_request',
+    entityId: req.id,
+    oldValues: { status: req.status },
+    newValues: {
+      status: transitionedToInspecting ? 'inspecting' : req.status,
+      reference_code: req.reference_code,
+      ownership_verified: parsed.data.ownershipVerified,
+      battery_safety_ok: parsed.data.batterySafetyOk,
+      has_restricted_identifier: Boolean(parsed.data.restrictedDeviceIdentifier),
+    },
+  });
+
   revalidatePath(`/admin/buybacks/${req.id}`);
+  revalidatePath('/admin/buybacks');
+  revalidatePath('/admin/inspections');
+  revalidatePath(`/admin/inspections/${req.id}`);
   return { status: 'success', message: 'Restricted inspection record saved.' };
 }
 
@@ -577,7 +633,7 @@ export async function createQuotationAction(
   _prevState: BuybackActionState,
   formData: FormData
 ): Promise<BuybackActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff) return { status: 'error', message: 'Unauthorized.' };
 
   const parsed = createQuotationSchema.safeParse({
@@ -650,6 +706,22 @@ export async function createQuotationAction(
     changed_by: staff.userId,
   });
 
+  await writeAuditLog({
+    actorId: staff.userId,
+    action: 'buyback_quotation_created',
+    entityType: 'buyback_request',
+    entityId: req.id,
+    oldValues: { status: req.status },
+    newValues: {
+      status: targetStatus,
+      reference_code: req.reference_code,
+      stage: parsed.data.stage,
+      offered_amount_bdt: parsed.data.offeredAmountBdt,
+      shipping_responsibility: parsed.data.shippingResponsibility,
+      valid_days: parsed.data.validDays,
+    },
+  });
+
   await notifyCustomer({
     userId: req.user_id,
     title:
@@ -663,6 +735,8 @@ export async function createQuotationAction(
 
   revalidatePath(`/admin/buybacks/${req.id}`);
   revalidatePath('/admin/buybacks');
+  revalidatePath('/admin/inspections');
+  revalidatePath(`/admin/inspections/${req.id}`);
   revalidatePath('/track-request');
   return { status: 'success', message: 'Quotation sent and customer notified.' };
 }
@@ -671,7 +745,7 @@ export async function createRecoveryRecordAction(
   _prevState: BuybackActionState,
   formData: FormData
 ): Promise<BuybackActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff) return { status: 'error', message: 'Unauthorized.' };
 
   const parsed = recoveryRecordSchema.safeParse({
@@ -687,7 +761,7 @@ export async function createRecoveryRecordAction(
   const supabase = await createServerSupabaseClient();
   const { data: req } = await supabase
     .from('buyback_requests')
-    .select('id, status')
+    .select('id, status, reference_code')
     .eq('id', parsed.data.buybackRequestId)
     .maybeSingle();
   if (!req) return { status: 'error', message: 'Buyback request not found.' };
@@ -709,7 +783,8 @@ export async function createRecoveryRecordAction(
   });
   if (error) return { status: 'error', message: error.message };
 
-  if (req.status === 'paid') {
+  const transitionedToRecovered = req.status === 'paid';
+  if (transitionedToRecovered) {
     await supabase.from('buyback_requests').update({ status: 'recovered' }).eq('id', req.id);
     await supabase.from('buyback_status_history').insert({
       buyback_request_id: req.id,
@@ -720,6 +795,21 @@ export async function createRecoveryRecordAction(
     });
   }
 
+  await writeAuditLog({
+    actorId: staff.userId,
+    action: 'buyback_recovery_opened',
+    entityType: 'buyback_request',
+    entityId: req.id,
+    oldValues: { status: req.status },
+    newValues: {
+      status: transitionedToRecovered ? 'recovered' : req.status,
+      reference_code: req.reference_code,
+      acquisition_cost_bdt: parsed.data.acquisitionCostBdt,
+      recovery_labor_cost_bdt: parsed.data.recoveryLaborCostBdt,
+      purchase_verified: true,
+    },
+  });
+
   revalidatePath(`/admin/buybacks/${req.id}`);
   return { status: 'success', message: 'Recovery batch created.' };
 }
@@ -728,7 +818,7 @@ export async function addRecoveredComponentAction(
   _prevState: BuybackActionState,
   formData: FormData
 ): Promise<BuybackActionState> {
-  const staff = await verifyStaff();
+  const staff = await getVerifiedStaffContext();
   if (!staff) return { status: 'error', message: 'Unauthorized.' };
 
   const parsed = recoveredComponentSchema.safeParse({
@@ -747,18 +837,38 @@ export async function addRecoveredComponentAction(
   }
 
   const supabase = await createServerSupabaseClient();
-  const { error } = await supabase.from('recovered_components').insert({
-    recovery_record_id: parsed.data.recoveryRecordId,
-    component_name: parsed.data.componentName,
-    category_id: parsed.data.categoryId || null,
-    quantity: parsed.data.quantity,
-    condition_grade: parsed.data.conditionGrade,
-    test_status: parsed.data.testStatus,
-    test_notes: parsed.data.testNotes || '',
-    allocated_cost_bdt: parsed.data.allocatedCostBdt,
-    added_to_inventory: false,
-  });
+  const { data: inserted, error } = await supabase
+    .from('recovered_components')
+    .insert({
+      recovery_record_id: parsed.data.recoveryRecordId,
+      component_name: parsed.data.componentName,
+      category_id: parsed.data.categoryId || null,
+      quantity: parsed.data.quantity,
+      condition_grade: parsed.data.conditionGrade,
+      test_status: parsed.data.testStatus,
+      test_notes: parsed.data.testNotes || '',
+      allocated_cost_bdt: parsed.data.allocatedCostBdt,
+      added_to_inventory: false,
+    })
+    .select('id')
+    .single();
   if (error) return { status: 'error', message: error.message };
+
+  await writeAuditLog({
+    actorId: staff.userId,
+    action: 'buyback_recovered_component_added',
+    entityType: 'buyback_request',
+    entityId: parsed.data.buybackRequestId,
+    newValues: {
+      recovery_record_id: parsed.data.recoveryRecordId,
+      component_id: inserted?.id ?? null,
+      component_name: parsed.data.componentName,
+      quantity: parsed.data.quantity,
+      condition_grade: parsed.data.conditionGrade,
+      test_status: parsed.data.testStatus,
+      allocated_cost_bdt: parsed.data.allocatedCostBdt,
+    },
+  });
 
   revalidatePath(`/admin/buybacks/${parsed.data.buybackRequestId}`);
   return { status: 'success', message: 'Recovered component logged.' };

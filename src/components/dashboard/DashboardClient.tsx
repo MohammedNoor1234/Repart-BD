@@ -4,8 +4,8 @@ import { useActionState, useState, useTransition } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
+  ArrowRight,
   Bell,
-  CheckCircle2,
   ClipboardList,
   LogOut,
   MapPin,
@@ -17,6 +17,9 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
+import { StatusBanner } from '@/components/shared/StatusBanner';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { NotificationList } from '@/components/notifications/NotificationList';
 import {
   createAddressAction,
   deleteAddressAction,
@@ -26,9 +29,16 @@ import {
   type AuthActionState,
 } from '@/lib/auth/actions';
 import { BD_DIVISIONS } from '@/lib/domain/auth-validation';
+import {
+  getBuybackBadgeTone,
+  getBuybackNextStep,
+  getOrderBadgeTone,
+  getToneBadgeClasses,
+} from '@/lib/domain/customer-guidance';
 import { BUYBACK_STATUS_LABELS } from '@/lib/domain/status';
+import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/lib/orders/validation';
 import { formatBdt } from '@/lib/domain/pricing';
-import type { AppRole, BuybackListRow, ProfileSummary } from '@/types/domain';
+import type { AppRole, BuybackListRow, OrderStatus, ProfileSummary } from '@/types/domain';
 
 export interface SavedAddress {
   id: string;
@@ -55,6 +65,9 @@ interface DashboardNotification {
   id: string;
   title: string;
   body: string;
+  eventType?: string | null;
+  entityType?: string | null;
+  entityId?: string | null;
   isRead: boolean;
   createdAt: string;
 }
@@ -75,6 +88,7 @@ interface DashboardClientProps {
   isStaff: boolean;
   addresses: SavedAddress[];
   counts: DashboardCounts;
+  loadWarning?: string | null;
   buybacks?: BuybackListRow[];
   orders?: DashboardOrderSummary[];
   notifications?: DashboardNotification[];
@@ -86,12 +100,21 @@ const INITIAL_STATE: AuthActionState = { status: 'idle' };
 
 const TABS: { key: TabKey; label: string; icon: typeof User }[] = [
   { key: 'overview', label: 'Overview', icon: ClipboardList },
-  { key: 'profile', label: 'Profile', icon: User },
-  { key: 'addresses', label: 'Addresses', icon: MapPin },
-  { key: 'buybacks', label: 'Buybacks', icon: Smartphone },
   { key: 'orders', label: 'Orders & Refunds', icon: Package },
+  { key: 'buybacks', label: 'Buybacks', icon: Smartphone },
+  { key: 'addresses', label: 'Addresses', icon: MapPin },
   { key: 'notifications', label: 'Notifications', icon: Bell },
+  { key: 'profile', label: 'Profile', icon: User },
 ];
+
+function formatOrderStatus(status: string): string {
+  return ORDER_STATUS_LABELS[status as OrderStatus] ?? status.replace(/_/g, ' ');
+}
+
+function formatPaymentStatus(status: string | null): string {
+  if (!status) return 'Pending';
+  return PAYMENT_STATUS_LABELS[status as keyof typeof PAYMENT_STATUS_LABELS] ?? status;
+}
 
 export function DashboardClient({
   profile,
@@ -99,6 +122,7 @@ export function DashboardClient({
   isStaff,
   addresses,
   counts,
+  loadWarning = null,
   buybacks = [],
   orders = [],
   notifications = [],
@@ -115,8 +139,11 @@ export function DashboardClient({
   );
   const [isMutating, startTransition] = useTransition();
 
+  const recentOrders = orders.slice(0, 3);
+  const recentBuybacks = buybacks.slice(0, 3);
+
   return (
-    <div className="min-h-[78vh] bg-[#F8F6F2] py-10">
+    <div className="min-h-[78vh] bg-[#F8F6F2] py-8 sm:py-10">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Compact functional header */}
         <div className="flex flex-col justify-between gap-4 border-b border-[#E8E3DC] pb-6 sm:flex-row sm:items-end">
@@ -136,7 +163,7 @@ export function DashboardClient({
                 </span>
               ))}
             </div>
-            <h1 className="mt-1.5 font-serif text-4xl tracking-[-0.02em] text-[#171717]">
+            <h1 className="mt-1.5 font-serif text-3xl tracking-[-0.02em] text-[#171717] sm:text-4xl">
               {profile.fullName || 'Welcome'}
             </h1>
             <p className="text-xs text-[#77736F]">{profile.email}</p>
@@ -146,12 +173,19 @@ export function DashboardClient({
             {isStaff && (
               <Link
                 href="/admin"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42]"
               >
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Admin Console</span>
               </Link>
             )}
+            <Link
+              href="/sell-electronics"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#8E2F34]"
+            >
+              <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Sell Device</span>
+            </Link>
             <form action={signOutAction}>
               <button
                 type="submit"
@@ -164,15 +198,41 @@ export function DashboardClient({
           </div>
         </div>
 
-        {/* Simple functional tab bar (no heavy decorative motion) */}
-        <div className="mt-6 flex gap-1 overflow-x-auto border-b border-[#E8E3DC] pb-2">
+        {/* Non-fatal section load warning */}
+        {loadWarning && (
+          <div
+            role="alert"
+            className="mt-5 flex items-start gap-2 rounded-2xl border border-[#A83D42]/35 bg-[#A83D42]/[0.06] p-3.5 text-xs text-[#8E2F34]"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{loadWarning}</span>
+          </div>
+        )}
+
+        {/* Mobile-first functional tab bar */}
+        <div
+          role="tablist"
+          aria-label="Dashboard sections"
+          className="mt-6 flex gap-1.5 overflow-x-auto border-b border-[#E8E3DC] pb-2.5"
+        >
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.key;
+            const badge =
+              t.key === 'notifications' && counts.unreadNotifications > 0
+                ? counts.unreadNotifications
+                : t.key === 'buybacks' && counts.buybacks > 0
+                  ? counts.buybacks
+                  : t.key === 'orders' && counts.orders > 0
+                    ? counts.orders
+                    : null;
+
             return (
               <button
                 key={t.key}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setActiveTab(t.key)}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-colors ${
                   active
@@ -182,6 +242,19 @@ export function DashboardClient({
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.label}</span>
+                {badge !== null && (
+                  <span
+                    className={`ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[9.5px] font-semibold ${
+                      active
+                        ? 'bg-[#F8F6F2]/20 text-[#F8F6F2]'
+                        : t.key === 'notifications'
+                          ? 'bg-[#A83D42] text-white'
+                          : 'bg-[#E8E3DC] text-[#242323]'
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -191,19 +264,188 @@ export function DashboardClient({
         <div className="mt-6">
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <StatCard label="Buyback Requests" value={counts.buybacks} />
-                <StatCard label="Orders Placed" value={counts.orders} />
-                <StatCard label="Saved Addresses" value={addresses.length} />
-                <StatCard label="Unread Alerts" value={counts.unreadNotifications} />
+              {/* Interactive Summary Cards */}
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+                <StatCard
+                  label="Orders Placed"
+                  value={counts.orders}
+                  hint={counts.refunds > 0 ? `${counts.refunds} refund claim(s)` : 'View history'}
+                  onClick={() => setActiveTab('orders')}
+                />
+                <StatCard
+                  label="Buyback Requests"
+                  value={counts.buybacks}
+                  hint={
+                    buybacks.some((b) => b.status === 'final_offered')
+                      ? 'Offer needs action'
+                      : 'Track quotes'
+                  }
+                  highlight={buybacks.some((b) => b.status === 'final_offered')}
+                  onClick={() => setActiveTab('buybacks')}
+                />
+                <StatCard
+                  label="Refund Claims"
+                  value={counts.refunds}
+                  hint="Linked to orders"
+                  onClick={() => setActiveTab('orders')}
+                />
+                <StatCard
+                  label="Saved Addresses"
+                  value={addresses.length}
+                  hint="Delivery & pickup"
+                  onClick={() => setActiveTab('addresses')}
+                />
+                <StatCard
+                  label="Unread Alerts"
+                  value={counts.unreadNotifications}
+                  hint="Status updates"
+                  highlight={counts.unreadNotifications > 0}
+                  onClick={() => setActiveTab('notifications')}
+                />
               </div>
 
+              {/* Recent Activity Split */}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                {/* Recent Orders */}
+                <section className="rounded-2xl border border-[#E8E3DC] bg-white p-5 sm:p-6">
+                  <div className="flex items-center justify-between border-b border-[#E8E3DC] pb-3.5">
+                    <div>
+                      <h2 className="font-serif text-2xl text-[#171717]">Recent Orders</h2>
+                      <p className="text-[11px] text-[#77736F]">Latest spare-part purchases</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('orders')}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#A83D42] hover:underline"
+                    >
+                      <span>View all</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {recentOrders.length === 0 ? (
+                    <div className="py-8 text-center">
+                      <p className="text-xs text-[#77736F]">No orders placed yet.</p>
+                      <Link
+                        href="/parts"
+                        className="mt-3 inline-flex items-center gap-1 rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-4 py-1.5 text-xs font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
+                      >
+                        Browse Spare Parts
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="mt-3 divide-y divide-[#E8E3DC]/80">
+                      {recentOrders.map((o) => (
+                        <div
+                          key={o.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-[10.5px] font-semibold text-[#A83D42]">
+                                {o.orderNumber}
+                              </span>
+                              <span
+                                className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${getToneBadgeClasses(
+                                  getOrderBadgeTone(o.status)
+                                )}`}
+                              >
+                                {formatOrderStatus(o.status)}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[11px] text-[#77736F]">
+                              {o.itemCount} unit(s) · {formatBdt(o.totalBdt)} · Payment:{' '}
+                              {formatPaymentStatus(o.paymentStatus)}
+                            </p>
+                          </div>
+                          <Link
+                            href={`/orders/${o.id}`}
+                            className="shrink-0 rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-3 py-1 font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
+                          >
+                            Details
+                          </Link>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {/* Recent Buybacks */}
+                <section className="rounded-2xl border border-[#E8E3DC] bg-white p-5 sm:p-6">
+                  <div className="flex items-center justify-between border-b border-[#E8E3DC] pb-3.5">
+                    <div>
+                      <h2 className="font-serif text-2xl text-[#171717]">Recent Buybacks</h2>
+                      <p className="text-[11px] text-[#77736F]">Device submissions &amp; quotes</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('buybacks')}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#A83D42] hover:underline"
+                    >
+                      <span>View all</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {recentBuybacks.length === 0 ? (
+                    <div className="py-8 text-center">
+                      <p className="text-xs text-[#77736F]">No buyback submissions yet.</p>
+                      <Link
+                        href="/sell-electronics"
+                        className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#A83D42] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#8E2F34]"
+                      >
+                        Start Buyback
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="mt-3 divide-y divide-[#E8E3DC]/80">
+                      {recentBuybacks.map((b) => (
+                        <div
+                          key={b.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-[10.5px] font-semibold text-[#A83D42]">
+                                {b.referenceCode}
+                              </span>
+                              <span
+                                className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${getToneBadgeClasses(
+                                  getBuybackBadgeTone(b.status)
+                                )}`}
+                              >
+                                {BUYBACK_STATUS_LABELS[b.status] ?? b.status}
+                              </span>
+                            </div>
+                            <p className="mt-1 truncate font-medium text-[#171717]">
+                              {b.brandName} {b.modelName}
+                              {b.latestOfferBdt !== null && (
+                                <span className="ml-1.5 font-mono text-[11px] font-normal text-[#77736F]">
+                                  · {formatBdt(b.latestOfferBdt)}
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                          <Link
+                            href={`/track-request?ref=${encodeURIComponent(b.referenceCode)}`}
+                            className="shrink-0 rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-3 py-1 font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
+                          >
+                            {b.status === 'final_offered' ? 'Decide' : 'Track'}
+                          </Link>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              {/* Account Quick Actions */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <QuickActionCard
                   title="Sell a Damaged Device"
                   body="Submit hardware faults, photos, and ownership confirmation for a preliminary estimate."
                   href="/sell-electronics"
-                  cta="Start Buyback (Milestone 3)"
+                  cta="Start Buyback"
                   icon={Smartphone}
                 />
                 <QuickActionCard
@@ -217,7 +459,7 @@ export function DashboardClient({
                   title="Request Unavailable Part"
                   body="Share specifications and BDT budget for our Dhaka recovery lab to source."
                   href="/request-part"
-                  cta="Request Part (Milestone 6)"
+                  cta="Request Part (Coming Soon)"
                   icon={RotateCcw}
                 />
               </div>
@@ -232,18 +474,7 @@ export function DashboardClient({
               </p>
 
               <form action={profileAction} className="mt-5 space-y-4">
-                {profileState.status === 'success' && profileState.message && (
-                  <div className="flex items-center gap-2 rounded-xl border border-[#849B83]/45 bg-[#849B83]/15 p-3 text-xs text-[#2F4430]">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>{profileState.message}</span>
-                  </div>
-                )}
-                {profileState.status === 'error' && profileState.message && (
-                  <div className="flex items-center gap-2 rounded-xl border border-[#A83D42]/30 bg-[#A83D42]/[0.06] p-3 text-xs text-[#8E2F34]">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span>{profileState.message}</span>
-                  </div>
-                )}
+                <StatusBanner state={profileState} radius="xl" />
 
                 <div>
                   <label htmlFor="prof-name" className="block text-xs font-medium text-[#242323]">
@@ -291,7 +522,7 @@ export function DashboardClient({
                 <button
                   type="submit"
                   disabled={profilePending}
-                  className="rounded-full bg-[#171717] px-5 py-2.5 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42] disabled:opacity-50"
+                  className="rounded-full bg-[#171717] px-5 py-2.5 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42] disabled:opacity-50"
                 >
                   {profilePending ? 'Saving...' : 'Save Profile'}
                 </button>
@@ -301,7 +532,7 @@ export function DashboardClient({
 
           {activeTab === 'addresses' && (
             <div className="space-y-5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-serif text-2xl text-[#171717]">Saved Addresses</h2>
                   <p className="text-xs text-[#77736F]">
@@ -321,18 +552,9 @@ export function DashboardClient({
               {showAddressForm && (
                 <form
                   action={addressAction}
-                  className="rounded-2xl border border-[#E8E3DC] bg-white p-6 space-y-4"
+                  className="space-y-4 rounded-2xl border border-[#E8E3DC] bg-white p-6"
                 >
-                  {addressState.status === 'error' && addressState.message && (
-                    <div className="rounded-xl border border-[#A83D42]/30 bg-[#A83D42]/[0.06] p-3 text-xs text-[#8E2F34]">
-                      {addressState.message}
-                    </div>
-                  )}
-                  {addressState.status === 'success' && addressState.message && (
-                    <div className="rounded-xl border border-[#849B83]/45 bg-[#849B83]/15 p-3 text-xs text-[#2F4430]">
-                      {addressState.message}
-                    </div>
-                  )}
+                  <StatusBanner state={addressState} radius="xl" />
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <Field label="Label" name="label" placeholder="Home / Repair Shop" required />
@@ -387,9 +609,11 @@ export function DashboardClient({
               )}
 
               {addresses.length === 0 ? (
-                <div className="rounded-2xl border border-[#E8E3DC] bg-white p-10 text-center text-xs text-[#77736F]">
-                  No saved addresses yet. Add a delivery or collection address above.
-                </div>
+                <EmptyState
+                  icon={MapPin}
+                  title="No saved addresses yet"
+                  description="Add a Bangladeshi delivery or buyback collection address to speed up checkout and submissions."
+                />
               ) : (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {addresses.map((addr) => (
@@ -458,7 +682,12 @@ export function DashboardClient({
           {activeTab === 'buybacks' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-serif text-2xl text-[#171717]">Your Buyback Submissions</h2>
+                <div>
+                  <h2 className="font-serif text-2xl text-[#171717]">Your Buyback Submissions</h2>
+                  <p className="text-xs text-[#77736F]">
+                    Track inspection progress and accept or decline post-inspection offers.
+                  </p>
+                </div>
                 <Link
                   href="/sell-electronics"
                   className="rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white hover:bg-[#8E2F34]"
@@ -467,37 +696,57 @@ export function DashboardClient({
                 </Link>
               </div>
               {buybacks.length === 0 ? (
-                <div className="rounded-2xl border border-[#E8E3DC] bg-white p-8 text-xs text-[#77736F]">
-                  You have not submitted any devices yet.
-                </div>
+                <EmptyState
+                  icon={Smartphone}
+                  title="No buyback submissions yet"
+                  description="Submit a damaged or unused phone, laptop, or component to receive a preliminary BDT estimate."
+                  actionLabel="Sell Your Electronics"
+                  actionHref="/sell-electronics"
+                />
               ) : (
                 <div className="divide-y divide-[#E8E3DC] rounded-2xl border border-[#E8E3DC] bg-white">
-                  {buybacks.map((b) => (
-                    <div
-                      key={b.id}
-                      className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs"
-                    >
-                      <div>
-                        <span className="font-mono text-[10.5px] font-semibold text-[#A83D42]">
-                          {b.referenceCode}
-                        </span>
-                        <p className="mt-0.5 font-medium text-[#171717]">
-                          {b.brandName} {b.modelName}
-                        </p>
-                        <p className="text-[11px] text-[#77736F]">
-                          {BUYBACK_STATUS_LABELS[b.status] ?? b.status}
-                          {b.latestOfferBdt !== null &&
-                            ` · Latest ${b.latestOfferStage} offer: ${formatBdt(b.latestOfferBdt)}`}
-                        </p>
-                      </div>
-                      <Link
-                        href={`/track-request?ref=${encodeURIComponent(b.referenceCode)}`}
-                        className="rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-3.5 py-1.5 font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
+                  {buybacks.map((b) => {
+                    const guidance = getBuybackNextStep(b.status);
+                    return (
+                      <div
+                        key={b.id}
+                        className="flex flex-col justify-between gap-3 p-4 text-xs sm:flex-row sm:items-center sm:p-5"
                       >
-                        Track / Decide
-                      </Link>
-                    </div>
-                  ))}
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-[10.5px] font-semibold text-[#A83D42]">
+                              {b.referenceCode}
+                            </span>
+                            <span
+                              className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${getToneBadgeClasses(
+                                getBuybackBadgeTone(b.status)
+                              )}`}
+                            >
+                              {BUYBACK_STATUS_LABELS[b.status] ?? b.status}
+                            </span>
+                          </div>
+                          <p className="text-sm font-medium text-[#171717]">
+                            {b.brandName} {b.modelName}
+                          </p>
+                          <p className="text-[11px] text-[#77736F]">
+                            {guidance.headline}
+                            {b.latestOfferBdt !== null &&
+                              ` · Latest ${b.latestOfferStage} offer: ${formatBdt(b.latestOfferBdt)}`}
+                          </p>
+                        </div>
+                        <Link
+                          href={`/track-request?ref=${encodeURIComponent(b.referenceCode)}`}
+                          className={`inline-flex shrink-0 items-center justify-center rounded-full px-4 py-2 font-medium transition-colors ${
+                            b.status === 'final_offered'
+                              ? 'bg-[#A83D42] text-white hover:bg-[#8E2F34]'
+                              : 'border border-[#E8E3DC] bg-[#F8F6F2] text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]'
+                          }`}
+                        >
+                          {b.status === 'final_offered' ? 'Review Final Offer' : 'Track / Details'}
+                        </Link>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -506,7 +755,12 @@ export function DashboardClient({
           {activeTab === 'orders' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-serif text-2xl text-[#171717]">Your Orders &amp; Refunds</h2>
+                <div>
+                  <h2 className="font-serif text-2xl text-[#171717]">Your Orders &amp; Refunds</h2>
+                  <p className="text-xs text-[#77736F]">
+                    View real order timelines, payment verification, delivery tracking, and refund claims.
+                  </p>
+                </div>
                 <Link
                   href="/parts"
                   className="rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white hover:bg-[#8E2F34]"
@@ -515,32 +769,48 @@ export function DashboardClient({
                 </Link>
               </div>
               {orders.length === 0 ? (
-                <div className="rounded-2xl border border-[#E8E3DC] bg-white p-8 text-xs text-[#77736F]">
-                  You have not placed any orders yet. Add parts from the marketplace and proceed to checkout.
-                </div>
+                <EmptyState
+                  icon={Package}
+                  title="No orders placed yet"
+                  description="Explore graded spare parts with transparent test notes and place your first Cash on Delivery order."
+                  actionLabel="Explore Marketplace"
+                  actionHref="/parts"
+                />
               ) : (
                 <div className="divide-y divide-[#E8E3DC] rounded-2xl border border-[#E8E3DC] bg-white">
                   {orders.map((o) => (
                     <div
                       key={o.id}
-                      className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs"
+                      className="flex flex-col justify-between gap-3 p-4 text-xs sm:flex-row sm:items-center sm:p-5"
                     >
-                      <div>
-                        <span className="font-mono text-[10.5px] font-semibold text-[#A83D42]">
-                          {o.orderNumber}
-                        </span>
-                        <p className="mt-0.5 font-medium text-[#171717]">
-                          {o.itemCount} unit(s) · {formatBdt(o.totalBdt)}
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[10.5px] font-semibold text-[#A83D42]">
+                            {o.orderNumber}
+                          </span>
+                          <span
+                            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${getToneBadgeClasses(
+                              getOrderBadgeTone(o.status)
+                            )}`}
+                          >
+                            {formatOrderStatus(o.status)}
+                          </span>
+                        </div>
+                        <p className="text-sm font-medium text-[#171717]">
+                          {o.itemCount} unit(s) ·{' '}
+                          <span className="font-mono">{formatBdt(o.totalBdt)}</span>
                         </p>
                         <p className="text-[11px] text-[#77736F]">
-                          Status: {o.status.replace(/_/g, ' ')} · Payment:{' '}
-                          {o.paymentStatus ?? 'pending'} ·{' '}
-                          {new Date(o.createdAt).toLocaleDateString('en-BD')}
+                          Payment:{' '}
+                          <strong className="font-medium text-[#242323]">
+                            {formatPaymentStatus(o.paymentStatus)}
+                          </strong>{' '}
+                          · {new Date(o.createdAt).toLocaleDateString('en-BD', { dateStyle: 'medium' })}
                         </p>
                       </div>
                       <Link
                         href={`/orders/${o.id}`}
-                        className="rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-3.5 py-1.5 font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
+                        className="inline-flex shrink-0 items-center justify-center rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-4 py-2 font-medium text-[#171717] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
                       >
                         View Details
                       </Link>
@@ -552,28 +822,7 @@ export function DashboardClient({
           )}
 
           {activeTab === 'notifications' && (
-            <div className="space-y-4">
-              <h2 className="font-serif text-2xl text-[#171717]">Account Notifications</h2>
-              {notifications.length === 0 ? (
-                <div className="rounded-2xl border border-[#E8E3DC] bg-white p-8 text-xs text-[#77736F]">
-                  No notifications yet. Quotation and status updates will appear here automatically.
-                </div>
-              ) : (
-                <div className="divide-y divide-[#E8E3DC] rounded-2xl border border-[#E8E3DC] bg-white">
-                  {notifications.map((n) => (
-                    <div key={n.id} className="p-4 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <strong className="text-[#171717]">{n.title}</strong>
-                        <span className="font-mono text-[10px] text-[#77736F]">
-                          {new Date(n.createdAt).toLocaleDateString('en-BD')}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[#77736F]">{n.body}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <NotificationList items={notifications} />
           )}
         </div>
       </div>
@@ -581,14 +830,41 @@ export function DashboardClient({
   );
 }
 
-function StatCard({ label, value }: { label: string; value: number }) {
+function StatCard({
+  label,
+  value,
+  hint,
+  highlight = false,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  hint: string;
+  highlight?: boolean;
+  onClick: () => void;
+}) {
   return (
-    <div className="rounded-2xl border border-[#E8E3DC] bg-white p-5">
-      <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#77736F]">
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-2xl border p-4 text-left transition-colors sm:p-5 ${
+        highlight
+          ? 'border-[#A83D42]/45 bg-white hover:border-[#A83D42]'
+          : 'border-[#E8E3DC] bg-white hover:border-[#171717]/35'
+      }`}
+    >
+      <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[#77736F]">
         {label}
       </span>
-      <span className="mt-2 block font-mono text-3xl font-semibold text-[#171717]">{value}</span>
-    </div>
+      <span className="mt-2 block font-mono text-2xl font-semibold text-[#171717] sm:text-3xl">
+        {value}
+      </span>
+      <span
+        className={`mt-1 block text-[10.5px] ${highlight ? 'font-medium text-[#A83D42]' : 'text-[#77736F]'}`}
+      >
+        {hint}
+      </span>
+    </button>
   );
 }
 
@@ -606,7 +882,7 @@ function QuickActionCard({
   icon: typeof User;
 }) {
   return (
-    <div className="flex flex-col justify-between rounded-2xl border border-[#E8E3DC] bg-white p-5">
+    <div className="flex flex-col justify-between rounded-2xl border border-[#E8E3DC] bg-white p-5 transition-colors hover:border-[#A83D42]/35">
       <div>
         <Icon className="h-5 w-5 text-[#A83D42]" aria-hidden="true" />
         <h3 className="mt-3 text-sm font-semibold text-[#171717]">{title}</h3>
@@ -614,9 +890,10 @@ function QuickActionCard({
       </div>
       <Link
         href={href}
-        className="mt-4 inline-flex text-xs font-medium text-[#A83D42] hover:underline"
+        className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#A83D42] hover:underline"
       >
-        {cta} &rarr;
+        <span>{cta}</span>
+        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
       </Link>
     </div>
   );

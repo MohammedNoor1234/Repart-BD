@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { fieldErrorsFromZod } from '@/lib/server/validation';
 import {
   addressSchema,
   profileUpdateSchema,
@@ -16,15 +17,6 @@ export interface AuthActionState {
   status: 'idle' | 'error' | 'success';
   message?: string;
   fieldErrors?: Record<string, string>;
-}
-
-function extractFieldErrors(error: { issues: { path: (string | number)[]; message: string }[] }) {
-  const out: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = String(issue.path[0] ?? 'form');
-    if (!out[key]) out[key] = issue.message;
-  }
-  return out;
 }
 
 export async function signInAction(
@@ -47,7 +39,7 @@ export async function signInAction(
     return {
       status: 'error',
       message: 'Please correct the highlighted fields.',
-      fieldErrors: extractFieldErrors(parsed.error),
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
     };
   }
 
@@ -92,7 +84,7 @@ export async function signUpAction(
     return {
       status: 'error',
       message: 'Please review the registration details.',
-      fieldErrors: extractFieldErrors(parsed.error),
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
     };
   }
 
@@ -199,7 +191,7 @@ export async function updateProfileAction(
     return {
       status: 'error',
       message: 'Please fix the validation errors.',
-      fieldErrors: extractFieldErrors(parsed.error),
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
     };
   }
 
@@ -253,7 +245,7 @@ export async function createAddressAction(
     return {
       status: 'error',
       message: 'Please review the address fields.',
-      fieldErrors: extractFieldErrors(parsed.error),
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
     };
   }
 

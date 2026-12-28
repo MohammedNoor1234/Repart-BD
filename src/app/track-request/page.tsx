@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Lock, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Lock, Search } from 'lucide-react';
 import { TrackRequestClient } from '@/components/buyback/TrackRequestClient';
 import { getServerAuthContext } from '@/lib/auth/session';
 import { getBuybackTrackingByRef, getCustomerBuybacks } from '@/lib/buyback/queries';
@@ -34,7 +34,16 @@ export default async function TrackRequestPage({ searchParams }: TrackRequestPag
     <div className="min-h-[80vh] bg-[#F8F6F2] py-12">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
+          {auth.userId && (
+            <Link
+              href="/dashboard"
+              className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#77736F] transition-colors hover:text-[#171717]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Back to Dashboard</span>
+            </Link>
+          )}
+          <span className="block font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
             Buyback Tracking
           </span>
           <h1 className="mt-2 font-serif text-4xl tracking-[-0.02em] text-[#171717] sm:text-5xl">

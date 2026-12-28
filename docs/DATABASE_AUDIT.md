@@ -93,3 +93,19 @@ Before applying any changes, please confirm which of the following you want me t
    - Add `INSERT` policy / RPC for `refund_items`, `UNIQUE (refund_id, order_item_id)`, `shipments` XOR `CHECK`, composite FK on `quotation_decisions`, and partial unique indexes for `addresses.is_default` & `product_images.is_primary`.
    - Update `create_order_atomic` to support `p_manual_reference`, validate/compute shipping fees from `site_settings`, and enforce `account_status = 'active'`.
 2. **Documentation Count Sync:** Update the overview arrow counts (`7 FKs`, `5 FKs` / `3+2`) in `docs/diagrams/00_module_overview.*` (re-exporting PNG/PDF), `docs/ERD_MODULAR.md`, and the `"26 intra-module, 34 cross-module"` summary line in `docs/DATABASE_TABLE_GUIDE.md`.
+
+
+---
+
+## Addendum — Live Migration & Security Verification Status (2026-12-28)
+
+> Historical audit findings above reflect the initial pre-deployment review of migrations `0001`–`0003` and are intentionally preserved unchanged.
+
+Current live Supabase verification status across all seven migrations (`0001`–`0007`):
+
+- **Migrations Applied Live:** `0001_initial_schema.sql`, `0002_rls_and_storage.sql`, `0003_atomic_rpc_and_bootstrap.sql`, `0004_security_and_integrity_fixes.sql`, `0005_partner_rls_hardening.sql`, `0006_products_inventory_hardening.sql`, `0007_orders_cancellation_refunds_hardening.sql`.
+- **Anonymous RPC Lockdown (verified read-only):** `adjust_inventory_atomic`, `promote_recovered_component_to_inventory`, `create_order_atomic`, and `cancel_order_atomic` all reject `anon` execution with `42501 permission denied`.
+- **Migration `0005` (Partner RLS & Internal Notes):** `23/23` live security checks passed (guest/customer pending inserts allowed; forged `approved`/`reviewed_by`/`admin_notes` blocked; customer reads of internal notes and `reviewed_by` blocked; staff review, audit logs, and notifications working).
+- **Migration `0006` (Products, Inventory & Storage):** `14/14` live DB/Storage checks passed (`adjust_inventory_atomic` validation, `promote_recovered_component_to_inventory` permissions, staff-only `product-images` UPDATE policy; manual browser verification completed).
+- **Migration `0007` (Orders, Cancellation & Refunds):** `10/10` live `cancel_order_atomic()` checks passed (owner cancel restores stock once, duplicate cancel blocked, cross-user cancel blocked, unpaid refund blocked).
+- **Still Pending Verification:** Direct end-to-end test of `trg_refund_requires_paid_payment` (`0007`) on a `paid` order transitioning through refund approval, plus full authenticated browser walkthrough on the deployed production URL.

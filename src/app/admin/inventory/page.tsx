@@ -117,6 +117,7 @@ export default async function AdminInventoryPage({ searchParams }: Props) {
             <select
               name="product"
               defaultValue={params.product ?? ''}
+              aria-label="Filter ledger by product"
               className="rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-1.5 text-xs text-[#171717]"
             >
               <option value="">All Products</option>
@@ -129,6 +130,7 @@ export default async function AdminInventoryPage({ searchParams }: Props) {
             <select
               name="type"
               defaultValue={params.type ?? ''}
+              aria-label="Filter ledger by movement type"
               className="rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-1.5 text-xs text-[#171717]"
             >
               <option value="">All Movement Types</option>

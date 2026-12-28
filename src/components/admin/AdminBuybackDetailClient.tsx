@@ -3,9 +3,6 @@
 import { useActionState } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
-  CheckCircle2,
-  ClipboardCheck,
   DollarSign,
   Loader2,
   Lock,
@@ -14,12 +11,13 @@ import {
   ShieldCheck,
   Truck,
 } from 'lucide-react';
+import { DeviceInspectionForm } from '@/components/admin/DeviceInspectionForm';
+import { StatusBanner } from '@/components/shared/StatusBanner';
 import {
   addRecoveredComponentAction,
   createQuotationAction,
   createRecoveryRecordAction,
   recordDeviceReceiptAction,
-  saveDeviceInspectionAction,
   updateBuybackStatusAction,
   type BuybackActionState,
 } from '@/lib/buyback/actions';
@@ -39,27 +37,6 @@ interface Props {
 const ALL_STATUSES = Object.keys(BUYBACK_STATUS_LABELS) as BuybackStatus[];
 const INITIAL_STATE: BuybackActionState = { status: 'idle' };
 
-function StatusBanner({ state }: { state: BuybackActionState }) {
-  if (state.status === 'idle' || !state.message) return null;
-  const ok = state.status === 'success';
-  return (
-    <div
-      className={`flex items-start gap-2 rounded-xl border p-3 text-xs ${
-        ok
-          ? 'border-[#849B83]/45 bg-[#849B83]/15 text-[#2F4430]'
-          : 'border-[#A83D42]/35 bg-[#A83D42]/[0.06] text-[#8E2F34]'
-      }`}
-    >
-      {ok ? (
-        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-      ) : (
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-      )}
-      <span>{state.message}</span>
-    </div>
-  );
-}
-
 export function AdminBuybackDetailClient({ detail }: Props) {
   const { request, images, history, receipt, inspection, quotations, recovery, productCategories } =
     detail;
@@ -70,10 +47,6 @@ export function AdminBuybackDetailClient({ detail }: Props) {
   );
   const [receiptState, receiptAction, receiptPending] = useActionState(
     recordDeviceReceiptAction,
-    INITIAL_STATE
-  );
-  const [inspState, inspAction, inspPending] = useActionState(
-    saveDeviceInspectionAction,
     INITIAL_STATE
   );
   const [quoteState, quoteAction, quotePending] = useActionState(
@@ -205,7 +178,7 @@ export function AdminBuybackDetailClient({ detail }: Props) {
       {/* Status Transition Control */}
       <div className="rounded-xl border border-[#E8E3DC] bg-white p-5 space-y-3">
         <h2 className="text-sm font-semibold text-[#171717]">Controlled Status Transition</h2>
-        <StatusBanner state={statusState} />
+        <StatusBanner state={statusState} radius="xl" align="start" />
         {validNextStatuses.length === 0 ? (
           <p className="text-xs text-[#77736F]">
             This request is in a terminal state (<strong>{request.status}</strong>). No further transitions are permitted.
@@ -267,7 +240,7 @@ export function AdminBuybackDetailClient({ detail }: Props) {
               </span>
             )}
           </div>
-          <StatusBanner state={receiptState} />
+          <StatusBanner state={receiptState} radius="xl" align="start" />
 
           <div className="grid grid-cols-2 gap-2.5">
             <select
@@ -319,92 +292,15 @@ export function AdminBuybackDetailClient({ detail }: Props) {
         </form>
 
         {/* Restricted Technical Inspection */}
-        <form
-          action={inspAction}
-          className="space-y-3 rounded-xl border border-[#E8E3DC] bg-white p-5"
-        >
-          <input type="hidden" name="buybackRequestId" value={request.id} />
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-[#171717]">
-              <ClipboardCheck className="h-4 w-4 text-[#A83D42]" />
-              <span>Technical Inspection (Staff-Only)</span>
-            </h2>
-            {inspection && (
-              <span className="rounded bg-[#849B83]/20 px-2 py-0.5 font-mono text-[10px] text-[#2F4430]">
-                Saved
-              </span>
-            )}
-          </div>
-          <StatusBanner state={inspState} />
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <input
-              name="receivedCondition"
-              required
-              defaultValue={inspection?.receivedCondition ?? ''}
-              placeholder="Received condition *"
-              className="rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs"
-            />
-            <input
-              name="powerStatus"
-              required
-              defaultValue={inspection?.powerStatus ?? ''}
-              placeholder="Power status *"
-              className="rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs"
-            />
-          </div>
-          <input
-            name="restrictedDeviceIdentifier"
-            defaultValue={inspection?.restrictedDeviceIdentifier ?? ''}
-            placeholder="Restricted Serial / IMEI (never shown publicly)"
-            className="w-full rounded-lg border border-[#A83D42]/30 bg-[#A83D42]/[0.03] px-3 py-2 font-mono text-xs"
-          />
-          <textarea
-            name="functionalTestResults"
-            rows={2}
-            defaultValue={inspection?.functionalTestResults ?? ''}
-            placeholder="Functional bench test results..."
-            className="w-full rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs"
-          />
-          <input
-            name="estimatedSalvageNotes"
-            defaultValue={inspection?.estimatedSalvageNotes ?? ''}
-            placeholder="Estimated salvageable parts / value notes"
-            className="w-full rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs"
-          />
-          <div className="flex flex-wrap gap-4 text-xs text-[#242323]">
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                name="ownershipVerified"
-                defaultChecked={inspection?.ownershipVerified ?? false}
-                className="accent-[#849B83]"
-              />
-              <span>Ownership verified</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                name="batterySafetyOk"
-                defaultChecked={inspection?.batterySafetyOk ?? true}
-                className="accent-[#849B83]"
-              />
-              <span>Battery safe (no swelling)</span>
-            </label>
-          </div>
-          <button
-            type="submit"
-            disabled={inspPending}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42]"
-          >
-            {inspPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>Save Inspection Record</span>
-          </button>
-        </form>
+        <DeviceInspectionForm
+          buybackRequestId={request.id}
+          inspection={inspection}
+          variant="compact"
+        />
       </div>
 
       {/* Quotations Panel */}
-      <div className="space-y-4 rounded-xl border border-[#E8E3DC] bg-white p-5">
+      <div id="quotations" className="scroll-mt-6 space-y-4 rounded-xl border border-[#E8E3DC] bg-white p-5">
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-[#171717]">
             <DollarSign className="h-4 w-4 text-[#A83D42]" />
@@ -415,7 +311,7 @@ export function AdminBuybackDetailClient({ detail }: Props) {
           </span>
         </div>
 
-        <StatusBanner state={quoteState} />
+        <StatusBanner state={quoteState} radius="xl" align="start" />
 
         {(canInitialQuote || canFinalQuote) ? (
           <form action={quoteAction} className="space-y-3 rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/70 p-4">
@@ -528,8 +424,8 @@ export function AdminBuybackDetailClient({ detail }: Props) {
           )}
         </div>
 
-        <StatusBanner state={recState} />
-        <StatusBanner state={compState} />
+        <StatusBanner state={recState} radius="xl" align="start" />
+        <StatusBanner state={compState} radius="xl" align="start" />
 
         {!recoveryEligible ? (
           <p className="text-xs text-[#77736F]">
@@ -562,7 +458,7 @@ export function AdminBuybackDetailClient({ detail }: Props) {
             <button
               type="submit"
               disabled={recPending}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#849B83] px-4 py-2 text-xs font-medium text-white"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#2F4430] px-4 py-2 text-xs font-medium text-white hover:bg-[#1F3020]"
             >
               {recPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>Open Recovery Batch</span>
