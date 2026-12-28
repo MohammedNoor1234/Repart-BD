@@ -1,0 +1,277 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { getServerAuthContext } from '@/lib/auth/session';
+import { getVerifiedStaffContext } from '@/lib/auth/staff';
+import { writeAuditLog } from '@/lib/server/audit';
+import { writeUserNotification } from '@/lib/server/notifications';
+import { fieldErrorsFromZod } from '@/lib/server/validation';
+import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import {
+  PART_REQUEST_STATUS_LABELS,
+  submitContactMessageSchema,
+  submitPartRequestSchema,
+  updateContactMessageSchema,
+  updatePartRequestSchema,
+} from './validation';
+
+export interface SupportActionState {
+  status: 'idle' | 'error' | 'success';
+  message?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+/**
+ * Public contact inquiry submission. Always enforces status='new' and admin_notes=''
+ * on the server so guests or authenticated users cannot forge internal fields.
+ */
+export async function submitContactMessageAction(
+  _prevState: SupportActionState,
+  formData: FormData
+): Promise<SupportActionState> {
+  if (!isSupabaseConfigured()) {
+    return { status: 'error', message: 'Supabase is not configured.' };
+  }
+
+  const parsed = submitContactMessageSchema.safeParse({
+    name: formData.get('name'),
+    email: formData.get('email'),
+    phone: String(formData.get('phone') ?? ''),
+    subject: formData.get('subject'),
+    message: formData.get('message'),
+  });
+
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: 'Please correct the highlighted fields.',
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  // Omit .select() so public/guest inserts work cleanly without SELECT privileges.
+  const { error } = await supabase.from('contact_messages').insert({
+    name: parsed.data.name,
+    email: parsed.data.email,
+    phone: parsed.data.phone || null,
+    subject: parsed.data.subject,
+    message: parsed.data.message,
+    status: 'new',
+    admin_notes: '',
+  });
+
+  if (error) {
+    return { status: 'error', message: error.message || 'Could not send message. Please try again.' };
+  }
+
+  revalidatePath('/admin');
+  revalidatePath('/admin/messages');
+  return {
+    status: 'success',
+    message: 'Your message has been received. Our Dhaka support team will review it shortly.',
+  };
+}
+
+/**
+ * Guest or authenticated spare-part sourcing request.
+ * Always derives user_id from verified server session and forces status='submitted' / admin_notes=''.
+ */
+export async function submitPartRequestAction(
+  _prevState: SupportActionState,
+  formData: FormData
+): Promise<SupportActionState> {
+  if (!isSupabaseConfigured()) {
+    return { status: 'error', message: 'Supabase is not configured.' };
+  }
+
+  const rawBudget = String(formData.get('maxBudgetBdt') ?? '').trim();
+  const parsed = submitPartRequestSchema.safeParse({
+    partName: formData.get('partName'),
+    categoryName: formData.get('categoryName'),
+    brandModel: formData.get('brandModel'),
+    specification: String(formData.get('specification') ?? ''),
+    quantity: Number(formData.get('quantity') ?? 1),
+    maxBudgetBdt: rawBudget === '' ? null : Number(rawBudget),
+    notes: String(formData.get('notes') ?? ''),
+    contactName: formData.get('contactName'),
+    contactPhone: formData.get('contactPhone'),
+    contactEmail: String(formData.get('contactEmail') ?? ''),
+  });
+
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: 'Please correct the highlighted fields.',
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
+    };
+  }
+
+  const auth = await getServerAuthContext();
+  const d = parsed.data;
+  const supabase = await createServerSupabaseClient();
+
+  // Omit .select() so guest inserts (user_id IS NULL) pass strict RLS without public SELECT.
+  const { error } = await supabase.from('part_requests').insert({
+    user_id: auth.userId ?? null,
+    part_name: d.partName,
+    category_name: d.categoryName,
+    brand_model: d.brandModel,
+    specification: d.specification || '',
+    quantity: d.quantity,
+    max_budget_bdt: d.maxBudgetBdt,
+    notes: d.notes || '',
+    contact_name: d.contactName,
+    contact_phone: d.contactPhone,
+    contact_email: d.contactEmail || null,
+    status: 'submitted',
+    admin_notes: '',
+  });
+
+  if (error) {
+    return {
+      status: 'error',
+      message: error.message || 'Could not submit part request. Please try again.',
+    };
+  }
+
+  revalidatePath('/dashboard');
+  revalidatePath('/admin');
+  revalidatePath('/admin/part-requests');
+  return {
+    status: 'success',
+    message: auth.userId
+      ? 'Part sourcing request submitted! Track its status anytime in your Customer Dashboard.'
+      : 'Part sourcing request submitted! Our Dhaka recovery team will review and reach out by phone or email.',
+  };
+}
+
+export async function updateContactMessageAction(
+  _prevState: SupportActionState,
+  formData: FormData
+): Promise<SupportActionState> {
+  const staff = await getVerifiedStaffContext();
+  if (!staff) {
+    return { status: 'error', message: 'Unauthorized: staff privileges required.' };
+  }
+
+  const parsed = updateContactMessageSchema.safeParse({
+    messageId: formData.get('messageId'),
+    status: formData.get('status'),
+    adminNotes: String(formData.get('adminNotes') ?? ''),
+  });
+
+  if (!parsed.success) {
+    return { status: 'error', message: 'Invalid contact message update.' };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: existing } = await supabase
+    .from('contact_messages')
+    .select('id, status')
+    .eq('id', parsed.data.messageId)
+    .maybeSingle();
+
+  if (!existing) {
+    return { status: 'error', message: 'Contact message not found.' };
+  }
+
+  const { error } = await supabase
+    .from('contact_messages')
+    .update({
+      status: parsed.data.status,
+      admin_notes: parsed.data.adminNotes ?? '',
+    })
+    .eq('id', existing.id);
+
+  if (error) return { status: 'error', message: error.message };
+
+  await writeAuditLog({
+    actorId: staff.userId,
+    action: 'contact_message_updated',
+    entityType: 'contact_message',
+    entityId: existing.id,
+    oldValues: { status: existing.status },
+    newValues: {
+      status: parsed.data.status,
+      has_admin_notes: Boolean(parsed.data.adminNotes),
+    },
+  });
+
+  revalidatePath('/admin');
+  revalidatePath('/admin/messages');
+  return { status: 'success', message: `Message marked as "${parsed.data.status}".` };
+}
+
+export async function updatePartRequestAction(
+  _prevState: SupportActionState,
+  formData: FormData
+): Promise<SupportActionState> {
+  const staff = await getVerifiedStaffContext();
+  if (!staff) {
+    return { status: 'error', message: 'Unauthorized: staff privileges required.' };
+  }
+
+  const parsed = updatePartRequestSchema.safeParse({
+    requestId: formData.get('requestId'),
+    status: formData.get('status'),
+    adminNotes: String(formData.get('adminNotes') ?? ''),
+  });
+
+  if (!parsed.success) {
+    return { status: 'error', message: 'Invalid part request update.' };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: existing } = await supabase
+    .from('part_requests')
+    .select('id, user_id, part_name, status')
+    .eq('id', parsed.data.requestId)
+    .maybeSingle();
+
+  if (!existing) {
+    return { status: 'error', message: 'Part request not found.' };
+  }
+
+  const { error } = await supabase
+    .from('part_requests')
+    .update({
+      status: parsed.data.status,
+      admin_notes: parsed.data.adminNotes ?? '',
+    })
+    .eq('id', existing.id);
+
+  if (error) return { status: 'error', message: error.message };
+
+  await writeAuditLog({
+    actorId: staff.userId,
+    action: 'part_request_updated',
+    entityType: 'part_request',
+    entityId: existing.id,
+    oldValues: { status: existing.status },
+    newValues: {
+      status: parsed.data.status,
+      has_admin_notes: Boolean(parsed.data.adminNotes),
+    },
+  });
+
+  if (existing.user_id && existing.status !== parsed.data.status) {
+    await writeUserNotification({
+      userId: existing.user_id,
+      title: `Part request update: ${PART_REQUEST_STATUS_LABELS[parsed.data.status]}`,
+      body: `Your sourcing request for "${existing.part_name}" is now ${PART_REQUEST_STATUS_LABELS[parsed.data.status].toLowerCase()}.`,
+      eventType: 'part_request_updated',
+      entityType: 'part_request',
+      entityId: existing.id,
+    });
+  }
+
+  revalidatePath('/admin');
+  revalidatePath('/admin/part-requests');
+  revalidatePath('/dashboard');
+  return {
+    status: 'success',
+    message: `Part request updated to "${PART_REQUEST_STATUS_LABELS[parsed.data.status]}".`,
+  };
+}

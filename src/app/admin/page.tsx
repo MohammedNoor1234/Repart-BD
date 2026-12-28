@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AlertCircle, ArrowUpRight, Database, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Database } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
+import { MetricCard } from '@/components/shared/MetricCard';
 import { getAdminOverviewStats } from '@/lib/admin/overview';
 import { requireStaffUser } from '@/lib/auth/session';
 
@@ -125,13 +126,23 @@ ON CONFLICT (user_id, role) DO NOTHING;`}
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        eyebrow="Operations Console"
+        eyebrow="Operations Overview"
         title="Live Overview"
-        subtitle="Real-time PostgreSQL queue counts across buybacks, catalog, commerce, and partnerships."
+        subtitle="Real-time PostgreSQL queue counts across buybacks, inspections, catalog, commerce, support, and partnerships."
         actions={
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#849B83]/45 bg-[#849B83]/15 px-3 py-1 font-mono text-[10.5px] text-[#2F4430]">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Roles: {auth.roles.join(', ')}</span>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/inspections"
+              className="rounded-full bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42]"
+            >
+              Open Inspections
+            </Link>
+            <Link
+              href="/admin/products/new"
+              className="rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#8E2F34]"
+            >
+              + Add Product
+            </Link>
           </div>
         }
       />
@@ -139,7 +150,7 @@ ON CONFLICT (user_id, role) DO NOTHING;`}
       {stats.errors.length > 0 && (
         <div
           role="alert"
-          className="space-y-1 rounded-xl border border-[#A83D42]/35 bg-[#A83D42]/[0.06] px-4 py-3 text-xs text-[#8E2F34]"
+          className="space-y-1 rounded-2xl border border-[#A83D42]/35 bg-[#A83D42]/[0.06] px-4 py-3 text-xs text-[#8E2F34]"
         >
           <div className="flex items-center gap-2 font-medium">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -157,138 +168,114 @@ ON CONFLICT (user_id, role) DO NOTHING;`}
         </div>
       )}
 
-      {/* Actionable Primary KPIs */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Actionable Primary KPIs (shared MetricCard matching /dashboard) */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {primaryKpis.map((m) => (
-          <Link
+          <MetricCard
             key={m.label}
+            label={m.label}
+            value={m.value}
+            hint={m.hint}
+            highlight={m.highlight}
+            hasError={m.hasError}
             href={m.href}
-            className={`group rounded-xl border bg-white p-4 transition-colors ${
-              m.hasError
-                ? 'border-[#A83D42]/45 bg-[#A83D42]/[0.03]'
-                : m.highlight
-                  ? 'border-[#A83D42]/45 hover:border-[#A83D42]'
-                  : 'border-[#E8E3DC] hover:border-[#171717]/35'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#77736F]">
-                {m.label}
-              </span>
-              <ArrowUpRight
-                className="h-3.5 w-3.5 text-[#77736F] transition-colors group-hover:text-[#A83D42]"
-                aria-hidden="true"
-              />
-            </div>
-            <span
-              className={`mt-2 block font-mono text-3xl font-semibold ${
-                m.hasError ? 'text-[#8E2F34]' : 'text-[#171717]'
-              }`}
-            >
-              {m.value === null ? '—' : m.value}
-            </span>
-            <span
-              className={`mt-1 block text-[11px] ${
-                m.hasError
-                  ? 'font-medium text-[#8E2F34]'
-                  : m.highlight
-                    ? 'font-medium text-[#A83D42]'
-                    : 'text-[#77736F]'
-              }`}
-            >
-              {m.hint}
-            </span>
-          </Link>
+          />
         ))}
       </div>
 
       {/* Secondary Counts */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         {secondaryKpis.map((m) => (
-          <Link
+          <MetricCard
             key={m.label}
+            label={m.label}
+            value={m.value}
+            hasError={m.hasError}
             href={m.href}
-            className={`flex items-center justify-between rounded-xl border bg-white px-4 py-3.5 transition-colors ${
-              m.hasError
-                ? 'border-[#A83D42]/45 bg-[#A83D42]/[0.03]'
-                : 'border-[#E8E3DC] hover:border-[#171717]/35'
-            }`}
-          >
-            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#77736F]">
-              {m.label}
-            </span>
-            <span
-              className={`font-mono text-xl font-semibold ${
-                m.hasError ? 'text-[#8E2F34]' : 'text-[#171717]'
-              }`}
-            >
-              {m.value === null ? '—' : m.value}
-            </span>
-          </Link>
+            size="compact"
+          />
         ))}
       </div>
 
       {/* Operations Module Matrix */}
-      <div className="overflow-hidden rounded-xl border border-[#E8E3DC] bg-white">
-        <div className="border-b border-[#E8E3DC] bg-[#F8F6F2] px-4 py-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#77736F]">
+      <div className="overflow-hidden rounded-2xl border border-[#E8E3DC] bg-white">
+        <div className="border-b border-[#E8E3DC] bg-[#F8F6F2] px-5 py-3 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#77736F]">
           Operational Modules
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-left text-xs">
             <tbody className="divide-y divide-[#E8E3DC]">
               <tr>
-                <td className="px-4 py-3 font-medium text-[#171717]">
+                <td className="px-5 py-3 font-medium text-[#171717]">
                   <Link href="/admin/buybacks" className="underline-offset-4 hover:text-[#A83D42] hover:underline">
                     Buybacks, Quotations &amp; Recovery
                   </Link>
                 </td>
-                <td className="px-4 py-3 text-[#77736F]">Buyback</td>
-                <td className="px-4 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
+                <td className="px-5 py-3 text-[#77736F]">Buyback</td>
+                <td className="px-5 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-medium text-[#171717]">
+                <td className="px-5 py-3 font-medium text-[#171717]">
                   <Link href="/admin/inspections" className="underline-offset-4 hover:text-[#A83D42] hover:underline">
                     Bench Inspections Queue (Received &amp; Inspecting)
                   </Link>
                 </td>
-                <td className="px-4 py-3 text-[#77736F]">Inspections</td>
-                <td className="px-4 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
+                <td className="px-5 py-3 text-[#77736F]">Inspections</td>
+                <td className="px-5 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-medium text-[#171717]">
+                <td className="px-5 py-3 font-medium text-[#171717]">
                   <Link href="/admin/partners" className="underline-offset-4 hover:text-[#A83D42] hover:underline">
                     Repair-Shop Partner Applications
                   </Link>
                 </td>
-                <td className="px-4 py-3 text-[#77736F]">Partners</td>
-                <td className="px-4 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
+                <td className="px-5 py-3 text-[#77736F]">Partners</td>
+                <td className="px-5 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-medium text-[#171717]">
+                <td className="px-5 py-3 font-medium text-[#171717]">
                   <Link href="/admin/products" className="underline-offset-4 hover:text-[#A83D42] hover:underline">
                     Product CRUD, Images &amp; Atomic Inventory Ledger
                   </Link>
                 </td>
-                <td className="px-4 py-3 text-[#77736F]">Catalog</td>
-                <td className="px-4 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
+                <td className="px-5 py-3 text-[#77736F]">Catalog</td>
+                <td className="px-5 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-medium text-[#171717]">
+                <td className="px-5 py-3 font-medium text-[#171717]">
                   <Link href="/admin/orders" className="underline-offset-4 hover:text-[#A83D42] hover:underline">
                     Orders, Payments, Shipments &amp; Refunds
                   </Link>
                 </td>
-                <td className="px-4 py-3 text-[#77736F]">Commerce</td>
-                <td className="px-4 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
+                <td className="px-5 py-3 text-[#77736F]">Commerce</td>
+                <td className="px-5 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-medium text-[#171717]">
+                <td className="px-5 py-3 font-medium text-[#171717]">
+                  <Link href="/admin/messages" className="underline-offset-4 hover:text-[#A83D42] hover:underline">
+                    Contact Messages Inbox
+                  </Link>
+                </td>
+                <td className="px-5 py-3 text-[#77736F]">Support</td>
+                <td className="px-5 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
+              </tr>
+              <tr>
+                <td className="px-5 py-3 font-medium text-[#171717]">
+                  <Link href="/admin/part-requests" className="underline-offset-4 hover:text-[#A83D42] hover:underline">
+                    Unavailable Part Sourcing Requests
+                  </Link>
+                </td>
+                <td className="px-5 py-3 text-[#77736F]">Sourcing</td>
+                <td className="px-5 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
+              </tr>
+              <tr>
+                <td className="px-5 py-3 font-medium text-[#171717]">
                   <Link href="/admin/cms" className="underline-offset-4 hover:text-[#A83D42] hover:underline">
                     CMS Pages, FAQs, Settings &amp; Audit Logs
                   </Link>
                 </td>
-                <td className="px-4 py-3 text-[#77736F]">Dedicated status page</td>
-                <td className="px-4 py-3 text-right font-mono text-[10.5px] text-[#77736F]">Coming next</td>
+                <td className="px-5 py-3 text-[#77736F]">Admin only</td>
+                <td className="px-5 py-3 text-right font-mono text-[10.5px] font-semibold text-[#2F4430]">Live</td>
               </tr>
             </tbody>
           </table>

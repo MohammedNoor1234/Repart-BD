@@ -20,11 +20,13 @@ export function AdminPageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E8E3DC] pb-4">
       <div>
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#A83D42]">
+        <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#77736F]">
           {eyebrow}
         </span>
         <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
-          <h1 className="font-serif text-3xl text-[#171717]">{title}</h1>
+          <h1 className="font-serif text-3xl tracking-[-0.02em] text-[#171717] sm:text-4xl">
+            {title}
+          </h1>
           {typeof count === 'number' && (
             <span className="rounded-full border border-[#E8E3DC] bg-white px-2.5 py-0.5 font-mono text-[10.5px] text-[#77736F]">
               {count} {countLabel}

@@ -109,3 +109,18 @@ Current live Supabase verification status across all seven migrations (`0001`–
 - **Migration `0006` (Products, Inventory & Storage):** `14/14` live DB/Storage checks passed (`adjust_inventory_atomic` validation, `promote_recovered_component_to_inventory` permissions, staff-only `product-images` UPDATE policy; manual browser verification completed).
 - **Migration `0007` (Orders, Cancellation & Refunds):** `10/10` live `cancel_order_atomic()` checks passed (owner cancel restores stock once, duplicate cancel blocked, cross-user cancel blocked, unpaid refund blocked).
 - **Still Pending Verification:** Direct end-to-end test of `trg_refund_requires_paid_payment` (`0007`) on a `paid` order transitioning through refund approval, plus full authenticated browser walkthrough on the deployed production URL.
+
+---
+
+## Addendum — Phase 11 Support, Part Requests & CMS Reuse (2026-12-28)
+
+> No new database tables or migrations were created or applied for Phase 11. Migrations `0001`–`0007` remain unchanged.
+
+- **Tables Reused:** `public.contact_messages`, `public.part_requests`, `public.faqs`, `public.content_pages`, `public.site_settings` (`brand`, `shipping_rules`), and `public.audit_logs`.
+- **Application-Level Controls Active:**
+  - `submitContactMessageAction` and `submitPartRequestAction` omit `.select()` for guest RLS compatibility, derive `user_id` strictly from the verified server session, and force initial `status` (`'new'` / `'submitted'`) and `admin_notes = ''`.
+  - `getCustomerPartRequests` uses an explicit column allowlist that omits `admin_notes`.
+  - `getAdminCmsData` and all six CMS Server Actions enforce `auth.isAdmin === true` (blocking `technician` and `customer` roles), keep `audit_logs` on the user-scoped client so PostgreSQL `public.is_admin()` stays enforced, and redact sensitive JSON keys via `sanitizeAuditJson()`.
+- **Optional Future DB Hardening (`0008_contact_part_requests_rls_hardening.sql` — Not Created / Not Applied):**
+  - Mirroring `0005_partner_rls_hardening.sql`, direct PostgREST `INSERT` policies on `contact_messages` and `part_requests` do not yet enforce default `status` / empty `admin_notes` at the database level, and `part_requests` does not yet revoke column-level `SELECT` on `admin_notes` from owning customers. Consider adding and reviewing migration `0008` in a dedicated step if direct client-key PostgREST hardening is required before commercial launch.
+- **Public Route Sync Note:** `faqs` and `site_settings` (`brand`, `shipping_rules`) drive live storefront/checkout pages; `content_pages` records are editable in `/admin/cms` as safe escaped plain text, while `/about`, `/how-it-works`, and policy routes currently retain static editorial templates until wired.

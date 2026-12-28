@@ -119,7 +119,7 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
               href="/request-part"
               className="font-medium text-[#A83D42] underline underline-offset-4 hover:text-[#8E2F34]"
             >
-              Part requests (Coming Soon)
+              Part requests
             </Link>
             .
           </p>
@@ -366,7 +366,7 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
                 href="/request-part"
                 className="rounded-full border border-[#E8E3DC] bg-white px-5 py-2 text-xs font-medium text-[#171717]"
               >
-                Request a Part (Coming Soon)
+                Request a Part
               </Link>
             </div>
           </div>

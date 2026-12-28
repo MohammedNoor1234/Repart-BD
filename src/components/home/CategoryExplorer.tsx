@@ -117,7 +117,7 @@ export function CategoryExplorer({
                 href="/request-part"
                 className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2]"
               >
-                Request a Part (Coming Soon)
+                Request a Part
               </Link>
             </div>
           ) : (

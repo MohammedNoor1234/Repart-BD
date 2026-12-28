@@ -43,18 +43,20 @@
 - [x] Atomic cancellation & stock restoration (`cancel_order_atomic`, migration `0007`)
 - [x] Refund claim & admin decision workflow with remaining-balance validation (`decideRefundAction`) and DB trigger `trg_refund_requires_paid_payment`
 
-### Week 6 — Integration, Security and UI (Partially Complete / Deferred Items Tracked Honestly)
+### Week 6 — Integration, Security and UI (Complete — Optional `0008` RLS Hardening Noted)
 - [x] Purchase-verified recovered component promotion into catalog/inventory
 - [x] `/partners` application & `/admin/partners` review hardened by migration `0005` (internal notes/reviewer restricted from customers)
-- [x] Modular shared helpers (`search.ts`, `storage.ts`, `server/{audit,notifications,validation}.ts`, `auth/staff.ts`, `StatusBanner.tsx`)
-- [x] Security boundary scans (`0` client/server leaks, `node:crypto` server-only, service-role strictly server-side)
-- [ ] `/contact` and `/request-part` forms (currently honest Coming Soon notices; excluded from `sitemap.xml`)
-- [ ] `/admin/cms` page/FAQ/settings editor and searchable `audit_logs` browser (currently live row-count status panel)
+- [x] Modular shared helpers (`search.ts`, `storage.ts`, `server/{audit,notifications,validation}.ts`, `auth/staff.ts`, `StatusBanner.tsx`, `MetricCard.tsx`)
+- [x] Unified `/dashboard` and `/admin` dashboard templates with strict route, permission, and data isolation (11 live admin nav items)
+- [x] `/contact` and `/request-part` DB-backed forms (reusing `contact_messages` and `part_requests`), included in `sitemap.xml`, plus `/admin/messages` and `/admin/part-requests`
+- [x] Admin-only `/admin/cms` console (FAQs CRUD, `site_settings` brand/shipping editor, safe plain-text `content_pages` editor, read-only redacted/paginated `audit_logs`; technicians blocked)
+- [x] Security boundary scans (`0` client/server leaks, `node:crypto` server-only, service-role strictly server-side, zero `dangerouslySetInnerHTML`)
+- [ ] Optional DB-level hardening migration `0008_contact_part_requests_rls_hardening.sql` (documented in `DATABASE_AUDIT.md`, not yet created/applied)
 
 ### Week 7 — Testing and Submission (In Progress)
-- [x] Vitest unit/component/hydration suite passing (18 files, 114 tests), plus `typecheck`, `lint`, and `next build`
+- [x] Vitest unit/component/hydration suite passing (21 files, 134 tests), plus `typecheck`, `lint`, and `next build`
 - [x] Vercel project deployed (`https://repart-bd.vercel.app`) — push latest local commit to sync
-- [ ] Authenticated live-browser QA of `/admin/inspections`, `received → inspecting` test buyback, and refreshed `/admin` overview
+- [ ] Authenticated live-browser QA across unified `/dashboard`, `/admin`, `/admin/inspections`, `/admin/messages`, `/admin/part-requests`, and `/admin/cms`
 - [ ] Automated Playwright E2E suite (deferred)
 - [ ] Final academic metadata, screenshots, and submission polish
 

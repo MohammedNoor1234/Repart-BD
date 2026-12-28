@@ -7,7 +7,9 @@ import {
   FileText,
   Handshake,
   LayoutDashboard,
+  Mail,
   Package,
+  PackageSearch,
   RotateCcw,
   ShoppingCart,
   Smartphone,
@@ -29,13 +31,20 @@ const ADMIN_NAV = [
   { key: 'inventory', label: 'Inventory', href: '/admin/inventory', icon: Warehouse, status: 'Live' },
   { key: 'orders', label: 'Orders', href: '/admin/orders', icon: ShoppingCart, status: 'Live' },
   { key: 'refunds', label: 'Refunds', href: '/admin/refunds', icon: RotateCcw, status: 'Live' },
-  { key: 'cms', label: 'CMS & Audit', href: '/admin/cms', icon: FileText, status: 'Next' },
+  { key: 'messages', label: 'Messages', href: '/admin/messages', icon: Mail, status: 'Live' },
+  {
+    key: 'part-requests',
+    label: 'Part Requests',
+    href: '/admin/part-requests',
+    icon: PackageSearch,
+    status: 'Live',
+  },
+  { key: 'cms', label: 'CMS & Audit', href: '/admin/cms', icon: FileText, status: 'Live' },
 ] as const;
 
-export function isAdminNavItemActive(
-  key: (typeof ADMIN_NAV)[number]['key'],
-  pathname: string
-): boolean {
+export type AdminNavKey = (typeof ADMIN_NAV)[number]['key'];
+
+export function isAdminNavItemActive(key: AdminNavKey, pathname: string): boolean {
   if (key === 'overview') return pathname === '/admin';
   const baseHref = `/admin/${key}`;
   return pathname === baseHref || pathname.startsWith(`${baseHref}/`);
@@ -47,7 +56,7 @@ export function AdminSidebarNav() {
   return (
     <nav
       aria-label="Admin console navigation"
-      className="flex gap-1 overflow-x-auto p-2.5 sm:p-3 lg:flex-col"
+      className="flex gap-1 overflow-x-auto lg:flex-col lg:gap-0.5"
     >
       {ADMIN_NAV.map((item) => {
         const Icon = item.icon;
@@ -58,26 +67,24 @@ export function AdminSidebarNav() {
             key={item.key}
             href={item.href}
             aria-current={isActive ? 'page' : undefined}
-            className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+            className={`flex shrink-0 items-center justify-between gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-colors lg:rounded-xl ${
               isActive
-                ? 'bg-[#A83D42] text-white'
-                : 'text-[#F8F6F2]/78 hover:bg-[#242323] hover:text-white'
+                ? 'bg-[#171717] text-[#F8F6F2]'
+                : 'text-[#77736F] hover:bg-[#F8F6F2] hover:text-[#171717]'
             }`}
           >
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
               <Icon
-                className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-white' : 'text-[#C65B60]'}`}
+                className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-[#C65B60]' : 'text-[#77736F]'}`}
                 aria-hidden="true"
               />
               <span>{item.label}</span>
             </span>
             <span
-              className={`hidden rounded px-1.5 py-0.5 font-mono text-[9px] lg:inline ${
+              className={`hidden rounded-full px-1.5 py-0.5 font-mono text-[9px] lg:inline ${
                 isActive
-                  ? 'bg-white/20 text-white'
-                  : item.status === 'Live'
-                    ? 'bg-[#849B83]/18 text-[#849B83]'
-                    : 'bg-white/10 text-[#F8F6F2]/55'
+                  ? 'bg-[#F8F6F2]/15 text-[#F8F6F2]'
+                  : 'bg-[#849B83]/15 text-[#2F4430]'
               }`}
             >
               {item.status}

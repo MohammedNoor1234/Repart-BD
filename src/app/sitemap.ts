@@ -8,6 +8,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/sell-electronics',
     '/track-request',
     '/partners',
+    '/contact',
+    '/request-part',
     '/about',
     '/how-it-works',
     '/faq',

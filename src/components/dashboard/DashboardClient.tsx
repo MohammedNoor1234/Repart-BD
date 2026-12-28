@@ -10,6 +10,7 @@ import {
   LogOut,
   MapPin,
   Package,
+  PackageSearch,
   Plus,
   RotateCcw,
   ShieldCheck,
@@ -17,6 +18,11 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
+import {
+  CustomerPartnerStatusSummary,
+  CustomerPartRequestsPanel,
+} from '@/components/dashboard/DashboardExtraPanels';
+import { MetricCard } from '@/components/shared/MetricCard';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { NotificationList } from '@/components/notifications/NotificationList';
@@ -38,6 +44,8 @@ import {
 import { BUYBACK_STATUS_LABELS } from '@/lib/domain/status';
 import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/lib/orders/validation';
 import { formatBdt } from '@/lib/domain/pricing';
+import type { CustomerPartnerApplicationSummary } from '@/lib/partners/queries';
+import type { CustomerPartRequestRow } from '@/lib/support/queries';
 import type { AppRole, BuybackListRow, OrderStatus, ProfileSummary } from '@/types/domain';
 
 export interface SavedAddress {
@@ -56,8 +64,8 @@ export interface SavedAddress {
 export interface DashboardCounts {
   buybacks: number;
   orders: number;
-  refunds: number;
-  partRequests: number;
+  refunds: number | null;
+  partRequests: number | null;
   unreadNotifications: number;
 }
 
@@ -89,12 +97,38 @@ interface DashboardClientProps {
   addresses: SavedAddress[];
   counts: DashboardCounts;
   loadWarning?: string | null;
+  initialTab?: string;
   buybacks?: BuybackListRow[];
+  partRequests?: CustomerPartRequestRow[];
+  partRequestsError?: string | null;
+  partnerApplications?: CustomerPartnerApplicationSummary[];
   orders?: DashboardOrderSummary[];
   notifications?: DashboardNotification[];
 }
 
-type TabKey = 'overview' | 'profile' | 'addresses' | 'buybacks' | 'orders' | 'notifications';
+type TabKey =
+  | 'overview'
+  | 'profile'
+  | 'addresses'
+  | 'buybacks'
+  | 'orders'
+  | 'requests'
+  | 'notifications';
+
+const VALID_TABS: ReadonlySet<TabKey> = new Set([
+  'overview',
+  'orders',
+  'buybacks',
+  'requests',
+  'addresses',
+  'notifications',
+  'profile',
+]);
+
+function normalizeDashboardTab(raw?: string): TabKey {
+  const candidate = (raw ?? '').trim().toLowerCase() as TabKey;
+  return VALID_TABS.has(candidate) ? candidate : 'overview';
+}
 
 const INITIAL_STATE: AuthActionState = { status: 'idle' };
 
@@ -102,6 +136,7 @@ const TABS: { key: TabKey; label: string; icon: typeof User }[] = [
   { key: 'overview', label: 'Overview', icon: ClipboardList },
   { key: 'orders', label: 'Orders & Refunds', icon: Package },
   { key: 'buybacks', label: 'Buybacks', icon: Smartphone },
+  { key: 'requests', label: 'Part Requests', icon: PackageSearch },
   { key: 'addresses', label: 'Addresses', icon: MapPin },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'profile', label: 'Profile', icon: User },
@@ -123,12 +158,26 @@ export function DashboardClient({
   addresses,
   counts,
   loadWarning = null,
+  initialTab,
   buybacks = [],
+  partRequests = [],
+  partRequestsError = null,
+  partnerApplications = [],
   orders = [],
   notifications = [],
 }: DashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [activeTab, setActiveTabState] = useState<TabKey>(() =>
+    normalizeDashboardTab(initialTab)
+  );
   const [showAddressForm, setShowAddressForm] = useState(false);
+
+  function setActiveTab(tab: TabKey) {
+    setActiveTabState(tab);
+    if (typeof window !== 'undefined') {
+      const nextUrl = tab === 'overview' ? '/dashboard' : `/dashboard?tab=${tab}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }
   const [profileState, profileAction, profilePending] = useActionState(
     updateProfileAction,
     INITIAL_STATE
@@ -225,7 +274,9 @@ export function DashboardClient({
                   ? counts.buybacks
                   : t.key === 'orders' && counts.orders > 0
                     ? counts.orders
-                    : null;
+                    : t.key === 'requests' && (counts.partRequests ?? 0) > 0
+                      ? counts.partRequests
+                      : null;
 
             return (
               <button
@@ -264,15 +315,21 @@ export function DashboardClient({
         <div className="mt-6">
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              {/* Interactive Summary Cards */}
+              {/* Interactive Summary Cards (shared MetricCard matching /admin) */}
               <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-                <StatCard
+                <MetricCard
                   label="Orders Placed"
                   value={counts.orders}
-                  hint={counts.refunds > 0 ? `${counts.refunds} refund claim(s)` : 'View history'}
+                  hint={
+                    counts.refunds === null
+                      ? 'Refund count unavailable'
+                      : counts.refunds > 0
+                        ? `${counts.refunds} refund claim(s)`
+                        : 'View history'
+                  }
                   onClick={() => setActiveTab('orders')}
                 />
-                <StatCard
+                <MetricCard
                   label="Buyback Requests"
                   value={counts.buybacks}
                   hint={
@@ -283,19 +340,21 @@ export function DashboardClient({
                   highlight={buybacks.some((b) => b.status === 'final_offered')}
                   onClick={() => setActiveTab('buybacks')}
                 />
-                <StatCard
+                <MetricCard
+                  label="Part Requests"
+                  value={counts.partRequests}
+                  hint={counts.partRequests === null ? 'Unavailable' : 'Sourcing tracker'}
+                  hasError={counts.partRequests === null}
+                  onClick={() => setActiveTab('requests')}
+                />
+                <MetricCard
                   label="Refund Claims"
                   value={counts.refunds}
-                  hint="Linked to orders"
+                  hint={counts.refunds === null ? 'Unavailable' : 'Linked to orders'}
+                  hasError={counts.refunds === null}
                   onClick={() => setActiveTab('orders')}
                 />
-                <StatCard
-                  label="Saved Addresses"
-                  value={addresses.length}
-                  hint="Delivery & pickup"
-                  onClick={() => setActiveTab('addresses')}
-                />
-                <StatCard
+                <MetricCard
                   label="Unread Alerts"
                   value={counts.unreadNotifications}
                   hint="Status updates"
@@ -459,10 +518,12 @@ export function DashboardClient({
                   title="Request Unavailable Part"
                   body="Share specifications and BDT budget for our Dhaka recovery lab to source."
                   href="/request-part"
-                  cta="Request Part (Coming Soon)"
+                  cta="Request a Part"
                   icon={RotateCcw}
                 />
               </div>
+
+              <CustomerPartnerStatusSummary applications={partnerApplications} />
             </div>
           )}
 
@@ -821,50 +882,16 @@ export function DashboardClient({
             </div>
           )}
 
+          {activeTab === 'requests' && (
+            <CustomerPartRequestsPanel items={partRequests} error={partRequestsError} />
+          )}
+
           {activeTab === 'notifications' && (
             <NotificationList items={notifications} />
           )}
         </div>
       </div>
     </div>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  hint,
-  highlight = false,
-  onClick,
-}: {
-  label: string;
-  value: number;
-  hint: string;
-  highlight?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-2xl border p-4 text-left transition-colors sm:p-5 ${
-        highlight
-          ? 'border-[#A83D42]/45 bg-white hover:border-[#A83D42]'
-          : 'border-[#E8E3DC] bg-white hover:border-[#171717]/35'
-      }`}
-    >
-      <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[#77736F]">
-        {label}
-      </span>
-      <span className="mt-2 block font-mono text-2xl font-semibold text-[#171717] sm:text-3xl">
-        {value}
-      </span>
-      <span
-        className={`mt-1 block text-[10.5px] ${highlight ? 'font-medium text-[#A83D42]' : 'text-[#77736F]'}`}
-      >
-        {hint}
-      </span>
-    </button>
   );
 }
 

@@ -52,12 +52,12 @@ Across Bangladesh, damaged laptops, smartphones, monitors, and networking hardwa
 | Repair-shop partner applications & admin review (`0005`) | **Implemented & verified** | Internal notes/reviewer columns restricted from customers |
 | Products CRUD, images, compatibility, inventory ledger & component promotion (`0006`) | **Implemented & verified** | Atomic stock adjustments and purchase-verified promotion |
 | Cart, checkout, orders, COD/manual MFS refs, cancellation & refunds (`0007`) | **Implemented** | `cancel_order_atomic` verified live; app-level remaining-balance check in `decideRefundAction` + DB trigger `trg_refund_requires_paid_payment` |
-| Customer dashboard (`profile`, `addresses`, `buybacks`, `orders`, `notifications`) | **Implemented** | In-app unread counts, mark-one-read, and mark-all-read implemented under owner RLS |
-| Admin Overview KPIs (`/admin`) | **Implemented** | Standard `GET` row queries with honest `—` error states (never silent zeros on failure) |
-| `/contact` & `/request-part` forms | **Deferred (Coming Soon)** | Excluded from `sitemap.xml`; schema tables exist |
-| `/admin/cms` page/FAQ/settings editor & audit log viewer | **Deferred (Coming next)** | Honest status panel showing live row counts |
-| AI customer support, live bKash/Nagad/SSLCommerz webhooks, courier APIs, automated buyback pricing | **Deferred** | Manual quotation, payment verification, and courier tracking active |
-| Automated Playwright E2E suite | **Deferred** | Local verification uses Vitest unit/component/hydration tests (18 files, 114 tests) + route smoke checks |
+| Customer dashboard (`profile`, `addresses`, `buybacks`, `orders`, `part requests`, `partner status`, `notifications`) | **Implemented** | Unified dashboard template with shared `MetricCard` (`—` on failure vs. `0`), `?tab=` URL persistence, customer-safe part requests (omits `admin_notes`), partner status summary, mark-one/mark-all notification read |
+| Admin Dashboard (`/admin`) — 11 live modules | **Implemented** | Unified Customer Dashboard visual shell (warm ivory, light cards, `#171717` active pill nav, separate routes/permissions/data); `Overview`, `Buybacks`, `Inspections`, `Partners`, `Products`, `Inventory`, `Orders`, `Refunds`, `Messages`, `Part Requests`, `CMS & Audit` |
+| `/contact` & `/request-part` forms + `/admin/messages` & `/admin/part-requests` | **Implemented** | Reuses existing `contact_messages` and `part_requests` tables (no new migrations), guest + auth submissions, server-enforced status/`admin_notes`, customer notification on linked `part_requests` status change, included in `sitemap.xml` |
+| `/admin/cms` (admin-only CMS & Audit Logs) | **Implemented** | Blocked for `technician` role; FAQs CRUD (`faqs` live on `/` and `/faq`), `site_settings` (`brand` live on header/footer/`/contact` + `shipping_rules` read by checkout), safe escaped plain-text editor for `content_pages` (public policy routes still use static editorial templates), read-only redacted/paginated `audit_logs` |
+| AI customer support, live bKash/Nagad/SSLCommerz webhooks, courier APIs, automated buyback pricing | **Deferred** | Manual quotation, payment verification, and courier tracking active (`Ask Compatibility (Coming Soon)` kept honest on product detail pages) |
+| Automated Playwright E2E suite | **Deferred** | Local verification uses Vitest unit/component/hydration tests (21 files, 134 tests) + route smoke checks |
 
 ---
 

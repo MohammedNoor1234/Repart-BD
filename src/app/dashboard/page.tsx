@@ -9,17 +9,26 @@ import {
 import { requireAuthenticatedUser } from '@/lib/auth/session';
 import { getCustomerBuybacks, getCustomerNotifications } from '@/lib/buyback/queries';
 import { getCustomerOrders } from '@/lib/orders/queries';
+import { getCustomerPartnerApplications } from '@/lib/partners/queries';
+import { getCustomerPartRequests } from '@/lib/support/queries';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: 'Customer Dashboard',
-  description: 'Manage your profile, Bangladeshi addresses, buybacks, orders, and notifications.',
+  description:
+    'Manage your profile, Bangladeshi addresses, buybacks, orders, part requests, and notifications.',
 };
 
-export default async function DashboardPage() {
+interface DashboardPageProps {
+  searchParams: Promise<{ tab?: string }>;
+}
+
+export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const auth = await requireAuthenticatedUser('/dashboard');
+  const params = await searchParams;
 
   if (!auth.configured) {
     return (
@@ -32,13 +41,17 @@ export default async function DashboardPage() {
             </div>
             <h1 className="mt-4 font-serif text-4xl text-[#171717]">Customer Dashboard</h1>
             <p className="mt-2.5 text-sm leading-relaxed text-[#77736F]">
-              The authentication middleware, server session guard, profile editor, and Bangladeshi address CRUD are implemented, but{' '}
-              <code className="font-mono text-[#171717]">.env.local</code> is not configured yet—so no user session is simulated.
+              The authentication middleware, server session guard, profile editor, and Bangladeshi
+              address CRUD are implemented, but{' '}
+              <code className="font-mono text-[#171717]">.env.local</code> is not configured
+              yet—so no user session is simulated.
             </p>
             <div className="mt-6 flex items-start gap-2 rounded-2xl border border-[#E8E3DC] bg-[#F8F6F2] p-4 text-xs text-[#242323]">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#849B83]" aria-hidden="true" />
               <span>
-                Add your Supabase project URL and anon key to <code className="font-mono">.env.local</code> and apply migrations <code className="font-mono">0001–0007</code> to activate live sign-in.
+                Add your Supabase project URL and anon key to{' '}
+                <code className="font-mono">.env.local</code> and apply migrations{' '}
+                <code className="font-mono">0001–0007</code> to activate live sign-in.
               </span>
             </div>
             <div className="mt-7 flex flex-wrap gap-3">
@@ -65,28 +78,32 @@ export default async function DashboardPage() {
   const supabase = await createServerSupabaseClient();
   const userId = auth.userId!;
 
-  const [addressesRes, buybacksList, ordersList, refundsRes, partReqRes, notificationsList] =
-    await Promise.all([
-      supabase
-        .from('addresses')
-        .select(
-          'id, label, recipient_name, phone, division, district, area, street_address, postal_code, is_default'
-        )
-        .eq('user_id', userId)
-        .order('is_default', { ascending: false })
-        .order('created_at', { ascending: false }),
-      getCustomerBuybacks(userId),
-      getCustomerOrders(userId),
-      supabase
-        .from('refunds')
-        .select('id', { count: 'exact', head: true })
-        .eq('requested_by', userId),
-      supabase
-        .from('part_requests')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', userId),
-      getCustomerNotifications(userId),
-    ]);
+  // Use standard GET queries (never `head: true`) so missing Content-Range headers or
+  // failures can never be silently converted into false zeros.
+  const [
+    addressesRes,
+    buybacksList,
+    ordersList,
+    refundsRes,
+    partRequestsRes,
+    partnerApps,
+    notificationsList,
+  ] = await Promise.all([
+    supabase
+      .from('addresses')
+      .select(
+        'id, label, recipient_name, phone, division, district, area, street_address, postal_code, is_default'
+      )
+      .eq('user_id', userId)
+      .order('is_default', { ascending: false })
+      .order('created_at', { ascending: false }),
+    getCustomerBuybacks(userId),
+    getCustomerOrders(userId),
+    supabase.from('refunds').select('id', { count: 'exact' }).eq('requested_by', userId),
+    getCustomerPartRequests(userId),
+    getCustomerPartnerApplications(userId),
+    getCustomerNotifications(userId),
+  ]);
 
   const addresses: SavedAddress[] = (addressesRes.data ?? []).map((a) => ({
     id: a.id,
@@ -101,21 +118,28 @@ export default async function DashboardPage() {
     isDefault: Boolean(a.is_default),
   }));
 
+  const refundsCount =
+    refundsRes.error || !Array.isArray(refundsRes.data)
+      ? null
+      : typeof refundsRes.count === 'number'
+        ? refundsRes.count
+        : refundsRes.data.length;
+
   const counts: DashboardCounts = {
     buybacks: buybacksList.length,
     orders: ordersList.length,
-    refunds: refundsRes.count ?? 0,
-    partRequests: partReqRes.count ?? 0,
+    refunds: refundsCount,
+    partRequests: partRequestsRes.error ? null : partRequestsRes.rows.length,
     unreadNotifications: notificationsList.filter((n) => !n.is_read).length,
   };
 
   const loadErrors: string[] = [];
   if (addressesRes.error) loadErrors.push('addresses');
-  if (refundsRes.error) loadErrors.push('refunds');
-  if (partReqRes.error) loadErrors.push('part requests');
+  if (refundsRes.error || refundsCount === null) loadErrors.push('refunds');
+  if (partRequestsRes.error) loadErrors.push('part requests');
   const loadWarning =
     loadErrors.length > 0
-      ? `Some account sections could not be loaded right now (${loadErrors.join(', ')}). Refresh the page to retry.`
+      ? `Some account sections could not be loaded right now (${loadErrors.join(', ')}). Affected counts show — instead of zero.`
       : null;
 
   return (
@@ -136,7 +160,11 @@ export default async function DashboardPage() {
       addresses={addresses}
       counts={counts}
       loadWarning={loadWarning}
+      initialTab={params.tab}
       buybacks={buybacksList}
+      partRequests={partRequestsRes.rows}
+      partRequestsError={partRequestsRes.error}
+      partnerApplications={partnerApps}
       orders={ordersList.map((o) => ({
         id: o.id,
         orderNumber: o.orderNumber,

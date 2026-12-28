@@ -660,7 +660,7 @@ export default async function HomePage() {
                     href="/request-part"
                     className="inline-flex items-center rounded-full border border-[#E8E3DC] bg-white px-5 py-2.5 text-xs font-medium text-[#171717] transition-colors hover:border-[#171717]"
                   >
-                    Request Part (Coming Soon)
+                    Request a Part
                   </Link>
                 </div>
               </div>

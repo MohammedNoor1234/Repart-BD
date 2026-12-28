@@ -85,38 +85,92 @@ describe('AdminSidebarNav active state', () => {
 
     expect(isAdminNavItemActive('orders', '/admin/orders/ord-1')).toBe(true);
     expect(isAdminNavItemActive('partners', '/admin/partners')).toBe(true);
+    expect(isAdminNavItemActive('messages', '/admin/messages')).toBe(true);
+    expect(isAdminNavItemActive('part-requests', '/admin/part-requests')).toBe(true);
+    expect(isAdminNavItemActive('cms', '/admin/cms')).toBe(true);
+    expect(isAdminNavItemActive('messages', '/admin/part-requests')).toBe(false);
+    expect(isAdminNavItemActive('cms', '/admin/buybacks')).toBe(false);
   });
 
-  it('links Inspections to /admin/inspections and highlights only Buybacks on /admin/buybacks', () => {
+  it('renders all 11 live admin navigation items with unified dark pill active state', () => {
     navMocks.pathname = '/admin/buybacks';
     render(<AdminSidebarNav />);
 
-    const buybacksLink = screen.getByRole('link', { name: /Buybacks/i });
-    const inspectionsLink = screen.getByRole('link', { name: /Inspections/i });
+    const expectedLinks: Array<[RegExp, string]> = [
+      [/^Overview/i, '/admin'],
+      [/^Buybacks/i, '/admin/buybacks'],
+      [/^Inspections/i, '/admin/inspections'],
+      [/^Partners/i, '/admin/partners'],
+      [/^Products/i, '/admin/products'],
+      [/^Inventory/i, '/admin/inventory'],
+      [/^Orders/i, '/admin/orders'],
+      [/^Refunds/i, '/admin/refunds'],
+      [/^Messages/i, '/admin/messages'],
+      [/^Part Requests/i, '/admin/part-requests'],
+      [/^CMS & Audit/i, '/admin/cms'],
+    ];
 
-    expect(inspectionsLink).toHaveAttribute('href', '/admin/inspections');
+    const allLinks = screen.getAllByRole('link');
+    expect(allLinks).toHaveLength(11);
+    for (const [labelRe, href] of expectedLinks) {
+      const link = screen.getByRole('link', { name: labelRe });
+      expect(link).toHaveAttribute('href', href);
+      expect(link).toHaveTextContent('Live');
+    }
+
+    const buybacksLink = screen.getByRole('link', { name: /^Buybacks/i });
+    const inspectionsLink = screen.getByRole('link', { name: /^Inspections/i });
+
     expect(buybacksLink).toHaveAttribute('aria-current', 'page');
-    expect(buybacksLink.className).toContain('bg-[#A83D42]');
+    expect(buybacksLink.className).toContain('bg-[#171717]');
     expect(inspectionsLink).not.toHaveAttribute('aria-current');
-    expect(inspectionsLink.className).not.toContain('bg-[#A83D42]');
+    expect(inspectionsLink.className).not.toContain('bg-[#171717]');
   });
 
   it('highlights only Inspections on /admin/inspections and /admin/inspections/[id]', () => {
     navMocks.pathname = '/admin/inspections';
     const { rerender } = render(<AdminSidebarNav />);
 
-    let buybacksLink = screen.getByRole('link', { name: /Buybacks/i });
-    let inspectionsLink = screen.getByRole('link', { name: /Inspections/i });
+    let buybacksLink = screen.getByRole('link', { name: /^Buybacks/i });
+    let inspectionsLink = screen.getByRole('link', { name: /^Inspections/i });
     expect(inspectionsLink).toHaveAttribute('aria-current', 'page');
-    expect(inspectionsLink.className).toContain('bg-[#A83D42]');
+    expect(inspectionsLink.className).toContain('bg-[#171717]');
     expect(buybacksLink).not.toHaveAttribute('aria-current');
 
     navMocks.pathname = '/admin/inspections/req-123';
     rerender(<AdminSidebarNav />);
-    buybacksLink = screen.getByRole('link', { name: /Buybacks/i });
-    inspectionsLink = screen.getByRole('link', { name: /Inspections/i });
+    buybacksLink = screen.getByRole('link', { name: /^Buybacks/i });
+    inspectionsLink = screen.getByRole('link', { name: /^Inspections/i });
     expect(inspectionsLink).toHaveAttribute('aria-current', 'page');
     expect(buybacksLink).not.toHaveAttribute('aria-current');
+  });
+
+  it('highlights only the matching Phase 11 route across messages, part-requests, and cms', () => {
+    navMocks.pathname = '/admin/messages';
+    const { rerender } = render(<AdminSidebarNav />);
+    expect(screen.getByRole('link', { name: /^Messages/i })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(screen.getByRole('link', { name: /^CMS & Audit/i })).not.toHaveAttribute('aria-current');
+
+    navMocks.pathname = '/admin/part-requests';
+    rerender(<AdminSidebarNav />);
+    expect(screen.getByRole('link', { name: /^Part Requests/i })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(screen.getByRole('link', { name: /^Messages/i })).not.toHaveAttribute('aria-current');
+
+    navMocks.pathname = '/admin/cms';
+    rerender(<AdminSidebarNav />);
+    expect(screen.getByRole('link', { name: /^CMS & Audit/i })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(screen.getByRole('link', { name: /^Part Requests/i })).not.toHaveAttribute(
+      'aria-current'
+    );
   });
 
   it('switches active state cleanly across simulated navigation and back/forward', () => {
