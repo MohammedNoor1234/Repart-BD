@@ -5,7 +5,9 @@ import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { CartProvider } from '@/components/cart/CartProvider';
 import { CartDrawer } from '@/components/cart/CartDrawer';
+import { FloatingSupportWidget } from '@/components/support/FloatingSupportWidget';
 import { MotionProvider } from '@/components/motion/MotionPrimitives';
+import { getAiSupportConfigStatus } from '@/lib/ai-support/provider';
 import { getSiteBrandSettings } from '@/lib/data/repository';
 import { getServerAuthContext } from '@/lib/auth/session';
 
@@ -55,6 +57,7 @@ export default async function RootLayout({
     getSiteBrandSettings(),
     getServerAuthContext(),
   ]);
+  const aiStatus = getAiSupportConfigStatus();
 
   return (
     <html
@@ -75,12 +78,18 @@ export default async function RootLayout({
               dataSource={source}
               isAuthenticated={Boolean(auth.userId)}
               isStaff={auth.isStaff}
+              isAdmin={auth.isAdmin}
             />
             <main id="main-content" className="flex-1">
               {children}
             </main>
             <SiteFooter brand={brand} />
             <CartDrawer />
+            <FloatingSupportWidget
+              configuredProvider={aiStatus.provider}
+              userEmail={auth.email ?? undefined}
+              userName={auth.profile?.fullName ?? undefined}
+            />
           </CartProvider>
         </MotionProvider>
       </body>

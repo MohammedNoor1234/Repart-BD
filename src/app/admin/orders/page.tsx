@@ -6,6 +6,8 @@ import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { requireStaffUser } from '@/lib/auth/session';
 import { getOrderBadgeTone, getToneBadgeClasses } from '@/lib/domain/customer-guidance';
 import { getAdminOrders } from '@/lib/orders/queries';
+import { getCourierStatuses } from '@/lib/couriers/service';
+import { getPaymentGatewayStatuses } from '@/lib/payments/service';
 import {
   ORDER_STATUS_LABELS,
   PAYMENT_METHOD_LABELS,
@@ -39,6 +41,8 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
   await requireStaffUser('/admin/orders');
   const params = await searchParams;
   const rows = await getAdminOrders({ q: params.q, status: params.status });
+  const paymentStatuses = getPaymentGatewayStatuses();
+  const courierStatuses = getCourierStatuses();
   const hasFilters = Boolean(params.q || params.status);
 
   return (
@@ -58,6 +62,30 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
           </Link>
         }
       />
+
+      {/* Provider Readiness Strip (bKash, Nagad, Steadfast, Pathao) */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E8E3DC] bg-white px-4 py-3 text-[11px]">
+        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#77736F]">
+          Gateways &amp; Couriers:
+        </span>
+        {[...paymentStatuses, ...courierStatuses].map((item) => (
+          <span
+            key={item.provider}
+            title={
+              item.configured
+                ? `${item.label} (${item.mode})`
+                : `Missing env: ${item.missingEnvVars.join(', ')}`
+            }
+            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] ${
+              item.configured
+                ? 'border-[#849B83]/45 bg-[#849B83]/18 text-[#2F4430]'
+                : 'border-[#E8E3DC] bg-[#F8F6F2] text-[#77736F]'
+            }`}
+          >
+            {item.provider}: {item.mode === 'unconfigured' ? 'manual only' : item.mode}
+          </span>
+        ))}
+      </div>
 
       {/* Quick status tabs */}
       <div className="flex flex-wrap gap-1.5">

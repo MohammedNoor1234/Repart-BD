@@ -12,7 +12,12 @@ import {
 } from 'lucide-react';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { StatusProgressBar } from '@/components/shared/StatusProgressBar';
-import { respondToQuotationAction, type BuybackActionState } from '@/lib/buyback/actions';
+import {
+  cancelBuybackRequestAction,
+  respondToQuotationAction,
+  type BuybackActionState,
+} from '@/lib/buyback/actions';
+import { CUSTOMER_CANCELLABLE_BUYBACK_STATUSES } from '@/lib/buyback/validation';
 import {
   getBuybackBadgeTone,
   getBuybackNextStep,
@@ -32,7 +37,12 @@ const INITIAL_STATE: BuybackActionState = { status: 'idle' };
 
 export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientProps) {
   const [rejectQuoteId, setRejectQuoteId] = useState<string | null>(null);
+  const [showCancelForm, setShowCancelForm] = useState(false);
   const [state, formAction, pending] = useActionState(respondToQuotationAction, INITIAL_STATE);
+  const [cancelState, cancelAction, cancelPending] = useActionState(
+    cancelBuybackRequestAction,
+    INITIAL_STATE
+  );
 
   if (!queryRef) {
     return null;
@@ -57,10 +67,13 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
   const nextStep = getBuybackNextStep(tracking.status);
   const stageSteps = getBuybackStageSteps(tracking.status);
   const badgeTone = getBuybackBadgeTone(tracking.status);
+  const canWithdraw =
+    tracking.isOwner && CUSTOMER_CANCELLABLE_BUYBACK_STATUSES.has(tracking.status);
 
   return (
     <div className="space-y-6">
       <StatusBanner state={state} radius="xl" align="start" />
+      <StatusBanner state={cancelState} radius="xl" align="start" />
 
       {/* Header Summary + Visual Progress */}
       <div className="rounded-3xl border border-[#E8E3DC] bg-white p-6 sm:p-8">
@@ -104,6 +117,68 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
             <p className="mt-0.5 leading-relaxed opacity-90">{nextStep.actionHint}</p>
           </div>
         </div>
+
+        {/* Customer Self-Service Withdrawal (pre-receipt stages only) */}
+        {canWithdraw && (
+          <div className="mt-4 rounded-2xl border border-[#E8E3DC] bg-[#F8F6F2]/70 p-4 text-xs">
+            {showCancelForm ? (
+              <form action={cancelAction} className="space-y-3">
+                <input type="hidden" name="buybackRequestId" value={tracking.id} />
+                <label
+                  htmlFor={`withdraw-reason-${tracking.id}`}
+                  className="block font-medium text-[#171717]"
+                >
+                  Reason for withdrawing this buyback request *
+                </label>
+                <input
+                  id={`withdraw-reason-${tracking.id}`}
+                  name="reason"
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={400}
+                  placeholder="e.g., Decided to keep the device or already repaired locally"
+                  className="w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs text-[#171717] focus:border-[#A83D42] focus:outline-none"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={cancelPending}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white hover:bg-[#8E2F34] disabled:opacity-50"
+                  >
+                    {cancelPending ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>Confirm Withdrawal</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCancelForm(false)}
+                    className="rounded-full border border-[#E8E3DC] bg-white px-4 py-2 text-xs font-medium text-[#77736F] hover:border-[#171717] hover:text-[#171717]"
+                  >
+                    Keep Request
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[#77736F]">
+                  Changed your mind? You can withdraw this request anytime before it is received at
+                  our Dhaka recovery hub.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowCancelForm(true)}
+                  className="shrink-0 rounded-full border border-[#A83D42]/40 bg-white px-4 py-1.5 text-xs font-medium text-[#8E2F34] transition-colors hover:bg-[#A83D42]/8"
+                >
+                  Withdraw Request
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="mt-5 grid grid-cols-1 gap-4 text-xs sm:grid-cols-3">
           <InfoPill label="Condition Summary" value={tracking.conditionSummary} />

@@ -8,6 +8,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { StatusBanner } from '@/components/shared/StatusBanner';
+import { CourierDispatchPanel } from '@/components/admin/CourierDispatchPanel';
 import {
   cancelOrderAction,
   updateOrderStatusAction,
@@ -15,6 +16,8 @@ import {
   updateShipmentAction,
   type OrderActionState,
 } from '@/lib/orders/actions';
+import type { CourierConfigStatus } from '@/lib/couriers/types';
+import type { PaymentGatewayStatus } from '@/lib/payments/types';
 import {
   canAdminCancelOrder,
   ORDER_STATUS_LABELS,
@@ -41,7 +44,15 @@ const ALL_STATUSES: OrderStatus[] = [
   'refunded',
 ];
 
-export function AdminOrderDetailClient({ order }: { order: OrderDetailData }) {
+export function AdminOrderDetailClient({
+  order,
+  courierStatuses,
+  gatewayStatuses,
+}: {
+  order: OrderDetailData;
+  courierStatuses?: CourierConfigStatus[];
+  gatewayStatuses?: PaymentGatewayStatus[];
+}) {
   const [statusState, statusAction, statusPending] = useActionState(
     updateOrderStatusAction,
     INITIAL_STATE
@@ -246,6 +257,22 @@ export function AdminOrderDetailClient({ order }: { order: OrderDetailData }) {
               </strong>
             </p>
             <StatusBanner state={payState} size="compact" radius="lg" />
+            {gatewayStatuses && gatewayStatuses.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {gatewayStatuses.map((gw) => (
+                  <span
+                    key={gw.provider}
+                    className={`rounded-full border px-2 py-0.5 font-mono text-[9.5px] uppercase ${
+                      gw.configured
+                        ? 'border-[#849B83]/45 bg-[#849B83]/18 text-[#2F4430]'
+                        : 'border-[#E8E3DC] bg-[#F8F6F2] text-[#77736F]'
+                    }`}
+                  >
+                    {gw.provider}: {gw.mode}
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <select
                 name="status"
@@ -283,61 +310,69 @@ export function AdminOrderDetailClient({ order }: { order: OrderDetailData }) {
         )}
 
         {order.shipment && (
-          <form
-            action={shipAction}
-            className="space-y-3 rounded-xl border border-[#E8E3DC] bg-white p-5"
-          >
-            <input type="hidden" name="shipmentId" value={order.shipment.id} />
-            <input type="hidden" name="orderId" value={order.id} />
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-[#171717]">
-              <Truck className="h-4 w-4 text-[#849B83]" />
-              <span>Shipment &amp; Tracking</span>
-            </h2>
-            <StatusBanner state={shipState} size="compact" radius="lg" />
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <input
-                name="courierName"
-                defaultValue={order.shipment.courierName}
-                placeholder="Courier (e.g., Steadfast / Pathao)"
-                className="rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs"
+          <div className="space-y-4 rounded-xl border border-[#E8E3DC] bg-white p-5">
+            {courierStatuses && courierStatuses.length > 0 && (
+              <CourierDispatchPanel
+                orderId={order.id}
+                shipmentId={order.shipment.id}
+                courierName={order.shipment.courierName}
+                trackingNumber={order.shipment.trackingNumber}
+                courierStatuses={courierStatuses}
               />
-              <input
-                name="trackingNumber"
-                defaultValue={order.shipment.trackingNumber}
-                placeholder="Tracking / Consignment ID"
-                className="rounded-lg border border-[#E8E3DC] px-3 py-2 font-mono text-xs"
-              />
-            </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <select
-                name="status"
-                defaultValue={order.shipment.status}
-                className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 text-xs"
+            )}
+            <form action={shipAction} className="space-y-3">
+              <input type="hidden" name="shipmentId" value={order.shipment.id} />
+              <input type="hidden" name="orderId" value={order.id} />
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-[#171717]">
+                <Truck className="h-4 w-4 text-[#849B83]" />
+                <span>Shipment &amp; Tracking</span>
+              </h2>
+              <StatusBanner state={shipState} size="compact" radius="lg" />
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <input
+                  name="courierName"
+                  defaultValue={order.shipment.courierName}
+                  placeholder="Courier (e.g., Steadfast / Pathao)"
+                  className="rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs"
+                />
+                <input
+                  name="trackingNumber"
+                  defaultValue={order.shipment.trackingNumber}
+                  placeholder="Tracking / Consignment ID"
+                  className="rounded-lg border border-[#E8E3DC] px-3 py-2 font-mono text-xs"
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <select
+                  name="status"
+                  defaultValue={order.shipment.status}
+                  className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 text-xs"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="packed">Packed</option>
+                  <option value="dispatched">Dispatched</option>
+                  <option value="in_transit">In Transit</option>
+                  <option value="delivered">Delivered</option>
+                  <option value="returned">Returned</option>
+                  <option value="failed">Failed</option>
+                </select>
+                <input
+                  name="notes"
+                  defaultValue={order.shipment.notes}
+                  placeholder="Dispatch notes..."
+                  className="rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={shipPending}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42]"
               >
-                <option value="pending">Pending</option>
-                <option value="packed">Packed</option>
-                <option value="dispatched">Dispatched</option>
-                <option value="in_transit">In Transit</option>
-                <option value="delivered">Delivered</option>
-                <option value="returned">Returned</option>
-                <option value="failed">Failed</option>
-              </select>
-              <input
-                name="notes"
-                defaultValue={order.shipment.notes}
-                placeholder="Dispatch notes..."
-                className="rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={shipPending}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42]"
-            >
-              {shipPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>Save Shipment</span>
-            </button>
-          </form>
+                {shipPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Save Shipment</span>
+              </button>
+            </form>
+          </div>
         )}
       </div>
 

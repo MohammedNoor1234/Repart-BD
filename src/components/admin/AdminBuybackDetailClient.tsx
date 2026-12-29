@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import Link from 'next/link';
 import {
   DollarSign,
@@ -11,8 +11,10 @@ import {
   ShieldCheck,
   Truck,
 } from 'lucide-react';
+import { BuybackValuationCalculator } from '@/components/admin/BuybackValuationCalculator';
 import { DeviceInspectionForm } from '@/components/admin/DeviceInspectionForm';
 import { StatusBanner } from '@/components/shared/StatusBanner';
+import type { BuybackPricingRules } from '@/lib/buyback/pricing-rules';
 import {
   addRecoveredComponentAction,
   createQuotationAction,
@@ -32,14 +34,17 @@ import type { BuybackStatus } from '@/types/domain';
 
 interface Props {
   detail: AdminBuybackDetail;
+  pricingRules?: BuybackPricingRules;
 }
 
 const ALL_STATUSES = Object.keys(BUYBACK_STATUS_LABELS) as BuybackStatus[];
 const INITIAL_STATE: BuybackActionState = { status: 'idle' };
 
-export function AdminBuybackDetailClient({ detail }: Props) {
+export function AdminBuybackDetailClient({ detail, pricingRules }: Props) {
   const { request, images, history, receipt, inspection, quotations, recovery, productCategories } =
     detail;
+  const [offeredDraft, setOfferedDraft] = useState<string>('');
+  const [summaryDraft, setSummaryDraft] = useState<string>('');
 
   const [statusState, statusAction, statusPending] = useActionState(
     updateBuybackStatusAction,
@@ -313,6 +318,21 @@ export function AdminBuybackDetailClient({ detail }: Props) {
 
         <StatusBanner state={quoteState} radius="xl" align="start" />
 
+        {pricingRules && (
+          <BuybackValuationCalculator
+            categoryName={request.categoryName}
+            powersOn={request.powersOn}
+            faultDescription={`${request.faultDescription} ${inspection?.physicalDamage ?? ''} ${inspection?.functionalTestResults ?? ''}`}
+            missingParts={inspection?.missingComponents || request.missingParts}
+            batterySafetyOk={inspection?.batterySafetyOk ?? true}
+            pricingRules={pricingRules}
+            onApplyOffer={(amountBdt, note) => {
+              setOfferedDraft(String(amountBdt));
+              setSummaryDraft(note);
+            }}
+          />
+        )}
+
         {(canInitialQuote || canFinalQuote) ? (
           <form action={quoteAction} className="space-y-3 rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/70 p-4">
             <input type="hidden" name="buybackRequestId" value={request.id} />
@@ -331,6 +351,8 @@ export function AdminBuybackDetailClient({ detail }: Props) {
                 min={0}
                 step="1"
                 required
+                value={offeredDraft}
+                onChange={(e) => setOfferedDraft(e.target.value)}
                 placeholder="Offered BDT *"
                 className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 font-mono text-xs"
               />
@@ -354,6 +376,8 @@ export function AdminBuybackDetailClient({ detail }: Props) {
             </div>
             <input
               name="inspectionSummary"
+              value={summaryDraft}
+              onChange={(e) => setSummaryDraft(e.target.value)}
               placeholder="Inspection summary shown to customer"
               className="w-full rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 text-xs"
             />

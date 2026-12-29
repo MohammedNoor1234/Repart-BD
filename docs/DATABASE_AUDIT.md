@@ -124,3 +124,60 @@ Current live Supabase verification status across all seven migrations (`0001`–
 - **Optional Future DB Hardening (`0008_contact_part_requests_rls_hardening.sql` — Not Created / Not Applied):**
   - Mirroring `0005_partner_rls_hardening.sql`, direct PostgREST `INSERT` policies on `contact_messages` and `part_requests` do not yet enforce default `status` / empty `admin_notes` at the database level, and `part_requests` does not yet revoke column-level `SELECT` on `admin_notes` from owning customers. Consider adding and reviewing migration `0008` in a dedicated step if direct client-key PostgREST hardening is required before commercial launch.
 - **Public Route Sync Note:** `faqs` and `site_settings` (`brand`, `shipping_rules`) drive live storefront/checkout pages; `content_pages` records are editable in `/admin/cms` as safe escaped plain text, while `/about`, `/how-it-works`, and policy routes currently retain static editorial templates until wired.
+
+---
+
+## Addendum — Migration `0008` Drafted for Contact Messages & Part Requests (2026-12-29)
+
+> **Status: DRAFTED LOCALLY — NOT APPLIED TO PRODUCTION.** Existing migrations `0001`–`0007` were not modified.
+
+### Reproduced Vulnerabilities (Direct PostgREST Against Live DB — Zero Residue)
+
+Using isolated ephemeral accounts (deleted after verification; final row counts `contact_messages=0`, `part_requests=0`):
+
+1. **Finding 1 (`contact_messages` forged `INSERT`):** Direct `anon` PostgREST `INSERT` persisted `status = 'replied'` and `admin_notes = 'FORGED_CM_NOTE_...'`.
+2. **Finding 2 (`part_requests` forged `INSERT`):** Direct `anon` (and authenticated customer) PostgREST `INSERT` persisted `status = 'fulfilled'` and `admin_notes = 'FORGED_PR_NOTE_...'` / `'CUST_FORGED'`.
+3. **Finding 3 (`part_requests` `admin_notes` read):** Owning customer PostgREST `SELECT id, admin_notes` and `SELECT *` both exposed `admin_notes = 'SECRET_INTERNAL_NOTE_...'`.
+4. **Confirmed Safe Baseline:** Pure unauthenticated `anon` `SELECT` returned `0` rows on both `contact_messages` and `part_requests` under existing RLS.
+
+### Why Both RLS & Column-Level Grants Are Required
+
+In PostgreSQL, **table-level grants combine additively with column-level grants**. Because Supabase default schema grants confer table-level `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `public` tables to `anon` and `authenticated`, adding column-level `GRANT`s alone does not restrict access. Every privilege must be revoked at table level first (`REVOKE ALL PRIVILEGES ... FROM PUBLIC, anon, authenticated`), then explicitly re-granted on safe columns only.
+
+### Proposed Fix — `supabase/migrations/0008_contact_part_requests_rls_hardening.sql`
+
+- **`public.contact_messages`:**
+  - Hardens `"Public submit contact messages"` (`INSERT`) to enforce `status = 'new' AND (admin_notes IS NULL OR admin_notes = '')`.
+  - Revokes all table-level privileges from `PUBLIC`, `anon`, `authenticated`.
+  - Grants `INSERT (name, email, phone, subject, message)` to `anon, authenticated` (`id`, `status`, `admin_notes`, `created_at` omitted so DB defaults apply).
+  - Grants `SELECT (id, name, email, phone, subject, message, status, created_at)` and `UPDATE (status)` to `authenticated` only (still gated by `public.is_staff()` RLS). `anon` has zero `SELECT`/`UPDATE`/`DELETE`; `admin_notes` is inaccessible to `PUBLIC`, `anon`, and `authenticated`.
+- **`public.part_requests`:**
+  - Hardens `"Anyone authenticated or public route creates part requests"` (`INSERT`) to enforce `(user_id IS NULL OR user_id = auth.uid()) AND status = 'submitted' AND (admin_notes IS NULL OR admin_notes = '')`.
+  - Revokes all table-level privileges from `PUBLIC`, `anon`, `authenticated`.
+  - Grants `INSERT (user_id, part_name, category_name, brand_model, specification, quantity, max_budget_bdt, notes, contact_name, contact_phone, contact_email)` to `anon, authenticated` (`status` and `admin_notes` omitted so DB defaults apply).
+  - Grants `SELECT (id, user_id, part_name, category_name, brand_model, specification, quantity, max_budget_bdt, notes, contact_name, contact_phone, contact_email, status, created_at, updated_at)` and `UPDATE (status)` to `authenticated` only (gated by owner/`public.is_staff()` RLS). `admin_notes` is strictly revoked (blocks both explicit `SELECT admin_notes` and `SELECT *`). `anon` has zero `SELECT`/`UPDATE`/`DELETE`.
+- **Application Sync (`src/lib/support/{actions,queries}.ts`):**
+  - `submitContactMessageAction` and `submitPartRequestAction` now omit `status`, `admin_notes`, and `.select()` on `.insert()` so PostgreSQL defaults apply cleanly under `0008` (and remain compatible before `0008` is applied).
+  - `getAdminContactMessages`, `getAdminPartRequests`, `updateContactMessageAction`, and `updatePartRequestAction` now read/update via `createAdminSupabaseClient()` (`service_role`) strictly **after** `getVerifiedStaffContext()` (matching migration `0005` partner workflows).
+  - `getCustomerPartRequests` stays on the user-scoped client with the customer-safe column allowlist omitting `admin_notes`.
+  - `src/lib/admin/overview.ts` continues to select only `id` (permitted for staff under `0008`).
+
+### Verification Status
+
+- **Live DB Status:** **NOT APPLIED** (awaiting explicit user approval to run `0008_contact_part_requests_rls_hardening.sql` in Supabase SQL Editor).
+- **Therefore, Findings 1–3 Status:** Reproducible on current live DB until `0008` is applied; **closed in code & ready to close at DB level** once `0008` is executed and re-verified with the direct PostgREST suite.
+- **SQL Inspection Queries (Run in Supabase SQL Editor Before & After Applying `0008`):**
+  ```sql
+  SELECT grantee, table_name, privilege_type
+  FROM information_schema.role_table_grants
+  WHERE table_schema = 'public'
+    AND table_name IN ('contact_messages', 'part_requests')
+  ORDER BY table_name, grantee, privilege_type;
+
+  SELECT grantee, table_name, column_name, privilege_type
+  FROM information_schema.column_privileges
+  WHERE table_schema = 'public'
+    AND table_name IN ('contact_messages', 'part_requests')
+    AND column_name IN ('status', 'admin_notes')
+  ORDER BY table_name, column_name, grantee, privilege_type;
+  ```

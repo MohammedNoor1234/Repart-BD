@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { ShieldCheck } from 'lucide-react';
+import { LogOut, Plus, ShieldCheck } from 'lucide-react';
 import { AdminSidebarNav } from '@/components/admin/AdminSidebarNav';
+import { signOutAction } from '@/lib/auth/actions';
 import { requireStaffUser } from '@/lib/auth/session';
 
 export const dynamic = 'force-dynamic';
@@ -10,13 +11,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const auth = await requireStaffUser('/admin');
 
   return (
-    <div className="min-h-[82vh] bg-[#F8F6F2] py-6 sm:py-8">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Unified light dashboard header matching /dashboard */}
-        <div className="flex flex-col justify-between gap-4 border-b border-[#E8E3DC] pb-5 sm:flex-row sm:items-end">
+    <div className="min-h-[78vh] bg-[#F8F6F2] py-8 sm:py-10">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        {/* Portal header matching the Customer Dashboard template */}
+        <div className="flex flex-col justify-between gap-4 border-b border-[#E8E3DC] pb-6 sm:flex-row sm:items-end">
           <div>
             <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#77736F]">
-              <span>Admin Operations Console</span>
+              <span>Admin Console</span>
               {auth.configured ? (
                 auth.roles.map((role) => (
                   <span
@@ -24,7 +25,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                     className={`rounded-full px-2 py-0.5 text-[10px] ${
                       role === 'admin'
                         ? 'bg-[#A83D42]/12 text-[#8E2F34]'
-                        : 'bg-[#849B83]/18 text-[#2F4430]'
+                        : role === 'technician'
+                          ? 'bg-[#849B83]/18 text-[#2F4430]'
+                          : 'bg-[#E8E3DC] text-[#242323]'
                     }`}
                   >
                     {role}
@@ -35,38 +38,57 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                   Setup Pending
                 </span>
               )}
+              {auth.configured && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#849B83]/40 bg-[#849B83]/15 px-2 py-0.5 text-[10px] normal-case tracking-normal text-[#2F4430]">
+                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                  <span>Staff Verified</span>
+                </span>
+              )}
             </div>
-            <p className="mt-1 text-xs text-[#77736F]">
+            <h1 className="mt-1.5 font-serif text-3xl tracking-[-0.02em] text-[#171717] sm:text-4xl">
+              {auth.profile?.fullName || (auth.isAdmin ? 'Admin Console' : 'Staff Console')}
+            </h1>
+            <p className="text-xs text-[#77736F]">
               {auth.configured
-                ? `Signed in as ${auth.email}`
+                ? auth.email
                 : 'Configure Supabase environment variables to load live operational records.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#849B83]/45 bg-[#849B83]/15 px-3 py-1.5 font-mono text-[10.5px] text-[#2F4430]">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{auth.configured ? 'Staff Verified' : 'RLS Gate Active'}</span>
-            </span>
             <Link
               href="/parts"
-              className="inline-flex items-center rounded-full border border-[#E8E3DC] bg-white px-3.5 py-1.5 text-xs font-medium text-[#171717] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#242323]"
             >
-              View Storefront
+              <span>View Storefront</span>
             </Link>
+            <Link
+              href="/admin/products/new"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#8E2F34]"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Add Product</span>
+            </Link>
+            {auth.configured && (
+              <form action={signOutAction}>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E3DC] bg-white px-4 py-2 text-xs font-medium text-[#242323] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign Out</span>
+                </button>
+              </form>
+            )}
           </div>
         </div>
 
-        {/* Unified sidebar + content layout (light warm-ivory surface matching /dashboard) */}
-        <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
-          <aside className="w-full shrink-0 lg:sticky lg:top-24 lg:w-60">
-            <div className="rounded-2xl border border-[#E8E3DC] bg-white p-2 sm:p-2.5">
-              <AdminSidebarNav />
-            </div>
-          </aside>
-
-          <div className="min-w-0 flex-1">{children}</div>
+        {/* Horizontal pill tab bar matching /dashboard (replaces vertical sidebar) */}
+        <div className="mt-6 border-b border-[#E8E3DC] pb-2.5">
+          <AdminSidebarNav />
         </div>
+
+        <div className="mt-6 min-w-0">{children}</div>
       </div>
     </div>
   );

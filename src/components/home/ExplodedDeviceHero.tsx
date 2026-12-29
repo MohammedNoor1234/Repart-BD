@@ -100,7 +100,7 @@ export function ExplodedDeviceHero() {
     activeLayer === null || activeLayer === id ? 1 : 0.42;
 
   return (
-    <div ref={containerRef} className="relative mx-auto w-full max-w-[560px] pt-4 pb-6 lg:py-6">
+    <div ref={containerRef} className="relative mx-auto w-full max-w-[560px] overflow-x-clip pt-4 pb-6 lg:overflow-visible lg:py-6">
       {/* Subtle ambient light pools */}
       <div
         className="pointer-events-none absolute inset-6 -z-10 rounded-full opacity-65"

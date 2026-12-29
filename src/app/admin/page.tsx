@@ -113,13 +113,13 @@ ON CONFLICT (user_id, role) DO NOTHING;`}
       label: 'Part Requests',
       value: stats.partRequests.total,
       hasError: Boolean(stats.partRequests.error),
-      href: '/admin/cms',
+      href: '/admin/part-requests',
     },
     {
       label: 'Contact Messages',
       value: stats.contactMessages.total,
       hasError: Boolean(stats.contactMessages.error),
-      href: '/admin/cms',
+      href: '/admin/messages',
     },
   ];
 
@@ -138,10 +138,16 @@ ON CONFLICT (user_id, role) DO NOTHING;`}
               Open Inspections
             </Link>
             <Link
-              href="/admin/products/new"
-              className="rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#8E2F34]"
+              href="/admin/buybacks/intelligence"
+              className="rounded-full border border-[#E8E3DC] bg-white px-4 py-2 text-xs font-medium text-[#171717] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
             >
-              + Add Product
+              Analytics &amp; Repairs
+            </Link>
+            <Link
+              href="/admin/buybacks"
+              className="rounded-full border border-[#E8E3DC] bg-white px-4 py-2 text-xs font-medium text-[#171717] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
+            >
+              Review Buybacks
             </Link>
           </div>
         }

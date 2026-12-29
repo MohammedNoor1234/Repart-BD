@@ -23,6 +23,7 @@
     scroll-behavior: smooth;
     background-color: #F8F6F2;
     color: #171717;
+    overflow-x: clip;
   }
 
   body {

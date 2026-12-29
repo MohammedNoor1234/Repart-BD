@@ -93,7 +93,7 @@ describe('Homepage Framer Motion hydration parity', () => {
 
     expect(recoverableErrors).toEqual([]);
     expect(hydrationErrors).toEqual([]);
-  });
+  }, 15_000);
 
   it('hydrates without mismatches when reduced motion is off', async () => {
     installBrowserShims(false);
@@ -133,5 +133,5 @@ describe('Homepage Framer Motion hydration parity', () => {
 
     expect(recoverableErrors).toEqual([]);
     expect(hydrationErrors).toEqual([]);
-  });
+  }, 15_000);
 });

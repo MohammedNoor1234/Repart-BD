@@ -4,6 +4,8 @@ import { ArrowLeft } from 'lucide-react';
 import { requireStaffUser } from '@/lib/auth/session';
 import { getAdminOrderById } from '@/lib/orders/queries';
 import { AdminOrderDetailClient } from '@/components/admin/AdminOrderDetailClient';
+import { getCourierStatuses } from '@/lib/couriers/service';
+import { getPaymentGatewayStatuses } from '@/lib/payments/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +32,11 @@ export default async function AdminOrderDetailPage({ params }: Props) {
         <span>Back to Orders</span>
       </Link>
 
-      <AdminOrderDetailClient order={order} />
+      <AdminOrderDetailClient
+        order={order}
+        courierStatuses={getCourierStatuses()}
+        gatewayStatuses={getPaymentGatewayStatuses()}
+      />
     </div>
   );
 }

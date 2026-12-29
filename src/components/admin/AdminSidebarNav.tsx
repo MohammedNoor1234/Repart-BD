@@ -56,7 +56,7 @@ export function AdminSidebarNav() {
   return (
     <nav
       aria-label="Admin console navigation"
-      className="flex gap-1 overflow-x-auto lg:flex-col lg:gap-0.5"
+      className="flex gap-1.5 overflow-x-auto pb-0.5"
     >
       {ADMIN_NAV.map((item) => {
         const Icon = item.icon;
@@ -67,28 +67,17 @@ export function AdminSidebarNav() {
             key={item.key}
             href={item.href}
             aria-current={isActive ? 'page' : undefined}
-            className={`flex shrink-0 items-center justify-between gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-colors lg:rounded-xl ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-medium transition-colors ${
               isActive
                 ? 'bg-[#171717] text-[#F8F6F2]'
-                : 'text-[#77736F] hover:bg-[#F8F6F2] hover:text-[#171717]'
+                : 'text-[#77736F] hover:bg-white hover:text-[#171717]'
             }`}
           >
-            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              <Icon
-                className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-[#C65B60]' : 'text-[#77736F]'}`}
-                aria-hidden="true"
-              />
-              <span>{item.label}</span>
-            </span>
-            <span
-              className={`hidden rounded-full px-1.5 py-0.5 font-mono text-[9px] lg:inline ${
-                isActive
-                  ? 'bg-[#F8F6F2]/15 text-[#F8F6F2]'
-                  : 'bg-[#849B83]/15 text-[#2F4430]'
-              }`}
-            >
-              {item.status}
-            </span>
+            <Icon
+              className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-[#C65B60]' : 'text-[#77736F]'}`}
+              aria-hidden="true"
+            />
+            <span>{item.label}</span>
           </Link>
         );
       })}

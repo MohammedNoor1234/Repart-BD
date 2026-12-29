@@ -392,7 +392,7 @@ export async function updatePaymentStatusAction(
   const supabase = await createServerSupabaseClient();
   const { data: existing } = await supabase
     .from('payments')
-    .select('id, order_id, status, amount_bdt, manual_reference')
+    .select('id, order_id, status, amount_bdt, manual_reference, orders(order_number, user_id)')
     .eq('id', parsed.data.paymentId)
     .eq('order_id', parsed.data.orderId)
     .maybeSingle();
@@ -400,6 +400,11 @@ export async function updatePaymentStatusAction(
   if (!existing) {
     return { status: 'error', message: 'Payment record not found for this order.' };
   }
+
+  const paymentOrder = (Array.isArray(existing.orders) ? existing.orders[0] : existing.orders) as {
+    order_number?: string;
+    user_id?: string | null;
+  } | null;
 
   const updates: Record<string, unknown> = {
     status: parsed.data.status,
@@ -425,6 +430,34 @@ export async function updatePaymentStatusAction(
     return { status: 'error', message: 'Payment record could not be updated for this order.' };
   }
 
+  const statusChanged = existing.status !== parsed.data.status;
+  const orderLabel = paymentOrder?.order_number ?? 'Order';
+  const notifyPayment =
+    statusChanged && paymentOrder?.user_id
+      ? parsed.data.status === 'paid'
+        ? {
+            userId: paymentOrder.user_id,
+            title: `Payment verified (${orderLabel})`,
+            body: `Your payment of BDT ${Number(existing.amount_bdt ?? 0)} has been verified by our team.`,
+            event: 'payment_verified',
+          }
+        : parsed.data.status === 'failed'
+          ? {
+              userId: paymentOrder.user_id,
+              title: `Payment verification issue (${orderLabel})`,
+              body: `We could not verify your payment reference yet. Please check your order details or contact support.`,
+              event: 'payment_status_updated',
+            }
+        : parsed.data.status === 'cancelled'
+          ? {
+              userId: paymentOrder.user_id,
+              title: `Payment cancelled (${orderLabel})`,
+              body: `Your payment record for this order was marked as cancelled.`,
+              event: 'payment_status_updated',
+            }
+          : null
+      : null;
+
   await notifyAndAudit({
     actorId: auth.userId,
     auditAction: 'payment_status_updated',
@@ -434,8 +467,12 @@ export async function updatePaymentStatusAction(
     newValues: {
       payment_id: existing.id,
       status: parsed.data.status,
-      manual_reference: parsed.data.manualReference || existing.manual_reference,
+      has_manual_reference: Boolean(parsed.data.manualReference || existing.manual_reference),
     },
+    notifyUserId: notifyPayment?.userId,
+    notifyTitle: notifyPayment?.title,
+    notifyBody: notifyPayment?.body,
+    notifyEvent: notifyPayment?.event,
   });
 
   revalidateOrderPaths(parsed.data.orderId);
@@ -464,6 +501,22 @@ export async function updateShipmentAction(
   }
 
   const supabase = await createServerSupabaseClient();
+  const { data: existing } = await supabase
+    .from('shipments')
+    .select('id, order_id, status, orders(order_number, user_id)')
+    .eq('id', parsed.data.shipmentId)
+    .eq('order_id', parsed.data.orderId)
+    .maybeSingle();
+
+  if (!existing) {
+    return { status: 'error', message: 'Shipment record not found for this order.' };
+  }
+
+  const shipOrder = (Array.isArray(existing.orders) ? existing.orders[0] : existing.orders) as {
+    order_number?: string;
+    user_id?: string | null;
+  } | null;
+
   const updates: Record<string, unknown> = {
     courier_name: parsed.data.courierName ?? '',
     tracking_number: parsed.data.trackingNumber ?? '',
@@ -480,7 +533,7 @@ export async function updateShipmentAction(
   const { data: updatedShipment, error } = await supabase
     .from('shipments')
     .update(updates)
-    .eq('id', parsed.data.shipmentId)
+    .eq('id', existing.id)
     .eq('order_id', parsed.data.orderId)
     .select('id')
     .maybeSingle();
@@ -489,16 +542,46 @@ export async function updateShipmentAction(
     return { status: 'error', message: 'Shipment record not found for this order.' };
   }
 
+  const statusChanged = existing.status !== parsed.data.status;
+  const orderLabel = shipOrder?.order_number ?? 'Order';
+  const courierLabel = parsed.data.courierName ? ` via ${parsed.data.courierName}` : '';
+  const trackingLabel = parsed.data.trackingNumber
+    ? ` (Tracking: ${parsed.data.trackingNumber})`
+    : '';
+  const notifyShipment =
+    statusChanged && shipOrder?.user_id
+      ? parsed.data.status === 'dispatched'
+        ? {
+            userId: shipOrder.user_id,
+            title: `Order dispatched (${orderLabel})`,
+            body: `Your parcel has been dispatched${courierLabel}${trackingLabel}.`,
+            event: 'shipment_dispatched',
+          }
+        : parsed.data.status === 'delivered'
+          ? {
+              userId: shipOrder.user_id,
+              title: `Order delivered (${orderLabel})`,
+              body: `Your parcel has been marked as delivered${courierLabel}. Let us know if you need any support.`,
+              event: 'shipment_delivered',
+            }
+          : null
+      : null;
+
   await notifyAndAudit({
     actorId: auth.userId,
     auditAction: 'shipment_updated',
     entityType: 'order',
     entityId: parsed.data.orderId,
+    oldValues: { status: existing.status },
     newValues: {
       courier: parsed.data.courierName,
       tracking: parsed.data.trackingNumber,
       status: parsed.data.status,
     },
+    notifyUserId: notifyShipment?.userId,
+    notifyTitle: notifyShipment?.title,
+    notifyBody: notifyShipment?.body,
+    notifyEvent: notifyShipment?.event,
   });
 
   revalidateOrderPaths(parsed.data.orderId);
@@ -715,7 +798,7 @@ export async function decideRefundAction(
     newValues: {
       status: parsed.data.status,
       approved_amount_bdt: parsed.data.approvedAmountBdt,
-      admin_notes: parsed.data.adminNotes ?? '',
+      has_admin_notes: Boolean(parsed.data.adminNotes?.trim()),
     },
     notifyUserId: refund.requested_by,
     notifyTitle: `Refund update (${order?.order_number ?? 'Order'})`,

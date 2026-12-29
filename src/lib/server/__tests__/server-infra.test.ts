@@ -144,12 +144,36 @@ describe('writeAuditLog', () => {
 });
 
 describe('writeUserNotification', () => {
+  const limitMock = vi.fn();
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.isServiceRoleConfigured.mockReturnValue(true);
     mocks.insert.mockResolvedValue({ error: null });
-    mocks.from.mockReturnValue({ insert: mocks.insert });
+    limitMock.mockResolvedValue({ data: [], error: null });
+    const dedupeChain = {
+      eq: () => dedupeChain,
+      gte: () => dedupeChain,
+      limit: limitMock,
+    };
+    mocks.from.mockReturnValue({
+      insert: mocks.insert,
+      select: () => dedupeChain,
+    });
     mocks.createAdminSupabaseClient.mockReturnValue({ from: mocks.from });
+  });
+
+  it('suppresses duplicate identical notifications inside the dedupe window', async () => {
+    limitMock.mockResolvedValueOnce({ data: [{ id: 'existing-1' }], error: null });
+    await writeUserNotification({
+      userId: 'user-1',
+      title: 'Order confirmed',
+      body: 'Your order is confirmed.',
+      eventType: 'order_status_updated',
+      entityType: 'order',
+      entityId: 'o-1',
+    });
+    expect(mocks.insert).not.toHaveBeenCalled();
   });
 
   it('skips when userId is missing or service role is unconfigured', async () => {

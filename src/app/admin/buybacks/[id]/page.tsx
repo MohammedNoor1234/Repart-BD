@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { requireStaffUser } from '@/lib/auth/session';
 import { getAdminBuybackDetail } from '@/lib/buyback/queries';
+import { getBuybackPricingRules } from '@/lib/buyback/analytics';
 import { AdminBuybackDetailClient } from '@/components/admin/AdminBuybackDetailClient';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,10 @@ interface Props {
 export default async function AdminBuybackDetailPage({ params }: Props) {
   await requireStaffUser('/admin/buybacks');
   const { id } = await params;
-  const detail = await getAdminBuybackDetail(id);
+  const [detail, pricingRules] = await Promise.all([
+    getAdminBuybackDetail(id),
+    getBuybackPricingRules(),
+  ]);
 
   if (!detail) {
     notFound();
@@ -30,7 +34,7 @@ export default async function AdminBuybackDetailPage({ params }: Props) {
         <span>Back to Buyback Requests</span>
       </Link>
 
-      <AdminBuybackDetailClient detail={detail} />
+      <AdminBuybackDetailClient detail={detail} pricingRules={pricingRules} />
     </div>
   );
 }

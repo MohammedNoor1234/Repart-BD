@@ -4,6 +4,12 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import {
+  RATE_LIMIT_RULES,
+  enforceRateLimit,
+  formatRateLimitError,
+  verifyBotToken,
+} from '@/lib/server/rate-limit';
 import { fieldErrorsFromZod } from '@/lib/server/validation';
 import {
   addressSchema,
@@ -41,6 +47,11 @@ export async function signInAction(
       message: 'Please correct the highlighted fields.',
       fieldErrors: fieldErrorsFromZod(parsed.error.issues),
     };
+  }
+
+  const limit = await enforceRateLimit(RATE_LIMIT_RULES.authLogin, parsed.data.email);
+  if (!limit.allowed) {
+    return { status: 'error', message: formatRateLimitError(limit.retryAfterSeconds) };
   }
 
   const nextPath = sanitizeNextPath(String(formData.get('next') ?? '/dashboard'));
@@ -86,6 +97,15 @@ export async function signUpAction(
       message: 'Please review the registration details.',
       fieldErrors: fieldErrorsFromZod(parsed.error.issues),
     };
+  }
+
+  const limit = await enforceRateLimit(RATE_LIMIT_RULES.authSignup);
+  if (!limit.allowed) {
+    return { status: 'error', message: formatRateLimitError(limit.retryAfterSeconds) };
+  }
+  const bot = await verifyBotToken(String(formData.get('cf-turnstile-response') ?? ''));
+  if (!bot.ok) {
+    return { status: 'error', message: 'Bot verification failed. Please refresh and try again.' };
   }
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
@@ -150,6 +170,11 @@ export async function resendConfirmationAction(
   const email = String(formData.get('email') ?? '').trim().toLowerCase();
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { status: 'error', message: 'Enter the email address you registered with.' };
+  }
+
+  const limit = await enforceRateLimit(RATE_LIMIT_RULES.authResendConfirmation, email);
+  if (!limit.allowed) {
+    return { status: 'error', message: formatRateLimitError(limit.retryAfterSeconds) };
   }
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');

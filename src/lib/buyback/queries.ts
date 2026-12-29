@@ -448,6 +448,7 @@ export interface AdminBuybackDetail {
     estimatedSalvageNotes: string;
     inspectionNotes: string;
     inspectedAt: string;
+    evidenceFiles: { path: string; url: string; fileName: string; isPdf: boolean }[];
   } | null;
   quotations: {
     id: string;
@@ -709,6 +710,27 @@ export async function getAdminBuybackDetail(id: string): Promise<AdminBuybackDet
     });
   }
 
+  const evidenceFiles: { path: string; url: string; fileName: string; isPdf: boolean }[] = [];
+  if (inspRes.data && Array.isArray(inspRes.data.evidence_paths)) {
+    const rawPaths = (inspRes.data.evidence_paths as unknown[]).filter(
+      (p): p is string => typeof p === 'string' && p.length > 0
+    );
+    for (const p of rawPaths) {
+      // Short-lived 15-minute signed URLs strictly for staff-only inspection evidence
+      const { data: signed } = await supabase.storage
+        .from('inspection-evidence')
+        .createSignedUrl(p, 900);
+      const parts = p.split('/');
+      const fileName = parts[parts.length - 1] ?? p;
+      evidenceFiles.push({
+        path: p,
+        url: signed?.signedUrl ?? '',
+        fileName,
+        isPdf: p.toLowerCase().endsWith('.pdf'),
+      });
+    }
+  }
+
   let recovery: AdminBuybackDetail['recovery'] = null;
   if (recRes.data) {
     const { data: comps } = await supabase
@@ -810,6 +832,7 @@ export async function getAdminBuybackDetail(id: string): Promise<AdminBuybackDet
           estimatedSalvageNotes: inspRes.data.estimated_salvage_notes ?? '',
           inspectionNotes: inspRes.data.inspection_notes ?? '',
           inspectedAt: inspRes.data.inspected_at,
+          evidenceFiles,
         }
       : null,
     quotations: (quotesRes.data ?? []).map((q) => ({

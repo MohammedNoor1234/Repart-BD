@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { requireAuthenticatedUser } from '@/lib/auth/session';
 import { getCustomerOrderById } from '@/lib/orders/queries';
 import { CustomerOrderDetailClient } from '@/components/orders/CustomerOrderDetailClient';
+import { getPaymentGatewayStatuses } from '@/lib/payments/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 
 interface Props {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ placed?: string }>;
+  searchParams: Promise<{ placed?: string; payment?: string }>;
 }
 
 export default async function CustomerOrderDetailPage({ params, searchParams }: Props) {
@@ -43,7 +44,12 @@ export default async function CustomerOrderDetailPage({ params, searchParams }: 
           <span>Back to Dashboard</span>
         </Link>
 
-        <CustomerOrderDetailClient order={order} justPlaced={qs.placed === '1'} />
+        <CustomerOrderDetailClient
+          order={order}
+          justPlaced={qs.placed === '1'}
+          gatewayStatuses={getPaymentGatewayStatuses()}
+          paymentCallback={qs.payment}
+        />
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   configured: true,
+  serviceRoleConfigured: true,
   auth: {
     userId: null as string | null,
     isAdmin: false,
@@ -9,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   },
   staff: null as { userId: string; isAdmin: boolean } | null,
   from: vi.fn(),
+  adminFrom: vi.fn(),
   writeAuditLog: vi.fn(),
   writeUserNotification: vi.fn(),
   revalidatePath: vi.fn(),
@@ -21,6 +23,7 @@ vi.mock('next/cache', () => ({
 
 vi.mock('@/lib/supabase/config', () => ({
   isSupabaseConfigured: () => mocks.configured,
+  isServiceRoleConfigured: () => mocks.serviceRoleConfigured,
 }));
 
 vi.mock('@/lib/auth/session', () => ({
@@ -34,6 +37,12 @@ vi.mock('@/lib/auth/staff', () => ({
 vi.mock('@/lib/supabase/server', () => ({
   createServerSupabaseClient: async () => ({
     from: mocks.from,
+  }),
+}));
+
+vi.mock('@/lib/supabase/admin', () => ({
+  createAdminSupabaseClient: () => ({
+    from: mocks.adminFrom,
   }),
 }));
 
@@ -56,6 +65,7 @@ import {
   getAdminPartRequests,
   getCustomerPartRequests,
 } from '@/lib/support/queries';
+import { resetRateLimitMemoryStoreForTests } from '@/lib/server/rate-limit';
 import {
   submitContactMessageSchema,
   submitPartRequestSchema,
@@ -121,12 +131,14 @@ describe('Support validation schemas', () => {
 describe('Support server actions & queries', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetRateLimitMemoryStoreForTests();
     mocks.configured = true;
+    mocks.serviceRoleConfigured = true;
     mocks.auth = { userId: null, isAdmin: false, isStaff: false };
     mocks.staff = null;
   });
 
-  it('forces status=new and empty admin_notes on public contact submissions without calling .select()', async () => {
+  it('omits status, admin_notes, and .select() on public contact submissions (migration 0008 safe)', async () => {
     const insertSpy = vi.fn().mockResolvedValue({ error: null });
     mocks.from.mockReturnValue({ insert: insertSpy });
 
@@ -144,15 +156,20 @@ describe('Support server actions & queries', () => {
     );
 
     expect(res.status).toBe('success');
-    expect(insertSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: 'new',
-        admin_notes: '',
-      })
-    );
+    const payload = insertSpy.mock.calls[0][0];
+    expect(payload).toEqual({
+      name: 'Guest User',
+      email: 'guest@example.com',
+      phone: '01700000001',
+      subject: 'Pickup timing',
+      message: 'What are your Dhaka hub pickup hours on Thursday?',
+    });
+    expect(payload).not.toHaveProperty('status');
+    expect(payload).not.toHaveProperty('admin_notes');
+    expect(mocks.adminFrom).not.toHaveBeenCalled();
   });
 
-  it('forces status=submitted, admin_notes="", and user_id=null for guest part requests', async () => {
+  it('omits status and admin_notes and sets user_id=null for guest part requests (migration 0008 safe)', async () => {
     const insertSpy = vi.fn().mockResolvedValue({ error: null });
     mocks.from.mockReturnValue({ insert: insertSpy });
 
@@ -173,16 +190,14 @@ describe('Support server actions & queries', () => {
     );
 
     expect(res.status).toBe('success');
-    expect(insertSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        user_id: null,
-        status: 'submitted',
-        admin_notes: '',
-      })
-    );
+    const payload = insertSpy.mock.calls[0][0];
+    expect(payload.user_id).toBeNull();
+    expect(payload).not.toHaveProperty('status');
+    expect(payload).not.toHaveProperty('admin_notes');
+    expect(mocks.adminFrom).not.toHaveBeenCalled();
   });
 
-  it('derives user_id from server session for authenticated part requests', async () => {
+  it('derives user_id from server session and omits status/admin_notes for authenticated part requests', async () => {
     mocks.auth = { userId: 'cust-123', isAdmin: false, isStaff: false };
     const insertSpy = vi.fn().mockResolvedValue({ error: null });
     mocks.from.mockReturnValue({ insert: insertSpy });
@@ -198,21 +213,20 @@ describe('Support server actions & queries', () => {
         contactName: 'Customer One',
         contactPhone: '01711223344',
         userId: 'other-customer-id',
+        status: 'fulfilled',
+        adminNotes: 'Forged note',
       })
     );
 
     expect(res.status).toBe('success');
-    expect(insertSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        user_id: 'cust-123',
-        max_budget_bdt: null,
-        status: 'submitted',
-        admin_notes: '',
-      })
-    );
+    const payload = insertSpy.mock.calls[0][0];
+    expect(payload.user_id).toBe('cust-123');
+    expect(payload.max_budget_bdt).toBeNull();
+    expect(payload).not.toHaveProperty('status');
+    expect(payload).not.toHaveProperty('admin_notes');
   });
 
-  it('explicitly omits admin_notes from getCustomerPartRequests projection', async () => {
+  it('explicitly omits admin_notes from getCustomerPartRequests and never uses service_role', async () => {
     const limitMock = vi.fn().mockResolvedValue({ data: [], error: null });
     const orderMock = vi.fn().mockReturnValue({ limit: limitMock });
     const eqMock = vi.fn().mockReturnValue({ order: orderMock });
@@ -225,9 +239,10 @@ describe('Support server actions & queries', () => {
     const selectedCols = String(selectMock.mock.calls[0][0]);
     expect(selectedCols).not.toContain('admin_notes');
     expect(eqMock).toHaveBeenCalledWith('user_id', 'cust-123');
+    expect(mocks.adminFrom).not.toHaveBeenCalled();
   });
 
-  it('blocks non-staff callers from reading admin support queues or mutating items', async () => {
+  it('blocks non-staff callers from reading admin support queues or mutating items (never hits service_role)', async () => {
     mocks.staff = null;
 
     const msgQuery = await getAdminContactMessages({});
@@ -256,9 +271,10 @@ describe('Support server actions & queries', () => {
     expect(prUpdate.status).toBe('error');
     expect(prUpdate.message).toMatch(/unauthorized/i);
     expect(mocks.from).not.toHaveBeenCalled();
+    expect(mocks.adminFrom).not.toHaveBeenCalled();
   });
 
-  it('writes audit log and notifies linked customer only when part request status changes', async () => {
+  it('writes audit log and notifies linked customer only when part request status changes (via verified service_role)', async () => {
     mocks.staff = { userId: 'staff-1', isAdmin: false };
     const maybeSingleMock = vi.fn().mockResolvedValue({
       data: {
@@ -270,7 +286,7 @@ describe('Support server actions & queries', () => {
       error: null,
     });
     const eqUpdateMock = vi.fn().mockResolvedValue({ error: null });
-    mocks.from.mockReturnValue({
+    mocks.adminFrom.mockReturnValue({
       select: () => ({ eq: () => ({ maybeSingle: maybeSingleMock }) }),
       update: () => ({ eq: eqUpdateMock }),
     });
@@ -293,6 +309,9 @@ describe('Support server actions & queries', () => {
         entityId: '22222222-2222-4222-8222-222222222222',
         newValues: { status: 'sourcing', has_admin_notes: true },
       })
+    );
+    expect(JSON.stringify(mocks.writeAuditLog.mock.calls[0][0])).not.toContain(
+      'Checking Mirpur partner stock'
     );
     expect(mocks.writeUserNotification).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -326,5 +345,88 @@ describe('Support server actions & queries', () => {
     expect(guestRes.status).toBe('success');
     expect(mocks.writeAuditLog).toHaveBeenCalledTimes(1);
     expect(mocks.writeUserNotification).not.toHaveBeenCalled();
+  });
+
+  it('trims adminNotes for has_admin_notes and never logs raw note text in support audit logs', async () => {
+    mocks.staff = { userId: 'staff-1', isAdmin: false };
+    const eqUpdateMock = vi.fn().mockResolvedValue({ error: null });
+
+    mocks.adminFrom.mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: { id: '11111111-1111-4111-8111-111111111111', status: 'new' },
+            error: null,
+          }),
+        }),
+      }),
+      update: () => ({ eq: eqUpdateMock }),
+    });
+
+    const msgWsRes = await updateContactMessageAction(
+      { status: 'idle' },
+      makeFormData({
+        messageId: '11111111-1111-4111-8111-111111111111',
+        status: 'replied',
+        adminNotes: '   \t\n  ',
+      })
+    );
+    expect(msgWsRes.status).toBe('success');
+    expect(mocks.writeAuditLog).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: 'contact_message_updated',
+        newValues: { status: 'replied', has_admin_notes: false },
+      })
+    );
+
+    const msgNoteRes = await updateContactMessageAction(
+      { status: 'idle' },
+      makeFormData({
+        messageId: '11111111-1111-4111-8111-111111111111',
+        status: 'archived',
+        adminNotes: '  Private phone note 01700000000  ',
+      })
+    );
+    expect(msgNoteRes.status).toBe('success');
+    expect(mocks.writeAuditLog).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: 'contact_message_updated',
+        newValues: { status: 'archived', has_admin_notes: true },
+      })
+    );
+    expect(JSON.stringify(mocks.writeAuditLog.mock.calls)).not.toContain('Private phone note');
+
+    mocks.adminFrom.mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: {
+              id: '22222222-2222-4222-8222-222222222222',
+              user_id: null,
+              part_name: 'Display Cable',
+              status: 'submitted',
+            },
+            error: null,
+          }),
+        }),
+      }),
+      update: () => ({ eq: eqUpdateMock }),
+    });
+
+    const prWsRes = await updatePartRequestAction(
+      { status: 'idle' },
+      makeFormData({
+        requestId: '22222222-2222-4222-8222-222222222222',
+        status: 'sourcing',
+        adminNotes: '    ',
+      })
+    );
+    expect(prWsRes.status).toBe('success');
+    expect(mocks.writeAuditLog).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: 'part_request_updated',
+        newValues: { status: 'sourcing', has_admin_notes: false },
+      })
+    );
   });
 });

@@ -5,8 +5,15 @@ import { getServerAuthContext } from '@/lib/auth/session';
 import { getVerifiedStaffContext } from '@/lib/auth/staff';
 import { writeAuditLog } from '@/lib/server/audit';
 import { writeUserNotification } from '@/lib/server/notifications';
+import {
+  RATE_LIMIT_RULES,
+  enforceRateLimit,
+  formatRateLimitError,
+  verifyBotToken,
+} from '@/lib/server/rate-limit';
 import { fieldErrorsFromZod } from '@/lib/server/validation';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { isServiceRoleConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
+import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import {
   PART_REQUEST_STATUS_LABELS,
@@ -34,6 +41,15 @@ export async function submitContactMessageAction(
     return { status: 'error', message: 'Supabase is not configured.' };
   }
 
+  const limit = await enforceRateLimit(RATE_LIMIT_RULES.contactSubmit);
+  if (!limit.allowed) {
+    return { status: 'error', message: formatRateLimitError(limit.retryAfterSeconds) };
+  }
+  const bot = await verifyBotToken(String(formData.get('cf-turnstile-response') ?? ''));
+  if (!bot.ok) {
+    return { status: 'error', message: 'Bot verification failed. Please refresh and try again.' };
+  }
+
   const parsed = submitContactMessageSchema.safeParse({
     name: formData.get('name'),
     email: formData.get('email'),
@@ -51,15 +67,14 @@ export async function submitContactMessageAction(
   }
 
   const supabase = await createServerSupabaseClient();
-  // Omit .select() so public/guest inserts work cleanly without SELECT privileges.
+  // Omit .select(), status, and admin_notes so public/guest inserts work cleanly
+  // under migration 0008 column-level INSERT grants (PostgreSQL defaults apply: 'new', '').
   const { error } = await supabase.from('contact_messages').insert({
     name: parsed.data.name,
     email: parsed.data.email,
     phone: parsed.data.phone || null,
     subject: parsed.data.subject,
     message: parsed.data.message,
-    status: 'new',
-    admin_notes: '',
   });
 
   if (error) {
@@ -84,6 +99,15 @@ export async function submitPartRequestAction(
 ): Promise<SupportActionState> {
   if (!isSupabaseConfigured()) {
     return { status: 'error', message: 'Supabase is not configured.' };
+  }
+
+  const limit = await enforceRateLimit(RATE_LIMIT_RULES.partRequestSubmit);
+  if (!limit.allowed) {
+    return { status: 'error', message: formatRateLimitError(limit.retryAfterSeconds) };
+  }
+  const bot = await verifyBotToken(String(formData.get('cf-turnstile-response') ?? ''));
+  if (!bot.ok) {
+    return { status: 'error', message: 'Bot verification failed. Please refresh and try again.' };
   }
 
   const rawBudget = String(formData.get('maxBudgetBdt') ?? '').trim();
@@ -112,7 +136,8 @@ export async function submitPartRequestAction(
   const d = parsed.data;
   const supabase = await createServerSupabaseClient();
 
-  // Omit .select() so guest inserts (user_id IS NULL) pass strict RLS without public SELECT.
+  // Omit .select(), status, and admin_notes so guest/customer inserts work cleanly
+  // under migration 0008 column-level INSERT grants (PostgreSQL defaults apply: 'submitted', '').
   const { error } = await supabase.from('part_requests').insert({
     user_id: auth.userId ?? null,
     part_name: d.partName,
@@ -125,8 +150,6 @@ export async function submitPartRequestAction(
     contact_name: d.contactName,
     contact_phone: d.contactPhone,
     contact_email: d.contactEmail || null,
-    status: 'submitted',
-    admin_notes: '',
   });
 
   if (error) {
@@ -166,8 +189,17 @@ export async function updateContactMessageAction(
     return { status: 'error', message: 'Invalid contact message update.' };
   }
 
-  const supabase = await createServerSupabaseClient();
-  const { data: existing } = await supabase
+  if (!isServiceRoleConfigured()) {
+    return {
+      status: 'error',
+      message: 'Server service-role configuration is required for staff review actions.',
+    };
+  }
+
+  // Staff verified above; service_role updates internal admin_notes revoked from
+  // anon/authenticated in migration 0008 (matching migration 0005 partner workflow).
+  const adminDb = createAdminSupabaseClient();
+  const { data: existing } = await adminDb
     .from('contact_messages')
     .select('id, status')
     .eq('id', parsed.data.messageId)
@@ -177,7 +209,7 @@ export async function updateContactMessageAction(
     return { status: 'error', message: 'Contact message not found.' };
   }
 
-  const { error } = await supabase
+  const { error } = await adminDb
     .from('contact_messages')
     .update({
       status: parsed.data.status,
@@ -195,7 +227,7 @@ export async function updateContactMessageAction(
     oldValues: { status: existing.status },
     newValues: {
       status: parsed.data.status,
-      has_admin_notes: Boolean(parsed.data.adminNotes),
+      has_admin_notes: Boolean(parsed.data.adminNotes?.trim()),
     },
   });
 
@@ -223,8 +255,17 @@ export async function updatePartRequestAction(
     return { status: 'error', message: 'Invalid part request update.' };
   }
 
-  const supabase = await createServerSupabaseClient();
-  const { data: existing } = await supabase
+  if (!isServiceRoleConfigured()) {
+    return {
+      status: 'error',
+      message: 'Server service-role configuration is required for staff review actions.',
+    };
+  }
+
+  // Staff verified above; service_role updates internal admin_notes revoked from
+  // anon/authenticated in migration 0008 (matching migration 0005 partner workflow).
+  const adminDb = createAdminSupabaseClient();
+  const { data: existing } = await adminDb
     .from('part_requests')
     .select('id, user_id, part_name, status')
     .eq('id', parsed.data.requestId)
@@ -234,7 +275,7 @@ export async function updatePartRequestAction(
     return { status: 'error', message: 'Part request not found.' };
   }
 
-  const { error } = await supabase
+  const { error } = await adminDb
     .from('part_requests')
     .update({
       status: parsed.data.status,
@@ -252,7 +293,7 @@ export async function updatePartRequestAction(
     oldValues: { status: existing.status },
     newValues: {
       status: parsed.data.status,
-      has_admin_notes: Boolean(parsed.data.adminNotes),
+      has_admin_notes: Boolean(parsed.data.adminNotes?.trim()),
     },
   });
 

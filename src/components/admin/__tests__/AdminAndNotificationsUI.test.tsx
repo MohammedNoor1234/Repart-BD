@@ -115,7 +115,6 @@ describe('AdminSidebarNav active state', () => {
     for (const [labelRe, href] of expectedLinks) {
       const link = screen.getByRole('link', { name: labelRe });
       expect(link).toHaveAttribute('href', href);
-      expect(link).toHaveTextContent('Live');
     }
 
     const buybacksLink = screen.getByRole('link', { name: /^Buybacks/i });

@@ -3,10 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actionMocks = vi.hoisted(() => ({
   saveDeviceInspectionAction: vi.fn(),
+  uploadInspectionEvidenceAction: vi.fn(),
+  removeInspectionEvidenceAction: vi.fn(),
 }));
 
 vi.mock('@/lib/buyback/actions', () => ({
   saveDeviceInspectionAction: actionMocks.saveDeviceInspectionAction,
+  uploadInspectionEvidenceAction: actionMocks.uploadInspectionEvidenceAction,
+  removeInspectionEvidenceAction: actionMocks.removeInspectionEvidenceAction,
 }));
 
 import { DeviceInspectionForm } from '@/components/admin/DeviceInspectionForm';

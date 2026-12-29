@@ -47,17 +47,18 @@ Across Bangladesh, damaged laptops, smartphones, monitors, and networking hardwa
 | --- | --- | --- |
 | Public homepage, catalog, product details, SEO/policies | **Implemented** | 9-section editorial homepage (`/`), hydration-safe reduced-motion support, live Supabase catalog and FAQs |
 | Authentication, sessions, email confirmation & `/orders` protection | **Implemented** | PKCE + OTP callback with open-redirect protection; live production-domain email click-through pending final redeploy QA |
-| Buyback submission, photos, tracking, inspection, quotation & recovery | **Implemented** | `writeAuditLog()` active across all 7 buyback/offer operations (sensitive IMEI/notes redacted); customer edit/withdraw/cancel and `inspection-evidence` uploads deferred |
-| Dedicated Admin Inspections Workspace (`/admin/inspections`) | **Implemented** | Dual `received` / `inspecting` bench queues, KPIs, filters, `/admin/inspections/[id]` form, mutually exclusive sidebar nav |
+| Buyback submission, photos, tracking, withdrawal, inspection, evidence, quotation & recovery | **Implemented & verified** | Pre-receipt customer withdrawal (`cancelBuybackRequestAction`, blocked once received/inspected), staff-only private `inspection-evidence` upload/signed-URL view/remove (`device_inspections.evidence_paths`), `writeAuditLog()` across all buyback/offer/evidence/withdrawal actions; IMEI/notes/evidence never exposed to customers |
+| Dedicated Admin Inspections Workspace (`/admin/inspections`) | **Implemented** | Dual `received` / `inspecting` bench queues, KPIs, filters, `/admin/inspections/[id]` form with private evidence panel, mutually exclusive horizontal tab nav |
 | Repair-shop partner applications & admin review (`0005`) | **Implemented & verified** | Internal notes/reviewer columns restricted from customers |
 | Products CRUD, images, compatibility, inventory ledger & component promotion (`0006`) | **Implemented & verified** | Atomic stock adjustments and purchase-verified promotion |
 | Cart, checkout, orders, COD/manual MFS refs, cancellation & refunds (`0007`) | **Implemented** | `cancel_order_atomic` verified live; app-level remaining-balance check in `decideRefundAction` + DB trigger `trg_refund_requires_paid_payment` |
-| Customer dashboard (`profile`, `addresses`, `buybacks`, `orders`, `part requests`, `partner status`, `notifications`) | **Implemented** | Unified dashboard template with shared `MetricCard` (`—` on failure vs. `0`), `?tab=` URL persistence, customer-safe part requests (omits `admin_notes`), partner status summary, mark-one/mark-all notification read |
-| Admin Dashboard (`/admin`) — 11 live modules | **Implemented** | Unified Customer Dashboard visual shell (warm ivory, light cards, `#171717` active pill nav, separate routes/permissions/data); `Overview`, `Buybacks`, `Inspections`, `Partners`, `Products`, `Inventory`, `Orders`, `Refunds`, `Messages`, `Part Requests`, `CMS & Audit` |
+| In-app Notifications (Phase 8) | **Implemented & verified** | Notifications fire after successful DB writes on order placement/status/cancel, payment verification/failure/cancel, shipment dispatch/delivery, refund decisions, buyback status/receipt/created & revised quotes, and linked part-request updates; 5-minute duplicate suppression, owner-only RLS, mark-one/mark-all read |
+| Customer dashboard (`profile`, `addresses`, `buybacks`, `orders`, `part requests`, `partner status`, `notifications`) | **Implemented** | Horizontal-tab portal template with shared `MetricCard` (`—` on failure vs. `0`), `?tab=` URL persistence, customer-safe part requests (omits `admin_notes`), partner status summary, mark-one/mark-all notification read; `admin` users automatically redirect from `/dashboard` to `/admin` |
+| Admin Dashboard (`/admin`) — 11 live modules | **Implemented** | Unified horizontal-tab portal matching `/dashboard` (no vertical sidebar, full name header, `Dashboard` routes directly to `/admin` for admins only); `Overview`, `Buybacks`, `Inspections`, `Partners`, `Products`, `Inventory`, `Orders`, `Refunds`, `Messages`, `Part Requests`, `CMS & Audit` |
 | `/contact` & `/request-part` forms + `/admin/messages` & `/admin/part-requests` | **Implemented** | Reuses existing `contact_messages` and `part_requests` tables (no new migrations), guest + auth submissions, server-enforced status/`admin_notes`, customer notification on linked `part_requests` status change, included in `sitemap.xml` |
 | `/admin/cms` (admin-only CMS & Audit Logs) | **Implemented** | Blocked for `technician` role; FAQs CRUD (`faqs` live on `/` and `/faq`), `site_settings` (`brand` live on header/footer/`/contact` + `shipping_rules` read by checkout), safe escaped plain-text editor for `content_pages` (public policy routes still use static editorial templates), read-only redacted/paginated `audit_logs` |
 | AI customer support, live bKash/Nagad/SSLCommerz webhooks, courier APIs, automated buyback pricing | **Deferred** | Manual quotation, payment verification, and courier tracking active (`Ask Compatibility (Coming Soon)` kept honest on product detail pages) |
-| Automated Playwright E2E suite | **Deferred** | Local verification uses Vitest unit/component/hydration tests (21 files, 134 tests) + route smoke checks |
+| Production readiness (`/api/health`, GitHub Actions CI, Playwright E2E) | **Implemented & verified** | Minimal non-secret `/api/health` (`200`/`503`), `.github/workflows/ci.yml`, Vitest (**25 files, 151 tests**), and Playwright E2E (**12/12 desktop + mobile tests passing**) |
 
 ---
 
@@ -126,7 +127,8 @@ ON CONFLICT (user_id, role) DO NOTHING;
 npm run dev        # Start local Next.js dev server (http://localhost:3000)
 npm run typecheck  # Strict TypeScript check
 npm run lint       # ESLint check
-npm test           # Run Vitest unit test suite
+npm test           # Run Vitest unit/component test suite (25 files, 151 tests)
+npm run test:e2e   # Run Playwright desktop & mobile E2E tests (12 tests)
 npm run build      # Production build (do not run while `next dev` is active)
 ```
 

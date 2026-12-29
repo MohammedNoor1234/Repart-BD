@@ -1,9 +1,23 @@
 'use client';
 
 import { useActionState } from 'react';
-import { ClipboardCheck, Loader2, ShieldAlert } from 'lucide-react';
+import {
+  ClipboardCheck,
+  ExternalLink,
+  FileText,
+  Loader2,
+  Lock,
+  ShieldAlert,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { StatusBanner } from '@/components/shared/StatusBanner';
-import { saveDeviceInspectionAction, type BuybackActionState } from '@/lib/buyback/actions';
+import {
+  removeInspectionEvidenceAction,
+  saveDeviceInspectionAction,
+  uploadInspectionEvidenceAction,
+  type BuybackActionState,
+} from '@/lib/buyback/actions';
 import type { AdminBuybackDetail } from '@/lib/buyback/queries';
 
 interface DeviceInspectionFormProps {
@@ -24,9 +38,19 @@ export function DeviceInspectionForm({
     saveDeviceInspectionAction,
     INITIAL_STATE
   );
+  const [evUploadState, evUploadAction, evUploadPending] = useActionState(
+    uploadInspectionEvidenceAction,
+    INITIAL_STATE
+  );
+  const [evRemoveState, evRemoveAction, evRemovePending] = useActionState(
+    removeInspectionEvidenceAction,
+    INITIAL_STATE
+  );
   const idPrefix = `insp-${variant}-${buybackRequestId}`;
+  const evidenceFiles = inspection?.evidenceFiles ?? [];
 
   return (
+    <div className="space-y-4">
     <form
       action={inspAction}
       className="space-y-3 rounded-xl border border-[#E8E3DC] bg-white p-5"
@@ -249,5 +273,97 @@ export function DeviceInspectionForm({
         )}
       </div>
     </form>
+
+    {/* Staff-Only Private Inspection Evidence (private `inspection-evidence` bucket) */}
+    <section className="space-y-3 rounded-xl border border-[#E8E3DC] bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-[#171717]">
+            <Lock className="h-4 w-4 text-[#A83D42]" aria-hidden="true" />
+            <span>Private Inspection Evidence ({evidenceFiles.length}/10)</span>
+          </h3>
+          <p className="mt-0.5 text-[11px] text-[#77736F]">
+            Stored in the private staff-only <code className="font-mono">inspection-evidence</code>{' '}
+            bucket (JPEG, PNG, WebP, or PDF up to 8 MB). Never visible to customers.
+          </p>
+        </div>
+      </div>
+
+      <StatusBanner state={evUploadState} size="compact" radius="lg" />
+      <StatusBanner state={evRemoveState} size="compact" radius="lg" />
+
+      {!inspection ? (
+        <p className="rounded-lg bg-[#F8F6F2] px-3.5 py-2.5 text-xs text-[#77736F]">
+          Save the technical inspection record above first to unlock private evidence uploads.
+        </p>
+      ) : (
+        <form action={evUploadAction} className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <input type="hidden" name="buybackRequestId" value={buybackRequestId} />
+          <input
+            type="file"
+            name="evidence"
+            required
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            aria-label="Upload private inspection evidence file"
+            className="flex-1 rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/50 px-3 py-1.5 text-xs text-[#242323] file:mr-3 file:rounded-full file:border-0 file:bg-[#171717] file:px-3 file:py-1 file:text-[11px] file:font-medium file:text-[#F8F6F2]"
+          />
+          <button
+            type="submit"
+            disabled={evUploadPending || evidenceFiles.length >= 10}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#A83D42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#8E2F34] disabled:opacity-50"
+          >
+            {evUploadPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>Upload Evidence</span>
+          </button>
+        </form>
+      )}
+
+      {evidenceFiles.length > 0 && (
+        <ul className="divide-y divide-[#E8E3DC] rounded-lg border border-[#E8E3DC]">
+          {evidenceFiles.map((file) => (
+            <li
+              key={file.path}
+              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <FileText className="h-4 w-4 shrink-0 text-[#77736F]" aria-hidden="true" />
+                {file.url ? (
+                  <a
+                    href={file.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 truncate font-mono text-[11px] text-[#171717] hover:text-[#A83D42] hover:underline"
+                  >
+                    <span className="truncate">{file.fileName}</span>
+                    <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <span className="truncate font-mono text-[11px] text-[#77736F]">
+                    {file.fileName} (URL unavailable)
+                  </span>
+                )}
+              </div>
+              <form action={evRemoveAction}>
+                <input type="hidden" name="buybackRequestId" value={buybackRequestId} />
+                <input type="hidden" name="storagePath" value={file.path} />
+                <button
+                  type="submit"
+                  disabled={evRemovePending}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#E8E3DC] px-2.5 py-1 text-[11px] text-[#8E2F34] hover:border-[#A83D42] hover:bg-[#A83D42]/[0.05] disabled:opacity-50"
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Remove</span>
+                </button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+    </div>
   );
 }

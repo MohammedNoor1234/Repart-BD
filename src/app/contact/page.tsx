@@ -82,6 +82,20 @@ export default async function ContactPage() {
                 Request a Part →
               </Link>
             </div>
+
+            <div className="rounded-3xl border border-[#E8E3DC] bg-white p-6 text-xs">
+              <h3 className="font-semibold text-[#171717]">Need quick policy or order help?</h3>
+              <p className="mt-1.5 leading-relaxed text-[#77736F]">
+                Try the RePart BD Support Assistant grounded in published FAQs, shipping rules,
+                and your signed-in orders.
+              </p>
+              <Link
+                href="/support"
+                className="mt-4 inline-flex rounded-full bg-[#171717] px-4 py-2 font-medium text-[#F8F6F2] hover:bg-[#A83D42]"
+              >
+                Open Support Assistant →
+              </Link>
+            </div>
           </aside>
         </div>
       </div>

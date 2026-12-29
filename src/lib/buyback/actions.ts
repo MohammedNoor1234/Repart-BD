@@ -1,5 +1,6 @@
 'use server';
 
+import crypto from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
@@ -15,6 +16,9 @@ import {
 } from '@/lib/domain/status';
 import {
   BUYBACK_IMAGE_MAX_COUNT,
+  CUSTOMER_CANCELLABLE_BUYBACK_STATUSES,
+  INSPECTION_EVIDENCE_MAX_COUNT,
+  cancelBuybackSchema,
   createQuotationSchema,
   deviceInspectionSchema,
   deviceReceiptSchema,
@@ -24,6 +28,7 @@ import {
   submitBuybackSchema,
   updateBuybackStatusSchema,
   validateBuybackImageMeta,
+  validateInspectionEvidenceMeta,
 } from './validation';
 import { generateSecureBuybackRef } from './ref-code';
 import type { BuybackStatus } from '@/types/domain';
@@ -241,6 +246,132 @@ export async function submitBuybackAction(
     message: `Your buyback request has been submitted (${rawFiles.length} photo${rawFiles.length === 1 ? '' : 's'} uploaded).`,
     referenceCode: createdRequest.reference_code,
     requestId: createdRequest.id,
+  };
+}
+
+function safeEvidenceExt(filename: string, mime: string): string {
+  if (mime === 'application/pdf') return 'pdf';
+  return safeExt(filename, mime);
+}
+
+/**
+ * Allows the owning customer to withdraw/cancel their buyback request ONLY during
+ * pre-receipt stages (submitted, under_review, initial_quoted, awaiting_shipment,
+ * in_transit_to_hub). Blocked once received, inspected, offered, paid, or closed.
+ */
+export async function cancelBuybackRequestAction(
+  _prevState: BuybackActionState,
+  formData: FormData
+): Promise<BuybackActionState> {
+  if (!isSupabaseConfigured()) {
+    return { status: 'error', message: 'Supabase is not configured.' };
+  }
+  const auth = await getServerAuthContext();
+  if (!auth.userId) {
+    return { status: 'error', message: 'Please sign in to cancel your buyback request.' };
+  }
+
+  const parsed = cancelBuybackSchema.safeParse({
+    buybackRequestId: formData.get('buybackRequestId'),
+    reason: formData.get('reason'),
+  });
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: 'Please provide a brief cancellation reason (at least 3 characters).',
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: req } = await supabase
+    .from('buyback_requests')
+    .select('id, user_id, status, reference_code')
+    .eq('id', parsed.data.buybackRequestId)
+    .maybeSingle();
+
+  if (!req || req.user_id !== auth.userId) {
+    return { status: 'error', message: 'You are not authorized to cancel this request.' };
+  }
+
+  const currentStatus = req.status as BuybackStatus;
+  if (
+    !CUSTOMER_CANCELLABLE_BUYBACK_STATUSES.has(currentStatus) ||
+    !canTransitionBuybackStatus(currentStatus, 'cancelled')
+  ) {
+    return {
+      status: 'error',
+      message:
+        currentStatus === 'received' || currentStatus === 'inspecting'
+          ? 'This device has already been received at our hub and can no longer be self-cancelled. Please contact support or wait for your final offer to accept/reject.'
+          : `Buyback requests in "${currentStatus.replace(/_/g, ' ')}" status cannot be cancelled.`,
+    };
+  }
+
+  if (!isServiceRoleConfigured()) {
+    return {
+      status: 'error',
+      message: 'Cancellation is temporarily unavailable because server role configuration is missing.',
+    };
+  }
+
+  // Conditional update ensures a concurrent staff receipt/inspection cannot be overwritten.
+  const admin = createAdminSupabaseClient();
+  const { data: updated, error: updErr } = await admin
+    .from('buyback_requests')
+    .update({ status: 'cancelled' })
+    .eq('id', req.id)
+    .eq('user_id', auth.userId)
+    .eq('status', currentStatus)
+    .select('id')
+    .maybeSingle();
+
+  if (updErr) {
+    return { status: 'error', message: updErr.message || 'Could not cancel request.' };
+  }
+  if (!updated) {
+    return {
+      status: 'error',
+      message: 'This request changed status just now and can no longer be cancelled. Please refresh.',
+    };
+  }
+
+  // Supersede any pending initial estimates tied to the cancelled request
+  await admin
+    .from('quotations')
+    .update({ status: 'superseded' })
+    .eq('buyback_request_id', req.id)
+    .eq('status', 'pending');
+
+  await admin.from('buyback_status_history').insert({
+    buyback_request_id: req.id,
+    from_status: currentStatus,
+    to_status: 'cancelled',
+    note: `Withdrawn by customer. Reason: ${parsed.data.reason}`,
+    changed_by: auth.userId,
+  });
+
+  await writeAuditLog({
+    actorId: auth.userId,
+    action: 'buyback_cancelled_by_customer',
+    entityType: 'buyback_request',
+    entityId: req.id,
+    oldValues: { status: currentStatus },
+    newValues: {
+      status: 'cancelled',
+      reference_code: req.reference_code,
+      has_reason: true,
+    },
+  });
+
+  revalidatePath('/track-request');
+  revalidatePath('/dashboard');
+  revalidatePath('/admin');
+  revalidatePath('/admin/buybacks');
+  revalidatePath(`/admin/buybacks/${req.id}`);
+  return {
+    status: 'success',
+    message: `Buyback request ${req.reference_code} has been withdrawn and cancelled.`,
   };
 }
 
@@ -673,13 +804,15 @@ export async function createQuotationAction(
   }
 
   // Supersede any existing pending quote of the same stage to respect uq_one_pending_final_quote_per_buyback
-  await supabase
+  const { data: supersededQuotes } = await supabase
     .from('quotations')
     .update({ status: 'superseded' })
     .eq('buyback_request_id', req.id)
     .eq('stage', parsed.data.stage)
-    .eq('status', 'pending');
+    .eq('status', 'pending')
+    .select('id');
 
+  const isRevision = Array.isArray(supersededQuotes) && supersededQuotes.length > 0;
   const validUntil = new Date(Date.now() + parsed.data.validDays * 86400_000).toISOString();
 
   const { error: qErr } = await supabase.from('quotations').insert({
@@ -702,13 +835,13 @@ export async function createQuotationAction(
     buyback_request_id: req.id,
     from_status: req.status,
     to_status: targetStatus,
-    note: `${parsed.data.stage === 'initial' ? 'Initial estimate' : 'Final offer'} of BDT ${parsed.data.offeredAmountBdt} sent to customer.`,
+    note: `${isRevision ? 'Revised ' : ''}${parsed.data.stage === 'initial' ? 'initial estimate' : 'final offer'} of BDT ${parsed.data.offeredAmountBdt} sent to customer.`,
     changed_by: staff.userId,
   });
 
   await writeAuditLog({
     actorId: staff.userId,
-    action: 'buyback_quotation_created',
+    action: isRevision ? 'buyback_quotation_updated' : 'buyback_quotation_created',
     entityType: 'buyback_request',
     entityId: req.id,
     oldValues: { status: req.status },
@@ -719,6 +852,7 @@ export async function createQuotationAction(
       offered_amount_bdt: parsed.data.offeredAmountBdt,
       shipping_responsibility: parsed.data.shippingResponsibility,
       valid_days: parsed.data.validDays,
+      is_revision: isRevision,
     },
   });
 
@@ -726,10 +860,10 @@ export async function createQuotationAction(
     userId: req.user_id,
     title:
       parsed.data.stage === 'initial'
-        ? `Initial estimate ready (${req.reference_code})`
-        : `Final offer ready (${req.reference_code})`,
+        ? `${isRevision ? 'Revised initial estimate' : 'Initial estimate ready'} (${req.reference_code})`
+        : `${isRevision ? 'Revised final offer' : 'Final offer ready'} (${req.reference_code})`,
     body: `An offer of BDT ${parsed.data.offeredAmountBdt} is ready to review on Track Request.`,
-    eventType: 'buyback_quotation_sent',
+    eventType: isRevision ? 'buyback_quotation_updated' : 'buyback_quotation_sent',
     entityId: req.id,
   });
 
@@ -872,4 +1006,178 @@ export async function addRecoveredComponentAction(
 
   revalidatePath(`/admin/buybacks/${parsed.data.buybackRequestId}`);
   return { status: 'success', message: 'Recovered component logged.' };
+}
+
+/**
+ * Staff-only private inspection evidence upload into the `inspection-evidence` bucket
+ * (max 8 MB, JPEG/PNG/WebP/PDF, max 10 files per device inspection).
+ * Paths are persisted on `device_inspections.evidence_paths` and NEVER exposed to customers.
+ */
+export async function uploadInspectionEvidenceAction(
+  _prevState: BuybackActionState,
+  formData: FormData
+): Promise<BuybackActionState> {
+  const staff = await getVerifiedStaffContext();
+  if (!staff) return { status: 'error', message: 'Unauthorized: staff privileges required.' };
+
+  const buybackRequestId = String(formData.get('buybackRequestId') ?? '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(buybackRequestId)) {
+    return { status: 'error', message: 'Invalid buyback request identifier.' };
+  }
+
+  const file = formData.get('evidence');
+  if (!(file instanceof File) || file.size <= 0) {
+    return { status: 'error', message: 'Select an image or PDF file to upload.' };
+  }
+
+  const check = validateInspectionEvidenceMeta({
+    name: file.name,
+    type: file.type,
+    size: file.size,
+  });
+  if (!check.valid) {
+    return { status: 'error', message: check.error };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const [reqRes, inspRes] = await Promise.all([
+    supabase
+      .from('buyback_requests')
+      .select('id, reference_code')
+      .eq('id', buybackRequestId)
+      .maybeSingle(),
+    supabase
+      .from('device_inspections')
+      .select('id, evidence_paths')
+      .eq('buyback_request_id', buybackRequestId)
+      .maybeSingle(),
+  ]);
+
+  if (!reqRes.data) {
+    return { status: 'error', message: 'Buyback request not found.' };
+  }
+  if (!inspRes.data) {
+    return {
+      status: 'error',
+      message: 'Save the technical inspection record first before attaching private evidence files.',
+    };
+  }
+
+  const existingPaths = Array.isArray(inspRes.data.evidence_paths)
+    ? (inspRes.data.evidence_paths as unknown[]).filter((p): p is string => typeof p === 'string')
+    : [];
+
+  if (existingPaths.length >= INSPECTION_EVIDENCE_MAX_COUNT) {
+    return {
+      status: 'error',
+      message: `Maximum of ${INSPECTION_EVIDENCE_MAX_COUNT} evidence files reached for this inspection.`,
+    };
+  }
+
+  const ext = safeEvidenceExt(file.name, file.type);
+  const storagePath = `${buybackRequestId}/${crypto.randomUUID()}.${ext}`;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+
+  const { error: uploadErr } = await supabase.storage
+    .from('inspection-evidence')
+    .upload(storagePath, bytes, {
+      contentType: file.type,
+      upsert: false,
+    });
+
+  if (uploadErr) {
+    return { status: 'error', message: `Evidence upload failed: ${uploadErr.message}` };
+  }
+
+  const nextPaths = [...existingPaths, storagePath];
+  const { error: updErr } = await supabase
+    .from('device_inspections')
+    .update({ evidence_paths: nextPaths })
+    .eq('id', inspRes.data.id);
+
+  if (updErr) {
+    // Clean up orphaned object so private bucket stays tidy
+    await supabase.storage.from('inspection-evidence').remove([storagePath]);
+    return { status: 'error', message: `Could not link evidence file: ${updErr.message}` };
+  }
+
+  await writeAuditLog({
+    actorId: staff.userId,
+    action: 'buyback_inspection_evidence_uploaded',
+    entityType: 'buyback_request',
+    entityId: buybackRequestId,
+    newValues: {
+      reference_code: reqRes.data.reference_code,
+      mime_type: file.type,
+      size_bytes: file.size,
+      total_evidence_count: nextPaths.length,
+    },
+  });
+
+  revalidatePath(`/admin/buybacks/${buybackRequestId}`);
+  revalidatePath(`/admin/inspections/${buybackRequestId}`);
+  return { status: 'success', message: 'Private inspection evidence uploaded.' };
+}
+
+export async function removeInspectionEvidenceAction(
+  _prevState: BuybackActionState,
+  formData: FormData
+): Promise<BuybackActionState> {
+  const staff = await getVerifiedStaffContext();
+  if (!staff) return { status: 'error', message: 'Unauthorized: staff privileges required.' };
+
+  const buybackRequestId = String(formData.get('buybackRequestId') ?? '').trim();
+  const storagePath = String(formData.get('storagePath') ?? '').trim();
+
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(buybackRequestId) ||
+    !storagePath ||
+    !storagePath.startsWith(`${buybackRequestId}/`) ||
+    storagePath.includes('..')
+  ) {
+    return { status: 'error', message: 'Invalid evidence path.' };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: insp } = await supabase
+    .from('device_inspections')
+    .select('id, evidence_paths')
+    .eq('buyback_request_id', buybackRequestId)
+    .maybeSingle();
+
+  if (!insp) return { status: 'error', message: 'Inspection record not found.' };
+
+  const existingPaths = Array.isArray(insp.evidence_paths)
+    ? (insp.evidence_paths as unknown[]).filter((p): p is string => typeof p === 'string')
+    : [];
+  if (!existingPaths.includes(storagePath)) {
+    return { status: 'error', message: 'Evidence file is not attached to this inspection.' };
+  }
+
+  const { error: rmErr } = await supabase.storage.from('inspection-evidence').remove([storagePath]);
+  if (rmErr) {
+    return { status: 'error', message: `Could not delete evidence file: ${rmErr.message}` };
+  }
+
+  const nextPaths = existingPaths.filter((p) => p !== storagePath);
+  const { error: updErr } = await supabase
+    .from('device_inspections')
+    .update({ evidence_paths: nextPaths })
+    .eq('id', insp.id);
+
+  if (updErr) {
+    return { status: 'error', message: `File deleted from storage, but DB update failed: ${updErr.message}` };
+  }
+
+  await writeAuditLog({
+    actorId: staff.userId,
+    action: 'buyback_inspection_evidence_removed',
+    entityType: 'buyback_request',
+    entityId: buybackRequestId,
+    newValues: { total_evidence_count: nextPaths.length },
+  });
+
+  revalidatePath(`/admin/buybacks/${buybackRequestId}`);
+  revalidatePath(`/admin/inspections/${buybackRequestId}`);
+  return { status: 'success', message: 'Inspection evidence removed.' };
 }

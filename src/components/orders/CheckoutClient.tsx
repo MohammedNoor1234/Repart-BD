@@ -486,7 +486,12 @@ export function CheckoutClient({
             />
             <span>
               I accept the{' '}
-              <Link href="/return-refund-policy" target="_blank" className="underline">
+              <Link
+                href="/return-refund-policy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
                 Return &amp; Testing Warranty Policy
               </Link>{' '}
               and understand prices/stock are verified atomically on the server.

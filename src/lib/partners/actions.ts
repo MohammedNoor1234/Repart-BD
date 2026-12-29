@@ -9,6 +9,12 @@ import { getServerAuthContext } from '@/lib/auth/session';
 import { getVerifiedStaffContext } from '@/lib/auth/staff';
 import { writeAuditLog } from '@/lib/server/audit';
 import { writeUserNotification } from '@/lib/server/notifications';
+import {
+  RATE_LIMIT_RULES,
+  enforceRateLimit,
+  formatRateLimitError,
+  verifyBotToken,
+} from '@/lib/server/rate-limit';
 import { fieldErrorsFromZod } from '@/lib/server/validation';
 import {
   submitPartnerApplicationSchema,
@@ -28,6 +34,15 @@ export async function submitPartnerApplicationAction(
 ): Promise<PartnerActionState> {
   if (!isSupabaseConfigured()) {
     return { status: 'error', message: 'Supabase is not configured.' };
+  }
+
+  const limit = await enforceRateLimit(RATE_LIMIT_RULES.partnerApply);
+  if (!limit.allowed) {
+    return { status: 'error', message: formatRateLimitError(limit.retryAfterSeconds) };
+  }
+  const bot = await verifyBotToken(String(formData.get('cf-turnstile-response') ?? ''));
+  if (!bot.ok) {
+    return { status: 'error', message: 'Bot verification failed. Please refresh and try again.' };
   }
 
   const rawCategories = formData
@@ -150,14 +165,21 @@ export async function updatePartnerApplicationAction(
     return { status: 'error', message: error.message };
   }
 
-  // Record audit history + notify applicant if linked to an account (best-effort)
+  // Record audit history + notify applicant if linked to an account (best-effort).
+  // Omit private internal admin_notes text; store boolean flag only.
   await writeAuditLog({
     actorId: auth.userId,
     action: `partner_application_${parsed.data.status}`,
     entityType: 'partner_application',
     entityId: existing.id,
-    oldValues: { status: existing.status, admin_notes: existing.admin_notes },
-    newValues: { status: parsed.data.status, admin_notes: parsed.data.adminNotes ?? '' },
+    oldValues: {
+      status: existing.status,
+      has_admin_notes: Boolean(existing.admin_notes?.trim()),
+    },
+    newValues: {
+      status: parsed.data.status,
+      has_admin_notes: Boolean(parsed.data.adminNotes?.trim()),
+    },
   });
 
   if (existing.user_id && existing.status !== parsed.data.status) {

@@ -5,6 +5,59 @@ export const BUYBACK_IMAGE_MAX_BYTES = 5 * 1024 * 1024; // 5 MB (matches buyback
 export const BUYBACK_IMAGE_MAX_COUNT = 5;
 export const BUYBACK_ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
+export const INSPECTION_EVIDENCE_MAX_BYTES = 8 * 1024 * 1024; // 8 MB (matches inspection-evidence bucket limit)
+export const INSPECTION_EVIDENCE_MAX_COUNT = 10;
+export const INSPECTION_EVIDENCE_ALLOWED_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
+
+export const CUSTOMER_CANCELLABLE_BUYBACK_STATUSES: ReadonlySet<string> = new Set([
+  'submitted',
+  'under_review',
+  'initial_quoted',
+  'awaiting_shipment',
+  'in_transit_to_hub',
+]);
+
+export function validateInspectionEvidenceMeta(file: {
+  name: string;
+  type: string;
+  size: number;
+}): { valid: boolean; error?: string } {
+  if (
+    !INSPECTION_EVIDENCE_ALLOWED_MIME_TYPES.includes(
+      file.type as (typeof INSPECTION_EVIDENCE_ALLOWED_MIME_TYPES)[number]
+    )
+  ) {
+    return {
+      valid: false,
+      error: `"${file.name}" must be a JPEG, PNG, WebP image, or PDF document.`,
+    };
+  }
+  if (file.size <= 0) {
+    return { valid: false, error: `"${file.name}" is empty.` };
+  }
+  if (file.size > INSPECTION_EVIDENCE_MAX_BYTES) {
+    return {
+      valid: false,
+      error: `"${file.name}" exceeds the 8 MB inspection evidence limit.`,
+    };
+  }
+  return { valid: true };
+}
+
+export const cancelBuybackSchema = z.object({
+  buybackRequestId: z.string().uuid('Invalid buyback request identifier.'),
+  reason: z
+    .string()
+    .trim()
+    .min(3, 'Please provide a brief cancellation reason (at least 3 characters).')
+    .max(400, 'Reason must be under 400 characters.'),
+});
+
 export function validateBuybackImageMeta(file: { name: string; type: string; size: number }): {
   valid: boolean;
   error?: string;

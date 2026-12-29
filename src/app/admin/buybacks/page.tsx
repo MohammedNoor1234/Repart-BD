@@ -44,6 +44,14 @@ export default async function AdminBuybacksPage({ searchParams }: Props) {
         subtitle="Review intake submissions, record hub receipts, log inspections, and send post-inspection offers."
         count={rows.length}
         countLabel="request"
+        actions={
+          <Link
+            href="/admin/buybacks/intelligence"
+            className="rounded-lg border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
+          >
+            Intelligence &amp; Repairs
+          </Link>
+        }
       />
 
       {/* Quick status tabs */}

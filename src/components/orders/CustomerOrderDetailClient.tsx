@@ -11,11 +11,13 @@ import {
 } from 'lucide-react';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { StatusProgressBar } from '@/components/shared/StatusProgressBar';
+import { OnlinePaymentPanel } from '@/components/orders/OnlinePaymentPanel';
 import {
   cancelOrderAction,
   requestRefundAction,
   type OrderActionState,
 } from '@/lib/orders/actions';
+import type { PaymentGatewayStatus } from '@/lib/payments/types';
 import {
   getOrderBadgeTone,
   getOrderNextStep,
@@ -38,9 +40,13 @@ const INITIAL_STATE: OrderActionState = { status: 'idle' };
 export function CustomerOrderDetailClient({
   order,
   justPlaced,
+  gatewayStatuses,
+  paymentCallback,
 }: {
   order: OrderDetailData;
   justPlaced?: boolean;
+  gatewayStatuses?: PaymentGatewayStatus[];
+  paymentCallback?: string;
 }) {
   const [cancelState, cancelAction, cancelling] = useActionState(
     cancelOrderAction,
@@ -240,6 +246,16 @@ export function CustomerOrderDetailClient({
       </div>
 
       {/* Cancellation Action */}
+      {gatewayStatuses && gatewayStatuses.length > 0 && (
+        <OnlinePaymentPanel
+          orderId={order.id}
+          paymentStatus={order.payment?.status}
+          orderStatus={order.status}
+          gatewayStatuses={gatewayStatuses}
+          callbackParam={paymentCallback}
+        />
+      )}
+
       {canCancel && (
         <form
           action={cancelAction}

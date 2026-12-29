@@ -15,6 +15,7 @@ interface SiteHeaderProps {
   dataSource: 'supabase' | 'development_seed';
   isAuthenticated?: boolean;
   isStaff?: boolean;
+  isAdmin?: boolean;
 }
 
 const NAV_LINKS = [
@@ -30,10 +31,12 @@ export function SiteHeader({
   dataSource,
   isAuthenticated = false,
   isStaff = false,
+  isAdmin = false,
 }: SiteHeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const { totalCount, openDrawer } = useCart();
+  const dashboardHref = isAuthenticated ? (isAdmin ? '/admin' : '/dashboard') : '/auth/login';
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -116,7 +119,7 @@ export function SiteHeader({
                 </span>
               )}
             </button>
-            {isStaff && (
+            {isStaff && !isAdmin && (
               <Link
                 href="/admin"
                 className="glass-pill inline-flex items-center rounded-full px-3.5 py-1.5 text-[13px] font-medium text-[#A83D42] transition-colors hover:border-[#A83D42]"
@@ -125,7 +128,7 @@ export function SiteHeader({
               </Link>
             )}
             <Link
-              href={isAuthenticated ? '/dashboard' : '/auth/login'}
+              href={dashboardHref}
               className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-[#171717] transition-colors hover:border-[#171717]/30"
             >
               <User className="h-3.5 w-3.5 text-[#77736F]" aria-hidden="true" />
@@ -205,13 +208,22 @@ export function SiteHeader({
                 <ShoppingBag className="h-3.5 w-3.5" /> Cart ({totalCount})
               </Link>
               <Link
-                href={isAuthenticated ? '/dashboard' : '/auth/login'}
+                href={dashboardHref}
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center justify-center gap-1.5 rounded-full border border-[#E8E3DC] bg-white py-2 text-xs font-medium text-[#171717]"
               >
                 <User className="h-3.5 w-3.5" /> {isAuthenticated ? 'Dashboard' : 'Sign In'}
               </Link>
             </div>
+            {isStaff && !isAdmin && (
+              <Link
+                href="/admin"
+                onClick={() => setMobileOpen(false)}
+                className="mt-2 flex w-full items-center justify-center rounded-full border border-[#A83D42]/40 bg-white py-2 text-xs font-medium text-[#A83D42]"
+              >
+                Admin Console
+              </Link>
+            )}
             <Link
               href="/sell-electronics"
               onClick={() => setMobileOpen(false)}

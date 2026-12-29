@@ -1,6 +1,7 @@
 import { unstable_noStore as noStore } from 'next/cache';
 import { getVerifiedStaffContext } from '@/lib/auth/staff';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { isServiceRoleConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
+import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { sanitizePostgrestSearch } from '@/lib/supabase/search';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import {
@@ -101,8 +102,18 @@ export async function getAdminContactMessages(filters: {
     return { rows: [], error: 'Unauthorized: staff privileges required.', configured: true };
   }
 
-  const supabase = await createServerSupabaseClient();
-  let query = supabase
+  if (!isServiceRoleConfigured()) {
+    return {
+      rows: [],
+      error: 'Server service-role configuration is required to view contact messages.',
+      configured: true,
+    };
+  }
+
+  // Staff verified above; service_role reads internal admin_notes revoked from
+  // anon/authenticated in migration 0008 (matching migration 0005 partner workflow).
+  const adminDb = createAdminSupabaseClient();
+  let query = adminDb
     .from('contact_messages')
     .select('id, name, email, phone, subject, message, status, admin_notes, created_at')
     .order('created_at', { ascending: false })
@@ -160,8 +171,18 @@ export async function getAdminPartRequests(filters: {
     return { rows: [], error: 'Unauthorized: staff privileges required.', configured: true };
   }
 
-  const supabase = await createServerSupabaseClient();
-  let query = supabase
+  if (!isServiceRoleConfigured()) {
+    return {
+      rows: [],
+      error: 'Server service-role configuration is required to view part requests.',
+      configured: true,
+    };
+  }
+
+  // Staff verified above; service_role reads internal admin_notes revoked from
+  // anon/authenticated in migration 0008 (matching migration 0005 partner workflow).
+  const adminDb = createAdminSupabaseClient();
+  let query = adminDb
     .from('part_requests')
     .select(
       'id, user_id, part_name, category_name, brand_model, specification, quantity, max_budget_bdt, notes, contact_name, contact_phone, contact_email, status, admin_notes, created_at, updated_at'

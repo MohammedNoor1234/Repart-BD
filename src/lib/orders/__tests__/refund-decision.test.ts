@@ -234,6 +234,9 @@ describe('decideRefundAction — approval balance validation', () => {
 
     expect(res.status).toBe('success');
     expect(updateSpy).toHaveBeenCalledTimes(1);
+    const auditPayload = mocks.writeAuditLog.mock.calls[0][0];
+    expect(auditPayload.newValues.has_admin_notes).toBe(true);
+    expect(JSON.stringify(auditPayload)).not.toContain('Unpaid COD order.');
   });
 
   it('blocks non-admin users before reading or mutating refunds', async () => {

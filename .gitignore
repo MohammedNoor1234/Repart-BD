@@ -10,6 +10,8 @@
 
 # Testing
 /coverage
+/playwright-report/
+/test-results/
 
 # Next.js
 /.next/
@@ -45,3 +47,9 @@ next-env.d.ts
 .DS_Store
 Thumbs.db
 ~$*
+
+# agent coordination (local only)
+AGENT_HANDOFF.md
+RELEASE_HANDOFF.md
+release-kit/
+.review-*.diff

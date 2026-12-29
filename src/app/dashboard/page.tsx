@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
 import {
   DashboardClient,
@@ -28,6 +29,11 @@ interface DashboardPageProps {
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const auth = await requireAuthenticatedUser('/dashboard');
+  // For administrators only, the Admin Console is the home dashboard.
+  // Customers and technicians retain access to the personal Customer Portal.
+  if (auth.configured && auth.isAdmin) {
+    redirect('/admin');
+  }
   const params = await searchParams;
 
   if (!auth.configured) {
