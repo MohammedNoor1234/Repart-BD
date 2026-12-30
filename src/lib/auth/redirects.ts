@@ -31,6 +31,9 @@ export function isAdminRole(userRoles: readonly AppRole[]): boolean {
  * Determines whether a pathname requires an authenticated session in middleware.
  */
 export function isProtectedRoutePath(pathname: string): boolean {
+  if (pathname === '/admin/login') {
+    return false;
+  }
   return (
     pathname === '/dashboard' ||
     pathname.startsWith('/dashboard/') ||

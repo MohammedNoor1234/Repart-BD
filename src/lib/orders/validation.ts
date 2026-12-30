@@ -172,7 +172,7 @@ export const placeOrderSchema = z
     customerPhone: z
       .string()
       .trim()
-      .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (e.g., 017XXXXXXXX).'),
+      .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'),
     customerEmail: z.string().trim().email('Enter a valid email address.').optional().or(z.literal('')),
     division: z.string().trim().min(2, 'Select a division.').max(40),
     district: z.string().trim().min(2, 'Enter district / city.').max(60),

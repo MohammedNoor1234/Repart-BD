@@ -19,7 +19,9 @@ interface SiteHeaderProps {
 }
 
 const NAV_LINKS = [
+  { href: '/', label: 'Home' },
   { href: '/parts', label: 'Spare Parts' },
+  { href: '/categories', label: 'Categories' },
   { href: '/sell-electronics', label: 'Sell Electronics' },
   { href: '/how-it-works', label: 'How It Works' },
   { href: '/partners', label: 'Partners' },
@@ -30,7 +32,6 @@ export function SiteHeader({
   brand,
   dataSource,
   isAuthenticated = false,
-  isStaff = false,
   isAdmin = false,
 }: SiteHeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -52,7 +53,7 @@ export function SiteHeader({
       {/* Subtle transparency status strip */}
       <div className="border-b border-[#E8E3DC]/90 bg-[#171717] text-[#F8F6F2]">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-1.5 font-mono text-[10.5px] sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <span
               className={`h-1.5 w-1.5 rounded-full ${
                 dataSource === 'supabase' ? 'bg-[#849B83]' : 'bg-[#C65B60]'
@@ -80,8 +81,10 @@ export function SiteHeader({
             <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
               {NAV_LINKS.map((item) => {
                 const isActive =
-                  pathname === item.href ||
-                  (item.href !== '/' && pathname.startsWith(`${item.href}/`));
+                  item.href === '/'
+                    ? pathname === '/'
+                    : !item.href.includes('#') &&
+                      (pathname === item.href || pathname.startsWith(`${item.href}/`));
                 return (
                   <Link
                     key={item.href}
@@ -119,14 +122,6 @@ export function SiteHeader({
                 </span>
               )}
             </button>
-            {isStaff && !isAdmin && (
-              <Link
-                href="/admin"
-                className="glass-pill inline-flex items-center rounded-full px-3.5 py-1.5 text-[13px] font-medium text-[#A83D42] transition-colors hover:border-[#A83D42]"
-              >
-                Admin
-              </Link>
-            )}
             <Link
               href={dashboardHref}
               className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-[#171717] transition-colors hover:border-[#171717]/30"
@@ -215,21 +210,12 @@ export function SiteHeader({
                 <User className="h-3.5 w-3.5" /> {isAuthenticated ? 'Dashboard' : 'Sign In'}
               </Link>
             </div>
-            {isStaff && !isAdmin && (
-              <Link
-                href="/admin"
-                onClick={() => setMobileOpen(false)}
-                className="mt-2 flex w-full items-center justify-center rounded-full border border-[#A83D42]/40 bg-white py-2 text-xs font-medium text-[#A83D42]"
-              >
-                Admin Console
-              </Link>
-            )}
             <Link
               href="/sell-electronics"
               onClick={() => setMobileOpen(false)}
               className="mt-2.5 flex w-full items-center justify-center rounded-full bg-[#A83D42] py-2.5 text-xs font-medium text-white"
             >
-              Sell Your Electronics
+              Request to Sell Electronics
             </Link>
           </motion.div>
         )}

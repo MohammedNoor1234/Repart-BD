@@ -338,7 +338,7 @@ export function BuybackIntelligenceClient({ analytics, repairs, isAdmin }: Props
               <input
                 name="contactPhone"
                 required
-                placeholder="017XXXXXXXX *"
+                placeholder="013–019XXXXXXXX *"
                 className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 font-mono"
               />
               <input

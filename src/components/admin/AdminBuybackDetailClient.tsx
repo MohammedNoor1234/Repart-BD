@@ -6,7 +6,9 @@ import {
   DollarSign,
   Loader2,
   Lock,
+  MessageCircle,
   PackagePlus,
+  Phone,
   Recycle,
   ShieldCheck,
   Truck,
@@ -28,6 +30,8 @@ import {
   canTransitionBuybackStatus,
   isEligibleForComponentRecovery,
 } from '@/lib/domain/status';
+import { getBuybackBadgeTone, getToneBadgeClasses } from '@/lib/domain/customer-guidance';
+import { toTelHref, toWhatsAppHref } from '@/lib/domain/phone';
 import { formatBdt } from '@/lib/domain/pricing';
 import type { AdminBuybackDetail } from '@/lib/buyback/queries';
 import type { BuybackStatus } from '@/types/domain';
@@ -73,6 +77,11 @@ export function AdminBuybackDetailClient({ detail, pricingRules }: Props) {
   const canInitialQuote = canTransitionBuybackStatus(request.status, 'initial_quoted');
   const canFinalQuote = canTransitionBuybackStatus(request.status, 'final_offered');
   const recoveryEligible = isEligibleForComponentRecovery(request.status);
+  const telHref = toTelHref(request.contactPhone);
+  const whatsappHref = toWhatsAppHref(
+    request.contactPhone,
+    `Hello ${request.contactName}, regarding your RePart BD buyback request ${request.referenceCode} (${request.brandName} ${request.modelName}).`
+  );
 
   return (
     <div className="space-y-6">
@@ -91,7 +100,11 @@ export function AdminBuybackDetailClient({ detail, pricingRules }: Props) {
               <strong className="uppercase text-[#171717]">{request.pickupPreference}</strong>
             </p>
           </div>
-          <span className="rounded-full border border-[#A83D42]/30 bg-[#A83D42]/10 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-[#8E2F34]">
+          <span
+            className={`rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-semibold ${getToneBadgeClasses(
+              getBuybackBadgeTone(request.status)
+            )}`}
+          >
             {BUYBACK_STATUS_LABELS[request.status] ?? request.status}
           </span>
         </div>
@@ -104,6 +117,30 @@ export function AdminBuybackDetailClient({ detail, pricingRules }: Props) {
             <p className="mt-1 font-medium text-[#171717]">{request.contactName}</p>
             <p className="text-[#77736F]">{request.contactPhone}</p>
             {request.contactEmail && <p className="text-[#77736F]">{request.contactEmail}</p>}
+            {(telHref || whatsappHref) && (
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {telHref && (
+                  <a
+                    href={telHref}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E8E3DC] bg-white px-3 py-1 text-[11px] font-medium text-[#171717] transition-colors hover:border-[#171717]"
+                  >
+                    <Phone className="h-3 w-3" aria-hidden="true" />
+                    <span>Call</span>
+                  </a>
+                )}
+                {whatsappHref && (
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#849B83]/45 bg-[#849B83]/15 px-3 py-1 text-[11px] font-medium text-[#2F4430] transition-colors hover:bg-[#849B83]/25"
+                  >
+                    <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                    <span>WhatsApp</span>
+                  </a>
+                )}
+              </div>
+            )}
           </div>
           <div>
             <span className="block font-mono text-[10px] uppercase tracking-[0.06em] text-[#77736F]">

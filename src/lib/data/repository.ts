@@ -36,7 +36,32 @@ export interface MarketplaceFilterParams {
   grade?: string;
   testStatus?: string;
   inStockOnly?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
   sort?: 'newest' | 'price_asc' | 'price_desc';
+  page?: number;
+  pageSize?: number;
+}
+
+/**
+ * Pure brand matcher supporting exact slug/name matches first, then safe partial substring matching
+ * (e.g., "del" -> "Dell") while sanitizing PostgREST filter syntax characters.
+ */
+export function findMatchingBrandIds<T extends { id: string; name: string; slug: string }>(
+  brands: T[],
+  rawBrandFilter: string
+): string[] {
+  const safe = sanitizePostgrestSearch(rawBrandFilter, 60).toLowerCase();
+  if (!safe) return [];
+  const exact = brands.filter(
+    (b) => b.slug.toLowerCase() === safe || b.name.toLowerCase() === safe
+  );
+  if (exact.length > 0) {
+    return exact.map((b) => b.id);
+  }
+  return brands
+    .filter((b) => b.name.toLowerCase().includes(safe) || b.slug.toLowerCase().includes(safe))
+    .map((b) => b.id);
 }
 
 interface ProductRow {
@@ -243,8 +268,14 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
   products: ProductSummary[];
   categories: ProductCategory[];
   brands: BrandSummary[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
   loadError?: string | null;
 }> {
+  const page = Math.max(1, filters.page ?? 1);
+  const pageSize = Math.min(48, Math.max(6, filters.pageSize ?? 12));
+
   if (!isSupabaseConfigured()) {
     let items: ProductSummary[] = [...DEV_PRODUCTS];
     if (filters.query) {
@@ -253,6 +284,7 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
         (p) =>
           p.name.toLowerCase().includes(q) ||
           p.sku.toLowerCase().includes(q) ||
+          p.categoryName.toLowerCase().includes(q) ||
           (p.brandName ?? '').toLowerCase().includes(q) ||
           p.shortDescription.toLowerCase().includes(q)
       );
@@ -263,7 +295,9 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
     if (filters.brand) {
       const b = filters.brand.toLowerCase();
       items = items.filter(
-        (p) => (p.brandSlug ?? '').toLowerCase() === b || (p.brandName ?? '').toLowerCase() === b
+        (p) =>
+          (p.brandSlug ?? '').toLowerCase() === b ||
+          (p.brandName ?? '').toLowerCase().includes(b)
       );
     }
     if (filters.grade) {
@@ -275,6 +309,12 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
     if (filters.inStockOnly) {
       items = items.filter((p) => p.stockQty > 0);
     }
+    if (typeof filters.minPrice === 'number' && Number.isFinite(filters.minPrice)) {
+      items = items.filter((p) => p.priceBdt >= filters.minPrice!);
+    }
+    if (typeof filters.maxPrice === 'number' && Number.isFinite(filters.maxPrice)) {
+      items = items.filter((p) => p.priceBdt <= filters.maxPrice!);
+    }
     if (filters.sort === 'price_asc') {
       items.sort((a, b) => a.priceBdt - b.priceBdt);
     } else if (filters.sort === 'price_desc') {
@@ -282,11 +322,15 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
     } else {
       items.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
     }
+    const start = (page - 1) * pageSize;
     return {
       source: 'development_seed',
-      products: items,
+      products: items.slice(start, start + pageSize),
       categories: DEV_CATEGORIES,
       brands: DEV_BRANDS,
+      totalCount: items.length,
+      page,
+      pageSize,
     };
   }
 
@@ -300,32 +344,95 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
         .order('sort_order', { ascending: true }),
       supabase
         .from('brands')
-        .select('name, slug')
+        .select('id, name, slug')
         .eq('is_active', true)
         .order('name', { ascending: true }),
     ]);
 
-    const brandJoin = filters.brand ? 'brands!inner(name, slug)' : 'brands(name, slug)';
+    const categoryRows = categoriesRes.data ?? [];
+    const brandRows = brandsRes.data ?? [];
+
+    // Support exact brand slug/name OR safe partial brand autocomplete text (e.g., "del" -> "Dell")
+    let matchedBrandIds: string[] | null = null;
+    if (filters.brand && sanitizePostgrestSearch(filters.brand, 60)) {
+      matchedBrandIds = findMatchingBrandIds(brandRows, filters.brand);
+    }
+
+    const brandJoin =
+      matchedBrandIds && matchedBrandIds.length > 0
+        ? 'brands!inner(name, slug)'
+        : 'brands(name, slug)';
     let query = supabase
       .from('products')
       .select(
-        `id, sku, slug, name, price_bdt, stock_qty, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories!inner(name, slug), ${brandJoin}, product_images(id, storage_path, alt_text, is_primary)`
+        `id, sku, slug, name, price_bdt, stock_qty, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories!inner(name, slug), ${brandJoin}, product_images(id, storage_path, alt_text, is_primary)`,
+        { count: 'exact' }
       )
       .eq('status', 'published');
+
+    if (matchedBrandIds !== null && matchedBrandIds.length === 0) {
+      return {
+        source: 'supabase',
+        products: [],
+        categories: categoryRows.map((c) => ({
+          id: c.id,
+          name: c.name,
+          slug: c.slug,
+          description: c.description,
+          sortOrder: c.sort_order,
+          isFeatured: c.is_featured,
+        })),
+        brands: brandRows.map((b) => ({ name: b.name, slug: b.slug })),
+        totalCount: 0,
+        page,
+        pageSize,
+      };
+    }
 
     if (filters.query) {
       const safe = sanitizePostgrestSearch(filters.query, 80);
       if (safe) {
-        query = query.or(
-          `name.ilike.%${safe}%,sku.ilike.%${safe}%,short_description.ilike.%${safe}%`
-        );
+        const lower = safe.toLowerCase();
+        const matchingBrandIds = brandRows
+          .filter((b) => b.name.toLowerCase().includes(lower) || b.slug.toLowerCase().includes(lower))
+          .map((b) => b.id)
+          .slice(0, 12);
+        const matchingCatIds = categoryRows
+          .filter((c) => c.name.toLowerCase().includes(lower) || c.slug.toLowerCase().includes(lower))
+          .map((c) => c.id)
+          .slice(0, 12);
+
+        const { data: compatRows } = await supabase
+          .from('product_compatibility')
+          .select('product_id')
+          .or(`brand_name.ilike.%${safe}%,model_name.ilike.%${safe}%`)
+          .limit(30);
+        const compatProductIds = (compatRows ?? [])
+          .map((r) => String(r.product_id))
+          .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+
+        const clauses = [
+          `name.ilike.%${safe}%`,
+          `sku.ilike.%${safe}%`,
+          `short_description.ilike.%${safe}%`,
+        ];
+        if (matchingBrandIds.length > 0) {
+          clauses.push(`brand_id.in.(${matchingBrandIds.join(',')})`);
+        }
+        if (matchingCatIds.length > 0) {
+          clauses.push(`category_id.in.(${matchingCatIds.join(',')})`);
+        }
+        if (compatProductIds.length > 0) {
+          clauses.push(`id.in.(${compatProductIds.join(',')})`);
+        }
+        query = query.or(clauses.join(','));
       }
     }
     if (filters.category) {
       query = query.eq('product_categories.slug', filters.category);
     }
-    if (filters.brand) {
-      query = query.eq('brands.slug', filters.brand);
+    if (matchedBrandIds && matchedBrandIds.length > 0) {
+      query = query.in('brand_id', matchedBrandIds);
     }
     if (filters.grade) {
       query = query.eq('condition_grade', filters.grade);
@@ -336,6 +443,12 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
     if (filters.inStockOnly) {
       query = query.gt('stock_qty', 0);
     }
+    if (typeof filters.minPrice === 'number' && Number.isFinite(filters.minPrice) && filters.minPrice >= 0) {
+      query = query.gte('price_bdt', filters.minPrice);
+    }
+    if (typeof filters.maxPrice === 'number' && Number.isFinite(filters.maxPrice) && filters.maxPrice >= 0) {
+      query = query.lte('price_bdt', filters.maxPrice);
+    }
     if (filters.sort === 'price_asc') {
       query = query.order('price_bdt', { ascending: true });
     } else if (filters.sort === 'price_desc') {
@@ -344,24 +457,30 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
       query = query.order('created_at', { ascending: false });
     }
 
-    const { data, error } = await query.limit(48);
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+    const { data, count, error } = await query.range(from, to);
     if (error) {
       throw error;
     }
 
+    const mapped = ((data as ProductRow[] | null) ?? []).map(mapProductRow);
+
     return {
       source: 'supabase',
-      products: ((data as ProductRow[] | null) ?? []).map(mapProductRow),
-      categories:
-        categoriesRes.data?.map((c) => ({
-          id: c.id,
-          name: c.name,
-          slug: c.slug,
-          description: c.description,
-          sortOrder: c.sort_order,
-          isFeatured: c.is_featured,
-        })) ?? [],
-      brands: brandsRes.data?.map((b) => ({ name: b.name, slug: b.slug })) ?? [],
+      products: mapped,
+      categories: categoryRows.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        description: c.description,
+        sortOrder: c.sort_order,
+        isFeatured: c.is_featured,
+      })),
+      brands: brandRows.map((b) => ({ name: b.name, slug: b.slug })),
+      totalCount: typeof count === 'number' ? count : mapped.length,
+      page,
+      pageSize,
     };
   } catch (err) {
     console.error('Failed to query marketplace products:', err);
@@ -370,7 +489,66 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
       products: [],
       categories: [],
       brands: [],
+      totalCount: 0,
+      page,
+      pageSize,
       loadError: 'Unable to load the live spare-parts catalog right now. Please try again shortly.',
+    };
+  }
+}
+
+/**
+ * Loads published products once for /categories & /categories/[...] taxonomy views.
+ * Never fabricates products when database has zero matching records.
+ */
+export async function getPublishedCatalogSnapshot(): Promise<{
+  source: 'supabase' | 'development_seed';
+  products: ProductSummary[];
+  brands: BrandSummary[];
+  loadError?: string | null;
+}> {
+  if (!isSupabaseConfigured()) {
+    return {
+      source: 'development_seed',
+      products: [...DEV_PRODUCTS],
+      brands: DEV_BRANDS,
+    };
+  }
+
+  try {
+    const supabase = await createServerSupabaseClient();
+    const [productsRes, brandsRes] = await Promise.all([
+      supabase
+        .from('products')
+        .select(
+          'id, sku, slug, name, price_bdt, stock_qty, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories!inner(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)'
+        )
+        .eq('status', 'published')
+        .order('created_at', { ascending: false })
+        .limit(200),
+      supabase
+        .from('brands')
+        .select('name, slug')
+        .eq('is_active', true)
+        .order('name', { ascending: true }),
+    ]);
+
+    if (productsRes.error) {
+      throw productsRes.error;
+    }
+
+    return {
+      source: 'supabase',
+      products: ((productsRes.data as ProductRow[] | null) ?? []).map(mapProductRow),
+      brands: (brandsRes.data ?? []).map((b) => ({ name: b.name, slug: b.slug })),
+    };
+  } catch (err) {
+    console.error('Failed to load published catalog snapshot:', err);
+    return {
+      source: 'supabase',
+      products: [],
+      brands: [],
+      loadError: 'Unable to load category inventory right now. Please try again shortly.',
     };
   }
 }

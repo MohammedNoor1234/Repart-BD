@@ -39,7 +39,7 @@ describe('SiteHeader role-aware Dashboard home routing', () => {
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
   });
 
-  it('keeps both Admin (/admin) and Dashboard (/dashboard) links for technicians', () => {
+  it('hides the public Admin pill for technicians while keeping Dashboard pointing to /dashboard', () => {
     render(
       <SiteHeader
         brand={TEST_BRAND}
@@ -51,7 +51,7 @@ describe('SiteHeader role-aware Dashboard home routing', () => {
     );
 
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
-    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
   });
 
   it('points Dashboard to /dashboard and hides Admin link for customers', () => {

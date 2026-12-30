@@ -7,7 +7,9 @@ import { CartProvider } from '@/components/cart/CartProvider';
 import { CartDrawer } from '@/components/cart/CartDrawer';
 import { FloatingSupportWidget } from '@/components/support/FloatingSupportWidget';
 import { MotionProvider } from '@/components/motion/MotionPrimitives';
+import { AnnouncementBanner } from '@/components/shared/AnnouncementBanner';
 import { getAiSupportConfigStatus } from '@/lib/ai-support/provider';
+import { getActivePublicAnnouncements } from '@/lib/cms/queries';
 import { getSiteBrandSettings } from '@/lib/data/repository';
 import { getServerAuthContext } from '@/lib/auth/session';
 
@@ -53,9 +55,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [{ brand, source }, auth] = await Promise.all([
+  const [{ brand, source }, auth, announcements] = await Promise.all([
     getSiteBrandSettings(),
     getServerAuthContext(),
+    getActivePublicAnnouncements(),
   ]);
   const aiStatus = getAiSupportConfigStatus();
 
@@ -80,6 +83,7 @@ export default async function RootLayout({
               isStaff={auth.isStaff}
               isAdmin={auth.isAdmin}
             />
+            <AnnouncementBanner announcements={announcements} />
             <main id="main-content" className="flex-1">
               {children}
             </main>

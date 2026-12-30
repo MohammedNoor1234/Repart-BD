@@ -80,19 +80,28 @@ export function CategoryExplorer({
             ? activeCategory.description
             : 'Filter across recovered memory, storage drives, displays, power adapters, cooling units, and technician donor boards.'}
         </p>
-        <Link
-          href={
-            activeSlug === 'all'
-              ? '/parts'
-              : `/parts?category=${encodeURIComponent(activeSlug)}`
-          }
-          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#A83D42] hover:text-[#8E2F34]"
-        >
-          <span>
-            {activeCategory ? `Open ${activeCategory.name}` : 'Open full catalog'}
-          </span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
+        <div className="flex shrink-0 flex-wrap items-center gap-4">
+          <Link
+            href="/categories"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#171717] hover:text-[#A83D42]"
+          >
+            <span>All category pages</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+          <Link
+            href={
+              activeSlug === 'all'
+                ? '/parts'
+                : `/parts?category=${encodeURIComponent(activeSlug)}`
+            }
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A83D42] hover:text-[#8E2F34]"
+          >
+            <span>
+              {activeCategory ? `Open ${activeCategory.name}` : 'Open full catalog'}
+            </span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
 
       {/* Animated grid */}

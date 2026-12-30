@@ -30,6 +30,11 @@ export function SiteFooter({ brand }: SiteFooterProps) {
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-[#F8F6F2]/80">
               <li>
+                <Link href="/categories" className="transition-colors hover:text-[#C65B60]">
+                  Browse Categories
+                </Link>
+              </li>
+              <li>
                 <Link href="/parts" className="transition-colors hover:text-[#C65B60]">
                   Explore Spare Parts
                 </Link>

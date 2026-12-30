@@ -15,7 +15,14 @@ import {
 } from 'lucide-react';
 import { submitBuybackAction, type BuybackActionState } from '@/lib/buyback/actions';
 import { formatBdt } from '@/lib/domain/pricing';
+import { bdPhoneRegex } from '@/lib/domain/validation';
 import type { BuybackFormOptions } from '@/lib/buyback/queries';
+
+interface StepValidationIssue {
+  step: number;
+  fieldId: string;
+  message: string;
+}
 
 interface SellElectronicsFormProps {
   options: BuybackFormOptions;
@@ -57,7 +64,117 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
 
   const [previews, setPreviews] = useState<{ name: string; size: number; url: string }[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [stepErrors, setStepErrors] = useState<StepValidationIssue[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const validateStep = (targetStep: number): StepValidationIssue[] => {
+    const issues: StepValidationIssue[] = [];
+    if (targetStep === 1) {
+      if (!categoryId.trim()) {
+        issues.push({ step: 1, fieldId: 'bb-category', message: 'Please select a device category.' });
+      }
+      if (brandName.trim().length < 2) {
+        issues.push({ step: 1, fieldId: 'bb-brand-name', message: 'Brand name is required (min 2 characters).' });
+      }
+      if (modelName.trim().length < 2) {
+        issues.push({ step: 1, fieldId: 'bb-model-name', message: 'Device model is required (min 2 characters).' });
+      }
+    } else if (targetStep === 2) {
+      if (conditionSummary.trim().length < 5) {
+        issues.push({
+          step: 2,
+          fieldId: 'bb-condition',
+          message: 'Describe overall physical condition (min 5 characters).',
+        });
+      }
+      if (faultDescription.trim().length < 10) {
+        issues.push({
+          step: 2,
+          fieldId: 'bb-faults',
+          message: 'Describe faults or damage clearly (min 10 characters).',
+        });
+      }
+      if (photoError) {
+        issues.push({ step: 2, fieldId: 'bb-photos', message: photoError });
+      }
+    } else if (targetStep === 3) {
+      if (contactName.trim().length < 2) {
+        issues.push({ step: 3, fieldId: 'bb-cname', message: 'Contact name is required (min 2 characters).' });
+      }
+      if (!bdPhoneRegex.test(contactPhone.trim())) {
+        issues.push({
+          step: 3,
+          fieldId: 'bb-cphone',
+          message: 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).',
+        });
+      }
+      if (contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) {
+        issues.push({ step: 3, fieldId: 'bb-cemail', message: 'Enter a valid email address.' });
+      }
+      if (collectionAddress.trim().length < 8) {
+        issues.push({
+          step: 3,
+          fieldId: 'bb-address',
+          message: 'Provide a complete collection or return address (min 8 characters).',
+        });
+      }
+      if (!ownershipConfirmed) {
+        issues.push({
+          step: 3,
+          fieldId: 'bb-ownership',
+          message: 'You must confirm lawful ownership of the device.',
+        });
+      }
+      if (!policyAccepted) {
+        issues.push({
+          step: 3,
+          fieldId: 'bb-policy',
+          message: 'You must accept the inspection and return-shipping policy.',
+        });
+      }
+      if (!dataWipeAcknowledged) {
+        issues.push({
+          step: 3,
+          fieldId: 'bb-wipe',
+          message: 'Please acknowledge the data-wipe and personal-data warning.',
+        });
+      }
+    }
+    return issues;
+  };
+
+  const focusFieldAfterStepSwitch = (fieldId: string) => {
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(fieldId);
+      if (el instanceof HTMLElement) {
+        el.focus({ preventScroll: false });
+      }
+    });
+  };
+
+  const handleContinue = () => {
+    const issues = validateStep(step);
+    if (issues.length > 0) {
+      setStepErrors(issues);
+      focusFieldAfterStepSwitch(issues[0].fieldId);
+      return;
+    }
+    setStepErrors([]);
+    setStep((s) => Math.min(4, s + 1));
+  };
+
+  const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const allIssues = [...validateStep(1), ...validateStep(2), ...validateStep(3)];
+    if (allIssues.length > 0) {
+      e.preventDefault();
+      const first = allIssues[0];
+      setStepErrors(allIssues);
+      setStep(first.step);
+      focusFieldAfterStepSwitch(first.fieldId);
+      return;
+    }
+    setStepErrors([]);
+  };
 
   const filteredModels = options.models.filter(
     (m) => (!brandId || m.brandId === brandId) && (!categoryId || m.categoryId === categoryId)
@@ -176,11 +293,41 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
         })}
       </div>
 
-      {/* Form (keeps all inputs mounted so FormData always submits complete state + files) */}
+      {/* Form (noValidate prevents browser crashes on hidden inactive steps; all steps validate client- and server-side) */}
       <form
         action={formAction}
+        noValidate
+        onSubmit={handleFormSubmit}
         className="rounded-3xl border border-[#E8E3DC] bg-white p-6 sm:p-8 space-y-6"
       >
+        {stepErrors.length > 0 && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl border border-[#A83D42]/35 bg-[#A83D42]/[0.06] p-4 text-xs text-[#8E2F34]"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-medium">Please complete the highlighted fields before continuing:</p>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+                {stepErrors.map((issue) => (
+                  <li key={`${issue.step}-${issue.fieldId}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep(issue.step);
+                        focusFieldAfterStepSwitch(issue.fieldId);
+                      }}
+                      className="text-left underline decoration-[#A83D42]/45 underline-offset-2 hover:text-[#171717]"
+                    >
+                      Step {issue.step}: {issue.message}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
         {state.status === 'error' && state.message && (
           <div className="flex items-start gap-2.5 rounded-2xl border border-[#A83D42]/35 bg-[#A83D42]/[0.06] p-4 text-xs text-[#8E2F34]">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -216,7 +363,7 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
                 name="categoryId"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                required
+                aria-required="true"
                 className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2.5 text-sm text-[#171717] focus:border-[#A83D42] focus:outline-none"
               >
                 {options.categories.map((c) => (
@@ -262,7 +409,7 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
                 id="bb-brand-name"
                 name="brandName"
                 type="text"
-                required
+                aria-required="true"
                 value={brandName}
                 onChange={(e) => setBrandName(e.target.value)}
                 placeholder="e.g., Dell, Samsung, Xiaomi"
@@ -279,7 +426,7 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
                 name="modelName"
                 type="text"
                 list="bb-known-models"
-                required
+                aria-required="true"
                 value={modelName}
                 onChange={(e) => setModelName(e.target.value)}
                 placeholder="Select or enter custom model"
@@ -329,7 +476,7 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
                 id="bb-condition"
                 name="conditionSummary"
                 type="text"
-                required
+                aria-required="true"
                 value={conditionSummary}
                 onChange={(e) => setConditionSummary(e.target.value)}
                 placeholder="e.g., Cracked left hinge, clean screen"
@@ -369,7 +516,7 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
               id="bb-faults"
               name="faultDescription"
               rows={4}
-              required
+              aria-required="true"
               value={faultDescription}
               onChange={(e) => setFaultDescription(e.target.value)}
               placeholder="Describe screen issues, liquid damage, battery swelling, dead ports, BIOS/motherboard faults, etc."
@@ -546,7 +693,7 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
                 id="bb-cname"
                 name="contactName"
                 type="text"
-                required
+                aria-required="true"
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
@@ -561,10 +708,10 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
                 id="bb-cphone"
                 name="contactPhone"
                 type="tel"
-                required
+                aria-required="true"
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
-                placeholder="017XXXXXXXX"
+                placeholder="013–019XXXXXXXX"
                 className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
               />
             </div>
@@ -592,7 +739,7 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
               id="bb-address"
               name="collectionAddress"
               rows={2}
-              required
+              aria-required="true"
               value={collectionAddress}
               onChange={(e) => setCollectionAddress(e.target.value)}
               placeholder="House, Road, Area, District, Division"
@@ -614,22 +761,24 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
           <div className="space-y-3 rounded-2xl border border-[#E8E3DC] bg-[#F8F6F2]/60 p-4 text-xs text-[#242323]">
             <label className="flex items-start gap-2.5">
               <input
+                id="bb-ownership"
                 type="checkbox"
                 name="ownershipConfirmed"
                 checked={ownershipConfirmed}
                 onChange={(e) => setOwnershipConfirmed(e.target.checked)}
-                required
+                aria-required="true"
                 className="mt-0.5 h-4 w-4 accent-[#A83D42]"
               />
               <span>I confirm I am the lawful owner (or authorized representative) of this device.</span>
             </label>
             <label className="flex items-start gap-2.5">
               <input
+                id="bb-policy"
                 type="checkbox"
                 name="policyAccepted"
                 checked={policyAccepted}
                 onChange={(e) => setPolicyAccepted(e.target.checked)}
-                required
+                aria-required="true"
                 className="mt-0.5 h-4 w-4 accent-[#A83D42]"
               />
               <span>
@@ -638,11 +787,12 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
             </label>
             <label className="flex items-start gap-2.5">
               <input
+                id="bb-wipe"
                 type="checkbox"
                 name="dataWipeAcknowledged"
                 checked={dataWipeAcknowledged}
                 onChange={(e) => setDataWipeAcknowledged(e.target.checked)}
-                required
+                aria-required="true"
                 className="mt-0.5 h-4 w-4 accent-[#A83D42]"
               />
               <span>
@@ -706,7 +856,7 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
           {step < 4 ? (
             <button
               type="button"
-              onClick={() => setStep((s) => Math.min(4, s + 1))}
+              onClick={handleContinue}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#171717] px-6 py-2.5 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42]"
             >
               <span>Continue</span>

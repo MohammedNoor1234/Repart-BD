@@ -24,7 +24,7 @@ export const signUpSchema = z
     phone: z
       .string()
       .trim()
-      .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (e.g., 017XXXXXXXX).')
+      .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).')
       .optional()
       .or(z.literal('')),
     password: z
@@ -43,7 +43,7 @@ export const profileUpdateSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (e.g., 017XXXXXXXX).')
+    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).')
     .optional()
     .or(z.literal('')),
   preferredLocale: z.enum(['en', 'bn']),
@@ -60,3 +60,38 @@ export const addressSchema = z.object({
   postalCode: z.string().trim().max(12).optional().or(z.literal('')),
   isDefault: z.boolean().optional(),
 });
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address.'),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters.')
+      .max(128),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match.',
+    path: ['confirmPassword'],
+  });
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required.').max(128),
+    newPassword: z
+      .string()
+      .min(8, 'New password must be at least 8 characters.')
+      .max(128),
+    confirmNewPassword: z.string(),
+  })
+  .refine((data) => data.newPassword === data.confirmNewPassword, {
+    message: 'New passwords do not match.',
+    path: ['confirmNewPassword'],
+  })
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    message: 'New password must be different from your current password.',
+    path: ['newPassword'],
+  });

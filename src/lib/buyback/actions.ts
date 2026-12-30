@@ -17,6 +17,7 @@ import {
 import {
   BUYBACK_IMAGE_MAX_COUNT,
   CUSTOMER_CANCELLABLE_BUYBACK_STATUSES,
+  CUSTOMER_EDITABLE_BUYBACK_STATUSES,
   INSPECTION_EVIDENCE_MAX_COUNT,
   cancelBuybackSchema,
   createQuotationSchema,
@@ -27,6 +28,7 @@ import {
   recoveryRecordSchema,
   submitBuybackSchema,
   updateBuybackStatusSchema,
+  updateCustomerBuybackSchema,
   validateBuybackImageMeta,
   validateInspectionEvidenceMeta,
 } from './validation';
@@ -372,6 +374,134 @@ export async function cancelBuybackRequestAction(
   return {
     status: 'success',
     message: `Buyback request ${req.reference_code} has been withdrawn and cancelled.`,
+  };
+}
+
+/**
+ * Allows the owning customer to edit non-admin submission fields strictly while the request is
+ * still in 'submitted' or 'under_review'. Never modifies status, offers, or admin notes.
+ */
+export async function updateBuybackRequestAction(
+  _prevState: BuybackActionState,
+  formData: FormData
+): Promise<BuybackActionState> {
+  if (!isSupabaseConfigured()) {
+    return { status: 'error', message: 'Supabase is not configured.' };
+  }
+  const auth = await getServerAuthContext();
+  if (!auth.userId) {
+    return { status: 'error', message: 'Please sign in to edit your buyback request.' };
+  }
+
+  const rawExpected = String(formData.get('expectedPriceBdt') ?? '').trim();
+  const parsedExpected = rawExpected === '' ? null : Number(rawExpected);
+
+  const parsed = updateCustomerBuybackSchema.safeParse({
+    buybackRequestId: formData.get('buybackRequestId'),
+    conditionSummary: formData.get('conditionSummary'),
+    faultDescription: formData.get('faultDescription'),
+    missingParts: formData.get('missingParts') ?? '',
+    expectedPriceBdt: parsedExpected,
+    pickupPreference: formData.get('pickupPreference'),
+    contactName: formData.get('contactName'),
+    contactPhone: formData.get('contactPhone'),
+    contactEmail: formData.get('contactEmail') ?? '',
+    collectionAddress: formData.get('collectionAddress'),
+  });
+
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: 'Please correct the highlighted fields.',
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: req } = await supabase
+    .from('buyback_requests')
+    .select('id, user_id, status, reference_code')
+    .eq('id', parsed.data.buybackRequestId)
+    .maybeSingle();
+
+  if (!req || req.user_id !== auth.userId) {
+    return { status: 'error', message: 'You are not authorized to edit this request.' };
+  }
+
+  const currentStatus = req.status as BuybackStatus;
+  if (!CUSTOMER_EDITABLE_BUYBACK_STATUSES.has(currentStatus)) {
+    return {
+      status: 'error',
+      message: `Buyback requests in "${currentStatus.replace(/_/g, ' ')}" status can no longer be edited. Please contact support if details changed.`,
+    };
+  }
+
+  if (!isServiceRoleConfigured()) {
+    return {
+      status: 'error',
+      message: 'Editing is temporarily unavailable because server role configuration is missing.',
+    };
+  }
+
+  const admin = createAdminSupabaseClient();
+  const { data: updated, error: updErr } = await admin
+    .from('buyback_requests')
+    .update({
+      condition_summary: parsed.data.conditionSummary,
+      fault_description: parsed.data.faultDescription,
+      missing_parts: parsed.data.missingParts || null,
+      expected_price_bdt: parsed.data.expectedPriceBdt,
+      pickup_preference: parsed.data.pickupPreference,
+      contact_name: parsed.data.contactName,
+      contact_phone: parsed.data.contactPhone,
+      contact_email: parsed.data.contactEmail || null,
+      collection_address: parsed.data.collectionAddress,
+    })
+    .eq('id', req.id)
+    .eq('user_id', auth.userId)
+    .eq('status', currentStatus)
+    .select('id')
+    .maybeSingle();
+
+  if (updErr) {
+    return { status: 'error', message: updErr.message || 'Could not update buyback request.' };
+  }
+  if (!updated) {
+    return {
+      status: 'error',
+      message: 'This request changed status just now and can no longer be edited. Please refresh.',
+    };
+  }
+
+  await admin.from('buyback_status_history').insert({
+    buyback_request_id: req.id,
+    from_status: currentStatus,
+    to_status: currentStatus,
+    note: 'Submission details updated by customer prior to quotation.',
+    changed_by: auth.userId,
+  });
+
+  await writeAuditLog({
+    actorId: auth.userId,
+    action: 'buyback_updated_by_customer',
+    entityType: 'buyback_request',
+    entityId: req.id,
+    oldValues: { status: currentStatus },
+    newValues: {
+      status: currentStatus,
+      reference_code: req.reference_code,
+      expected_price_bdt: parsed.data.expectedPriceBdt,
+      pickup_preference: parsed.data.pickupPreference,
+    },
+  });
+
+  revalidatePath('/track-request');
+  revalidatePath('/dashboard');
+  revalidatePath('/admin/buybacks');
+  revalidatePath(`/admin/buybacks/${req.id}`);
+  return {
+    status: 'success',
+    message: `Buyback request ${req.reference_code} updated successfully.`,
   };
 }
 

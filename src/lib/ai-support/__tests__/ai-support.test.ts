@@ -130,6 +130,38 @@ describe('Phase 9 — AI customer support guardrails & KB retrieval', () => {
     expect(okFetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
   });
 
+  it('logs safe HTTP diagnostic metadata without secrets on Gemini failure and falls back to Verified KB', async () => {
+    process.env.GEMINI_API_KEY = 'super-secret-gemini-key-xyz';
+    process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 404 })
+    );
+
+    const res = await generateSupportReply({
+      question: 'PRIVATE_USER_QUESTION_TOKEN shipping fee?',
+      knowledge: {
+        faqs: [],
+        policies: [],
+        shippingText: 'Dhaka BDT 70',
+        brandText: 'RePart BD',
+        matchingProducts: [],
+        ownOrderSummary: null,
+      },
+    });
+
+    expect(res.mode).toBe('knowledge_base');
+    expect(res.reply).toContain('Dhaka BDT 70');
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    const logged = JSON.stringify(warnSpy.mock.calls[0]);
+    expect(logged).toContain('model_not_found');
+    expect(logged).toContain('404');
+    expect(logged).not.toContain('super-secret-gemini-key-xyz');
+    expect(logged).not.toContain('PRIVATE_USER_QUESTION_TOKEN');
+    warnSpy.mockRestore();
+  });
+
   it('submits escalations using migration 0008-safe contact_messages columns only', async () => {
     const insertSpy = vi.fn().mockResolvedValue({ error: null });
     mocks.from.mockReturnValue({ insert: insertSpy });

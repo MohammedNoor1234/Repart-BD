@@ -8,6 +8,33 @@ export type AiSupportMode = 'gemini' | 'openai' | 'knowledge_base';
 
 const AI_TIMEOUT_MS = 12000;
 
+function classifyHttpStatus(status: number): string {
+  if (status === 400) return 'bad_request_or_invalid_key';
+  if (status === 401 || status === 403) return 'auth_or_permission_denied';
+  if (status === 404) return 'model_not_found';
+  if (status === 429) return 'quota_or_rate_limited';
+  if (status >= 500) return 'upstream_server_error';
+  return 'http_error';
+}
+
+function logAiFallbackDiagnostic(params: {
+  provider: 'gemini' | 'openai';
+  model: string;
+  status?: number;
+  reason: string;
+}): void {
+  // Never log API keys, request URLs containing secrets, user prompts, or PII.
+  console.warn(
+    'AI support fallback to Verified KB:',
+    JSON.stringify({
+      provider: params.provider,
+      model: params.model,
+      status: params.status ?? null,
+      reason: params.reason,
+    })
+  );
+}
+
 export function getAiSupportConfigStatus(): {
   configured: boolean;
   provider: AiSupportMode;
@@ -87,9 +114,9 @@ export async function generateSupportReply(params: {
 
   const systemPrompt = buildSystemPrompt(params.knowledge);
 
-  try {
-    if (geminiKey) {
-      const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  if (geminiKey) {
+    const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+    try {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
         {
@@ -105,7 +132,14 @@ export async function generateSupportReply(params: {
         }
       );
 
-      if (res.ok) {
+      if (!res.ok) {
+        logAiFallbackDiagnostic({
+          provider: 'gemini',
+          model,
+          status: res.status,
+          reason: classifyHttpStatus(res.status),
+        });
+      } else {
         const data = (await res.json()) as {
           candidates?: { content?: { parts?: { text?: string }[] } }[];
         };
@@ -119,9 +153,24 @@ export async function generateSupportReply(params: {
               kbResult.escalationRecommended || /escalat|support team|contact/i.test(text),
           };
         }
+        logAiFallbackDiagnostic({
+          provider: 'gemini',
+          model,
+          status: res.status,
+          reason: 'empty_response',
+        });
       }
-    } else if (openaiKey) {
-      const model = (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim();
+    } catch (err) {
+      const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+      logAiFallbackDiagnostic({
+        provider: 'gemini',
+        model,
+        reason: isTimeout ? 'timeout' : 'network_or_runtime_error',
+      });
+    }
+  } else if (openaiKey) {
+    const model = (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim();
+    try {
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -141,7 +190,14 @@ export async function generateSupportReply(params: {
         signal: AbortSignal.timeout(AI_TIMEOUT_MS),
       });
 
-      if (res.ok) {
+      if (!res.ok) {
+        logAiFallbackDiagnostic({
+          provider: 'openai',
+          model,
+          status: res.status,
+          reason: classifyHttpStatus(res.status),
+        });
+      } else {
         const data = (await res.json()) as {
           choices?: { message?: { content?: string } }[];
         };
@@ -155,10 +211,21 @@ export async function generateSupportReply(params: {
               kbResult.escalationRecommended || /escalat|support team|contact/i.test(text),
           };
         }
+        logAiFallbackDiagnostic({
+          provider: 'openai',
+          model,
+          status: res.status,
+          reason: 'empty_response',
+        });
       }
+    } catch (err) {
+      const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+      logAiFallbackDiagnostic({
+        provider: 'openai',
+        model,
+        reason: isTimeout ? 'timeout' : 'network_or_runtime_error',
+      });
     }
-  } catch (err) {
-    console.error('AI support provider call failed; falling back to knowledge base:', err);
   }
 
   return {

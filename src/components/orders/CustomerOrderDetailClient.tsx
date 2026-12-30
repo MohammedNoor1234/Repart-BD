@@ -1,14 +1,17 @@
 'use client';
 
 import { useActionState } from 'react';
+import Link from 'next/link';
 import {
   CheckCircle2,
   Clock,
   Info,
   Loader2,
+  Printer,
   RotateCcw,
   XCircle,
 } from 'lucide-react';
+import { isOrderInvoiceEligible } from '@/lib/domain/invoices';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { StatusProgressBar } from '@/components/shared/StatusProgressBar';
 import { OnlinePaymentPanel } from '@/components/orders/OnlinePaymentPanel';
@@ -96,13 +99,24 @@ export function CustomerOrderDetailClient({
               Placed {new Date(order.createdAt).toLocaleString('en-BD')}
             </p>
           </div>
-          <span
-            className={`rounded-full border px-3.5 py-1 font-mono text-[11px] font-semibold ${getToneBadgeClasses(
-              getOrderBadgeTone(order.status)
-            )}`}
-          >
-            {ORDER_STATUS_LABELS[order.status]}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {isOrderInvoiceEligible(order.status) && (
+              <Link
+                href={`/orders/${order.id}/invoice`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#849B83]/45 bg-[#849B83]/15 px-3.5 py-1 text-[11px] font-medium text-[#2F4430] hover:bg-[#849B83]/25"
+              >
+                <Printer className="h-3 w-3" aria-hidden="true" />
+                <span>Invoice / PDF</span>
+              </Link>
+            )}
+            <span
+              className={`rounded-full border px-3.5 py-1 font-mono text-[11px] font-semibold ${getToneBadgeClasses(
+                getOrderBadgeTone(order.status)
+              )}`}
+            >
+              {ORDER_STATUS_LABELS[order.status]}
+            </span>
+          </div>
         </div>
 
         {/* 5-Stage Fulfillment Progress */}

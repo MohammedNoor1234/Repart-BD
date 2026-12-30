@@ -13,7 +13,10 @@ import {
 import { fieldErrorsFromZod } from '@/lib/server/validation';
 import {
   addressSchema,
+  changePasswordSchema,
+  forgotPasswordSchema,
   profileUpdateSchema,
+  resetPasswordSchema,
   signInSchema,
   signUpSchema,
 } from '@/lib/domain/auth-validation';
@@ -70,6 +73,77 @@ export async function signInAction(
 
   revalidatePath('/', 'layout');
   redirect(nextPath);
+}
+
+/**
+ * Staff/Admin sign-in portal action for /admin/login.
+ * Strictly reuses Supabase Auth + server-side user_roles verification.
+ * Signs non-staff accounts back out so customers cannot access the admin portal.
+ */
+export async function adminSignInAction(
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return {
+      status: 'error',
+      message: 'Supabase environment variables (.env.local) are not configured yet.',
+    };
+  }
+
+  const parsed = signInSchema.safeParse({
+    email: formData.get('email'),
+    password: formData.get('password'),
+  });
+
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: 'Please correct the highlighted fields.',
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
+    };
+  }
+
+  const limit = await enforceRateLimit(RATE_LIMIT_RULES.authLogin, parsed.data.email);
+  if (!limit.allowed) {
+    return { status: 'error', message: formatRateLimitError(limit.retryAfterSeconds) };
+  }
+
+  const nextCandidate = sanitizeNextPath(String(formData.get('next') ?? '/admin'), '/admin');
+  const nextPath =
+    nextCandidate === '/admin' || nextCandidate.startsWith('/admin/') ? nextCandidate : '/admin';
+
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: parsed.data.email,
+    password: parsed.data.password,
+  });
+
+  if (error || !data.user) {
+    return {
+      status: 'error',
+      message: error?.message || 'Invalid email or password.',
+    };
+  }
+
+  const { data: roleRows } = await supabase
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', data.user.id);
+
+  const roles = (roleRows ?? []).map((r) => String(r.role));
+  const allowed = roles.includes('admin') || roles.includes('technician');
+
+  if (!allowed) {
+    await supabase.auth.signOut();
+    return {
+      status: 'error',
+      message: 'This account does not have administrator or technician access.',
+    };
+  }
+
+  revalidatePath('/', 'layout');
+  redirect(nextPath === '/admin/login' ? '/admin' : nextPath);
 }
 
 export async function signUpAction(
@@ -368,4 +442,180 @@ export async function setDefaultAddressAction(addressId: string): Promise<AuthAc
 
   revalidatePath('/dashboard');
   return { status: 'success', message: 'Default address updated.' };
+}
+
+/**
+ * Initiates Supabase password recovery via email.
+ * Always returns a generic success message to prevent email enumeration.
+ */
+export async function requestPasswordResetAction(
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return { status: 'error', message: 'Supabase is not configured.' };
+  }
+
+  const parsed = forgotPasswordSchema.safeParse({
+    email: formData.get('email'),
+  });
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: 'Please enter a valid email address.',
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
+    };
+  }
+
+  const limit = await enforceRateLimit(
+    RATE_LIMIT_RULES.authResendConfirmation,
+    parsed.data.email.toLowerCase()
+  );
+  if (!limit.allowed) {
+    return { status: 'error', message: formatRateLimitError(limit.retryAfterSeconds) };
+  }
+
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${siteUrl}/auth/callback?next=/auth/reset-password`,
+  });
+
+  if (error && /rate limit/i.test(error.message)) {
+    return {
+      status: 'error',
+      message: 'Too many recovery emails requested. Please wait a few minutes and try again.',
+    };
+  }
+
+  return {
+    status: 'success',
+    message:
+      'If an account exists for that email address, we have sent a password recovery link. Open it in the same browser you requested it from.',
+  };
+}
+
+/**
+ * Completes password reset using ONLY the verified Supabase recovery session cookie.
+ * Never accepts a user ID or email from the client.
+ */
+export async function resetPasswordAction(
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return { status: 'error', message: 'Supabase is not configured.' };
+  }
+
+  const parsed = resetPasswordSchema.safeParse({
+    password: formData.get('password'),
+    confirmPassword: formData.get('confirmPassword'),
+  });
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: 'Please review your new password.',
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      status: 'error',
+      message:
+        'Your recovery session has expired or is invalid. Please request a new password reset link.',
+    };
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+  });
+
+  if (error) {
+    return {
+      status: 'error',
+      message: error.message || 'Could not update your password. Please try again.',
+    };
+  }
+
+  revalidatePath('/', 'layout');
+  return {
+    status: 'success',
+    message: 'Your password has been updated successfully. You can now continue to your dashboard.',
+  };
+}
+
+/**
+ * Updates password from Account Settings after verifying the user's current password.
+ * Never logs or persists password values in application tables.
+ */
+export async function changePasswordAction(
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return { status: 'error', message: 'Supabase is not configured.' };
+  }
+
+  const parsed = changePasswordSchema.safeParse({
+    currentPassword: formData.get('currentPassword'),
+    newPassword: formData.get('newPassword'),
+    confirmNewPassword: formData.get('confirmNewPassword'),
+  });
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: 'Please correct the password fields.',
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user || !user.email) {
+    return { status: 'error', message: 'You must be signed in to change your password.' };
+  }
+
+  const limit = await enforceRateLimit(RATE_LIMIT_RULES.authLogin, user.email.toLowerCase());
+  if (!limit.allowed) {
+    return { status: 'error', message: formatRateLimitError(limit.retryAfterSeconds) };
+  }
+
+  // Verify the caller knows their current password before allowing rotation.
+  const { error: verifyErr } = await supabase.auth.signInWithPassword({
+    email: user.email,
+    password: parsed.data.currentPassword,
+  });
+
+  if (verifyErr) {
+    return {
+      status: 'error',
+      message: 'Current password is incorrect.',
+      fieldErrors: { currentPassword: 'Incorrect current password.' },
+    };
+  }
+
+  const { error: updateErr } = await supabase.auth.updateUser({
+    password: parsed.data.newPassword,
+  });
+
+  if (updateErr) {
+    return {
+      status: 'error',
+      message: updateErr.message || 'Could not update your password.',
+    };
+  }
+
+  return {
+    status: 'success',
+    message: 'Password updated successfully.',
+  };
 }

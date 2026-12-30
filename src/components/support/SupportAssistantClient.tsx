@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bot, Loader2, Send, ShieldAlert, UserCheck } from 'lucide-react';
 import { StatusBanner } from '@/components/shared/StatusBanner';
@@ -44,6 +44,7 @@ export function SupportAssistantClient({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showEscalation, setShowEscalation] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([
     {
       id: 'welcome',
@@ -60,6 +61,20 @@ export function SupportAssistantClient({
     escalateSupportChatAction,
     INITIAL_ESCALATION
   );
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    if (turns.length <= 1 && !loading) return;
+    if (typeof container.scrollTo === 'function') {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: 'smooth',
+      });
+    } else {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [turns, loading]);
 
   async function askQuestion(questionText: string) {
     const clean = questionText.trim();
@@ -143,8 +158,9 @@ export function SupportAssistantClient({
         }`}
       >
         <div
-          className={`space-y-3 overflow-y-auto pr-1 ${
-            compact ? 'max-h-[240px]' : 'max-h-[460px] space-y-4'
+          ref={scrollContainerRef}
+          className={`space-y-3 overflow-y-auto scroll-smooth pr-1 ${
+            compact ? 'h-[230px]' : 'h-[360px] sm:h-[420px] space-y-4'
           }`}
         >
           {turns.map((turn) => (
@@ -196,16 +212,23 @@ export function SupportAssistantClient({
               </div>
             </div>
           ))}
+        </div>
+
+        {/* Fixed-height status row prevents vertical layout jump while checking for a reply */}
+        <div
+          aria-live="polite"
+          className="mt-2 flex min-h-[20px] items-center gap-2 text-xs text-[#77736F]"
+        >
           {loading && (
-            <div className="flex items-center gap-2 text-xs text-[#77736F]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <>
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
               <span>Checking approved RePart BD knowledge...</span>
-            </div>
+            </>
           )}
         </div>
 
         {/* Quick prompts */}
-        <div className="mt-4 flex flex-wrap gap-1.5 border-t border-[#E8E3DC] pt-4">
+        <div className="mt-2 flex flex-wrap gap-1.5 border-t border-[#E8E3DC] pt-4">
           {QUICK_PROMPTS.map((q) => (
             <button
               key={q}
@@ -292,7 +315,7 @@ export function SupportAssistantClient({
               />
               <input
                 name="phone"
-                placeholder="Phone (017XXXXXXXX)"
+                placeholder="Phone (013–019XXXXXXXX)"
                 className="rounded-xl border border-[#E8E3DC] px-3 py-2 font-mono"
               />
             </div>

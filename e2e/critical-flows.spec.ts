@@ -74,7 +74,7 @@ test.describe('Authenticated role-separated workflows', () => {
     test.skip(!custEmail || !custPass, 'E2E_CUSTOMER_* credentials not set');
     await page.goto('/auth/login');
     await page.getByLabel(/email/i).fill(custEmail!);
-    await page.getByLabel(/password/i).fill(custPass!);
+    await page.getByRole('textbox', { name: /^password$/i }).fill(custPass!);
     await page.getByRole('button', { name: /sign in/i }).click();
     await page.waitForURL(/\/dashboard/);
 
@@ -92,7 +92,7 @@ test.describe('Authenticated role-separated workflows', () => {
     test.skip(!techEmail || !techPass, 'E2E_TECH_* credentials not set');
     await page.goto('/auth/login');
     await page.getByLabel(/email/i).fill(techEmail!);
-    await page.getByLabel(/password/i).fill(techPass!);
+    await page.getByRole('textbox', { name: /^password$/i }).fill(techPass!);
     await page.getByRole('button', { name: /sign in/i }).click();
     await page.waitForURL(/\/dashboard/);
 
@@ -110,7 +110,7 @@ test.describe('Authenticated role-separated workflows', () => {
     test.skip(!admEmail || !admPass, 'E2E_ADMIN_* credentials not set');
     await page.goto('/auth/login');
     await page.getByLabel(/email/i).fill(admEmail!);
-    await page.getByLabel(/password/i).fill(admPass!);
+    await page.getByRole('textbox', { name: /^password$/i }).fill(admPass!);
     await page.getByRole('button', { name: /sign in/i }).click();
     await page.waitForURL(/\/admin/);
 

@@ -174,6 +174,10 @@ export interface TrackingViewData {
   missingParts: string | null;
   expectedPriceBdt: number | null;
   pickupPreference: string;
+  contactName?: string;
+  contactPhone?: string;
+  contactEmail?: string | null;
+  collectionAddress?: string;
   status: BuybackStatus;
   createdAt: string;
   updatedAt: string;
@@ -218,7 +222,7 @@ export async function getBuybackTrackingByRef(
   const { data: req } = await supabase
     .from('buyback_requests')
     .select(
-      'id, reference_code, user_id, brand_name, model_name, approximate_age, condition_summary, fault_description, powers_on, missing_parts, expected_price_bdt, pickup_preference, status, created_at, updated_at, device_categories(name)'
+      'id, reference_code, user_id, brand_name, model_name, approximate_age, condition_summary, fault_description, powers_on, missing_parts, expected_price_bdt, pickup_preference, contact_name, contact_phone, contact_email, collection_address, status, created_at, updated_at, device_categories(name)'
     )
     .eq('reference_code', normalized)
     .maybeSingle();
@@ -307,6 +311,10 @@ export async function getBuybackTrackingByRef(
     missingParts: req.missing_parts,
     expectedPriceBdt: req.expected_price_bdt !== null ? Number(req.expected_price_bdt) : null,
     pickupPreference: req.pickup_preference,
+    contactName: req.user_id === userId ? req.contact_name : undefined,
+    contactPhone: req.user_id === userId ? req.contact_phone : undefined,
+    contactEmail: req.user_id === userId ? req.contact_email : undefined,
+    collectionAddress: req.user_id === userId ? req.collection_address : undefined,
     status: req.status as BuybackStatus,
     createdAt: req.created_at,
     updatedAt: req.updated_at,

@@ -102,7 +102,7 @@ export const submitBuybackSchema = z.object({
   contactPhone: z
     .string()
     .trim()
-    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (e.g., 017XXXXXXXX).'),
+    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'),
   contactEmail: z.string().trim().email('Enter a valid email address.').optional().or(z.literal('')),
   collectionAddress: z.string().trim().min(8, 'Provide a complete collection or return address.').max(300),
   ownershipConfirmed: z.literal(true, {
@@ -205,4 +205,38 @@ export const recoveredComponentSchema = z.object({
   ]),
   testNotes: z.string().trim().max(1000).optional().or(z.literal('')),
   allocatedCostBdt: z.number().finite().min(0).max(500000),
+});
+
+export const CUSTOMER_EDITABLE_BUYBACK_STATUSES = new Set([
+  'submitted',
+  'under_review',
+]);
+
+export const updateCustomerBuybackSchema = z.object({
+  buybackRequestId: z.string().uuid('Invalid buyback request identifier.'),
+  conditionSummary: z.string().trim().min(5, 'Describe overall physical condition.').max(240),
+  faultDescription: z
+    .string()
+    .trim()
+    .min(10, 'Describe faults or damage clearly (min 10 characters).')
+    .max(1500),
+  missingParts: z.string().trim().max(300).optional().or(z.literal('')),
+  expectedPriceBdt: z
+    .number()
+    .finite()
+    .min(0, 'Expected price cannot be negative.')
+    .max(500000, 'Expected price seems unusually high.')
+    .nullable(),
+  pickupPreference: z.enum(['pickup', 'dropoff', 'courier']),
+  contactName: z.string().trim().min(2, 'Contact name is required.').max(80),
+  contactPhone: z
+    .string()
+    .trim()
+    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'),
+  contactEmail: z.string().trim().email('Enter a valid email address.').optional().or(z.literal('')),
+  collectionAddress: z
+    .string()
+    .trim()
+    .min(8, 'Provide a complete collection or return address.')
+    .max(300),
 });

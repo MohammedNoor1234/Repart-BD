@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertCircle, Search } from 'lucide-react';
+import { AdminConversationThreadsPanel } from '@/components/admin/AdminConversationThreadsPanel';
 import { AdminEmptyRow } from '@/components/admin/AdminEmptyRow';
 import { AdminMessageCard } from '@/components/admin/AdminMessageCard';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { requireStaffUser } from '@/lib/auth/session';
+import { getAdminConversationThreads } from '@/lib/messages/queries';
 import { getAdminContactMessages } from '@/lib/support/queries';
 import { CONTACT_STATUS_LABELS, CONTACT_STATUS_VALUES } from '@/lib/support/validation';
 
@@ -22,7 +24,10 @@ interface Props {
 export default async function AdminMessagesPage({ searchParams }: Props) {
   await requireStaffUser('/admin/messages');
   const params = await searchParams;
-  const result = await getAdminContactMessages({ q: params.q, status: params.status });
+  const [result, threadResult] = await Promise.all([
+    getAdminContactMessages({ q: params.q, status: params.status }),
+    getAdminConversationThreads(),
+  ]);
   const hasFilters = Boolean(params.q || params.status);
 
   return (
@@ -128,6 +133,10 @@ export default async function AdminMessagesPage({ searchParams }: Props) {
           ))}
         </div>
       )}
+
+      <div className="border-t border-[#E8E3DC] pt-6">
+        <AdminConversationThreadsPanel result={threadResult} />
+      </div>
     </div>
   );
 }

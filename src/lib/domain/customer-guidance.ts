@@ -1,6 +1,6 @@
 import type { BuybackStatus, OrderStatus } from '@/types/domain';
 
-export type GuidanceTone = 'neutral' | 'action' | 'positive' | 'danger';
+export type GuidanceTone = 'neutral' | 'pending' | 'action' | 'accepted' | 'positive' | 'danger';
 export type ProgressStepState = 'done' | 'current' | 'upcoming' | 'stopped';
 
 export interface NextStepGuidance {
@@ -19,21 +19,39 @@ export function getToneBadgeClasses(tone: GuidanceTone): string {
   switch (tone) {
     case 'positive':
       return 'border-[#849B83]/45 bg-[#849B83]/15 text-[#2F4430]';
+    case 'accepted':
+      return 'border-blue-300 bg-blue-50 text-blue-900';
+    case 'pending':
     case 'action':
-      return 'border-[#A83D42]/40 bg-[#A83D42]/10 text-[#8E2F34]';
+      return 'border-amber-300 bg-amber-50 text-amber-900';
     case 'danger':
-      return 'border-[#A83D42]/35 bg-[#A83D42]/[0.07] text-[#8E2F34]';
+      return 'border-red-300 bg-red-50 text-red-900';
     default:
       return 'border-[#E8E3DC] bg-[#F8F6F2] text-[#242323]';
   }
 }
 
 export function getBuybackBadgeTone(status: BuybackStatus): GuidanceTone {
-  if (status === 'paid' || status === 'recovered' || status === 'offer_accepted') {
+  if (status === 'paid' || status === 'recovered') {
     return 'positive';
   }
-  if (status === 'initial_quoted' || status === 'final_offered' || status === 'awaiting_shipment') {
-    return 'action';
+  if (status === 'offer_accepted' || status === 'payment_processing') {
+    return 'accepted';
+  }
+  if (
+    status === 'submitted' ||
+    status === 'under_review' ||
+    status === 'initial_quoted' ||
+    status === 'final_offered' ||
+    status === 'awaiting_shipment' ||
+    status === 'in_transit_to_hub' ||
+    status === 'received' ||
+    status === 'inspecting' ||
+    status === 'return_in_progress'
+  ) {
+    return status === 'initial_quoted' || status === 'final_offered' || status === 'awaiting_shipment'
+      ? 'action'
+      : 'pending';
   }
   if (status === 'offer_rejected' || status === 'cancelled') {
     return 'danger';
@@ -42,14 +60,21 @@ export function getBuybackBadgeTone(status: BuybackStatus): GuidanceTone {
 }
 
 export function getOrderBadgeTone(status: OrderStatus | string): GuidanceTone {
-  if (status === 'confirmed' || status === 'delivered' || status === 'refunded') {
+  if (status === 'delivered' || status === 'refunded') {
     return 'positive';
+  }
+  if (status === 'confirmed' || status === 'processing' || status === 'shipped') {
+    return 'accepted';
   }
   if (status === 'cancelled') {
     return 'danger';
   }
-  if (status === 'return_requested' || status === 'refund_pending' || status === 'pending_confirmation') {
-    return 'action';
+  if (
+    status === 'return_requested' ||
+    status === 'refund_pending' ||
+    status === 'pending_confirmation'
+  ) {
+    return 'pending';
   }
   return 'neutral';
 }

@@ -152,10 +152,10 @@ export default async function AdminPartnersPage({ searchParams }: Props) {
                     <span
                       className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${
                         r.status === 'approved'
-                          ? 'border-[#849B83]/45 bg-[#849B83]/18 text-[#2F4430]'
+                          ? 'border-blue-300 bg-blue-50 text-blue-900'
                           : r.status === 'rejected'
-                            ? 'border-[#A83D42]/35 bg-[#A83D42]/12 text-[#8E2F34]'
-                            : 'border-[#E8E3DC] bg-[#F8F6F2] text-[#242323]'
+                            ? 'border-red-300 bg-red-50 text-red-900'
+                            : 'border-amber-300 bg-amber-50 text-amber-900'
                       }`}
                     >
                       {PARTNER_STATUS_LABELS[r.status]}

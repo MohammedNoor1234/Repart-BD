@@ -141,7 +141,7 @@ export function PartnerApplicationForm({
             type="tel"
             required
             defaultValue={defaultPhone}
-            placeholder="017XXXXXXXX"
+            placeholder="013–019XXXXXXXX"
             className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2.5 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
           />
         </div>

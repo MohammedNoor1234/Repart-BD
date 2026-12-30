@@ -50,8 +50,8 @@ describe('Fail-closed auth guards when Supabase is unconfigured (CI parity)', ()
     }
   });
 
-  it('allows public routes through middleware when Supabase env is missing', async () => {
-    for (const path of ['/', '/parts', '/contact', '/support', '/auth/login', '/api/health']) {
+  it('allows public routes and /admin/login through middleware when Supabase env is missing', async () => {
+    for (const path of ['/', '/parts', '/contact', '/support', '/auth/login', '/admin/login', '/api/health']) {
       const req = new NextRequest(`http://127.0.0.1:3000${path}`);
       const res = await middleware(req);
       expect(res.status).toBe(200);

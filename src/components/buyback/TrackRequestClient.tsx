@@ -1,11 +1,14 @@
 'use client';
 
 import { useActionState, useState } from 'react';
+import Link from 'next/link';
 import {
   CheckCircle2,
   Clock,
   Info,
   Loader2,
+  Pencil,
+  Printer,
   Search,
   ShieldCheck,
   XCircle,
@@ -15,9 +18,14 @@ import { StatusProgressBar } from '@/components/shared/StatusProgressBar';
 import {
   cancelBuybackRequestAction,
   respondToQuotationAction,
+  updateBuybackRequestAction,
   type BuybackActionState,
 } from '@/lib/buyback/actions';
-import { CUSTOMER_CANCELLABLE_BUYBACK_STATUSES } from '@/lib/buyback/validation';
+import {
+  CUSTOMER_CANCELLABLE_BUYBACK_STATUSES,
+  CUSTOMER_EDITABLE_BUYBACK_STATUSES,
+} from '@/lib/buyback/validation';
+import { isBuybackInvoiceEligible } from '@/lib/domain/invoices';
 import {
   getBuybackBadgeTone,
   getBuybackNextStep,
@@ -38,9 +46,14 @@ const INITIAL_STATE: BuybackActionState = { status: 'idle' };
 export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientProps) {
   const [rejectQuoteId, setRejectQuoteId] = useState<string | null>(null);
   const [showCancelForm, setShowCancelForm] = useState(false);
+  const [showEditForm, setShowEditForm] = useState(false);
   const [state, formAction, pending] = useActionState(respondToQuotationAction, INITIAL_STATE);
   const [cancelState, cancelAction, cancelPending] = useActionState(
     cancelBuybackRequestAction,
+    INITIAL_STATE
+  );
+  const [editState, editAction, editPending] = useActionState(
+    updateBuybackRequestAction,
     INITIAL_STATE
   );
 
@@ -69,10 +82,15 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
   const badgeTone = getBuybackBadgeTone(tracking.status);
   const canWithdraw =
     tracking.isOwner && CUSTOMER_CANCELLABLE_BUYBACK_STATUSES.has(tracking.status);
+  const canEdit =
+    tracking.isOwner && CUSTOMER_EDITABLE_BUYBACK_STATUSES.has(tracking.status);
+  const hasAcceptedQuote = tracking.quotations.some((q) => q.decision?.decision === 'accepted');
+  const canViewReceipt = isBuybackInvoiceEligible(tracking.status, hasAcceptedQuote);
 
   return (
     <div className="space-y-6">
       <StatusBanner state={state} radius="xl" align="start" />
+      <StatusBanner state={editState} radius="xl" align="start" />
       <StatusBanner state={cancelState} radius="xl" align="start" />
 
       {/* Header Summary + Visual Progress */}
@@ -117,6 +135,220 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
             <p className="mt-0.5 leading-relaxed opacity-90">{nextStep.actionHint}</p>
           </div>
         </div>
+
+        {/* Completed Purchase Receipt link (ONLY when paid/recovered/closed + accepted offer) */}
+        {canViewReceipt && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#849B83]/45 bg-[#849B83]/15 p-4 text-xs text-[#2F4430]">
+            <p>Your completed buyback purchase receipt is ready to print or save as PDF.</p>
+            <Link
+              href={`/track-request/${tracking.id}/invoice`}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#171717] px-4 py-1.5 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42]"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Purchase Receipt / PDF</span>
+            </Link>
+          </div>
+        )}
+
+        {/* Customer Self-Service Edit (submitted / under_review only — never alters offers or admin notes) */}
+        {canEdit && (
+          <div className="mt-4 rounded-2xl border border-[#E8E3DC] bg-white p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[#77736F]">
+                Need to fix a typo or update your collection address before review finishes?
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowEditForm((v) => !v)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-4 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{showEditForm ? 'Close Editor' : 'Edit Submission'}</span>
+              </button>
+            </div>
+
+            {showEditForm && (
+              <form
+                action={editAction}
+                className="mt-4 space-y-3 border-t border-[#E8E3DC] pt-4"
+              >
+                <input type="hidden" name="buybackRequestId" value={tracking.id} />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor={`edit-cond-${tracking.id}`}
+                      className="block font-medium text-[#242323]"
+                    >
+                      Condition Summary *
+                    </label>
+                    <input
+                      id={`edit-cond-${tracking.id}`}
+                      name="conditionSummary"
+                      type="text"
+                      required
+                      minLength={5}
+                      defaultValue={tracking.conditionSummary}
+                      className="mt-1 w-full rounded-xl border border-[#E8E3DC] px-3 py-2 text-xs text-[#171717]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`edit-method-${tracking.id}`}
+                      className="block font-medium text-[#242323]"
+                    >
+                      Collection Method *
+                    </label>
+                    <select
+                      id={`edit-method-${tracking.id}`}
+                      name="pickupPreference"
+                      defaultValue={tracking.pickupPreference}
+                      className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-white px-3 py-2 text-xs text-[#171717]"
+                    >
+                      <option value="pickup">Pickup (Dhaka)</option>
+                      <option value="dropoff">Hub Drop-off</option>
+                      <option value="courier">Courier</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor={`edit-fault-${tracking.id}`}
+                    className="block font-medium text-[#242323]"
+                  >
+                    Detailed Faults *
+                  </label>
+                  <textarea
+                    id={`edit-fault-${tracking.id}`}
+                    name="faultDescription"
+                    rows={3}
+                    required
+                    minLength={10}
+                    defaultValue={tracking.faultDescription}
+                    className="mt-1 w-full rounded-xl border border-[#E8E3DC] px-3 py-2 text-xs text-[#171717]"
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor={`edit-missing-${tracking.id}`}
+                      className="block font-medium text-[#242323]"
+                    >
+                      Missing Parts
+                    </label>
+                    <input
+                      id={`edit-missing-${tracking.id}`}
+                      name="missingParts"
+                      type="text"
+                      defaultValue={tracking.missingParts ?? ''}
+                      className="mt-1 w-full rounded-xl border border-[#E8E3DC] px-3 py-2 text-xs text-[#171717]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`edit-price-${tracking.id}`}
+                      className="block font-medium text-[#242323]"
+                    >
+                      Expected Price (BDT)
+                    </label>
+                    <input
+                      id={`edit-price-${tracking.id}`}
+                      name="expectedPriceBdt"
+                      type="number"
+                      min={0}
+                      max={500000}
+                      defaultValue={tracking.expectedPriceBdt ?? ''}
+                      className="mt-1 w-full rounded-xl border border-[#E8E3DC] px-3 py-2 text-xs text-[#171717]"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor={`edit-cname-${tracking.id}`}
+                      className="block font-medium text-[#242323]"
+                    >
+                      Contact Name *
+                    </label>
+                    <input
+                      id={`edit-cname-${tracking.id}`}
+                      name="contactName"
+                      type="text"
+                      required
+                      defaultValue={tracking.contactName ?? ''}
+                      className="mt-1 w-full rounded-xl border border-[#E8E3DC] px-3 py-2 text-xs text-[#171717]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`edit-cphone-${tracking.id}`}
+                      className="block font-medium text-[#242323]"
+                    >
+                      BD Mobile (013–019) *
+                    </label>
+                    <input
+                      id={`edit-cphone-${tracking.id}`}
+                      name="contactPhone"
+                      type="tel"
+                      required
+                      defaultValue={tracking.contactPhone ?? ''}
+                      placeholder="013–019XXXXXXXX"
+                      className="mt-1 w-full rounded-xl border border-[#E8E3DC] px-3 py-2 text-xs text-[#171717]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`edit-cemail-${tracking.id}`}
+                      className="block font-medium text-[#242323]"
+                    >
+                      Email (Optional)
+                    </label>
+                    <input
+                      id={`edit-cemail-${tracking.id}`}
+                      name="contactEmail"
+                      type="email"
+                      defaultValue={tracking.contactEmail ?? ''}
+                      className="mt-1 w-full rounded-xl border border-[#E8E3DC] px-3 py-2 text-xs text-[#171717]"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor={`edit-addr-${tracking.id}`}
+                    className="block font-medium text-[#242323]"
+                  >
+                    Collection / Return Address *
+                  </label>
+                  <textarea
+                    id={`edit-addr-${tracking.id}`}
+                    name="collectionAddress"
+                    rows={2}
+                    required
+                    minLength={8}
+                    defaultValue={tracking.collectionAddress ?? ''}
+                    className="mt-1 w-full rounded-xl border border-[#E8E3DC] px-3 py-2 text-xs text-[#171717]"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="submit"
+                    disabled={editPending}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42] disabled:opacity-50"
+                  >
+                    {editPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                    <span>Save Changes</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowEditForm(false)}
+                    className="rounded-full border border-[#E8E3DC] bg-white px-4 py-2 text-xs font-medium text-[#77736F] hover:text-[#171717]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
 
         {/* Customer Self-Service Withdrawal (pre-receipt stages only) */}
         {canWithdraw && (

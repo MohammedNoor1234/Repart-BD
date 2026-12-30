@@ -8,12 +8,14 @@ import {
   FileText,
   HelpCircle,
   Loader2,
+  Megaphone,
   Plus,
   Search,
   Settings,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { AdminAnnouncementsEditor } from '@/components/admin/AdminAnnouncementsEditor';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import {
   createFaqAction,
@@ -30,13 +32,20 @@ import type {
   CmsFaqRow,
 } from '@/lib/cms/queries';
 
-type CmsTab = 'faqs' | 'pages' | 'settings' | 'audit';
-const VALID_TABS: ReadonlySet<CmsTab> = new Set(['faqs', 'pages', 'settings', 'audit']);
+type CmsTab = 'faqs' | 'pages' | 'announcements' | 'settings' | 'audit';
+const VALID_TABS: ReadonlySet<CmsTab> = new Set([
+  'faqs',
+  'pages',
+  'announcements',
+  'settings',
+  'audit',
+]);
 const INITIAL_STATE: CmsActionState = { status: 'idle' };
 
 const TABS: { key: CmsTab; label: string; icon: typeof HelpCircle }[] = [
   { key: 'faqs', label: 'FAQs', icon: HelpCircle },
   { key: 'pages', label: 'Content Pages', icon: FileText },
+  { key: 'announcements', label: 'Announcements', icon: Megaphone },
   { key: 'settings', label: 'Site Settings', icon: Settings },
   { key: 'audit', label: 'Audit Logs', icon: ShieldCheck },
 ];
@@ -153,6 +162,11 @@ export function AdminCmsClient({
             </div>
           )}
         </div>
+      )}
+
+      {/* 2b. Customer Announcements (stored inside site_settings) */}
+      {activeTab === 'announcements' && (
+        <AdminAnnouncementsEditor initialItems={data.announcements} />
       )}
 
       {/* 2. Content Pages (Safe plain-text rendering — no dangerouslySetInnerHTML) */}

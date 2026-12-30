@@ -48,7 +48,7 @@ export const submitContactMessageSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (e.g., 017XXXXXXXX).')
+    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).')
     .optional()
     .or(z.literal('')),
   subject: z.string().trim().min(4, 'Subject must be at least 4 characters.').max(140),
@@ -78,7 +78,7 @@ export const submitPartRequestSchema = z.object({
   contactPhone: z
     .string()
     .trim()
-    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (e.g., 017XXXXXXXX).'),
+    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'),
   contactEmail: z
     .string()
     .trim()

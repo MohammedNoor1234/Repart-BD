@@ -3,14 +3,11 @@ import {
   ArrowRight,
   CheckCircle2,
   ClipboardCheck,
-  Database,
   HardDrive,
   Laptop,
   Leaf,
-  Lock,
   ShieldAlert,
   ShieldCheck,
-  Smartphone,
   Wrench,
 } from 'lucide-react';
 import { ExplodedDeviceHero } from '@/components/home/ExplodedDeviceHero';
@@ -32,63 +29,36 @@ import type { ConditionGrade } from '@/types/domain';
 
 export const dynamic = 'force-dynamic';
 
-const ABOUT_PILLARS = [
-  {
-    index: '01',
-    title: 'Honest Grade vs. Test Status',
-    body: 'Physical condition (Grades A–E) and bench test status are stored in separate columns—so untested or donor modules are never disguised as working stock.',
-    icon: CheckCircle2,
-    tone: 'text-[#2F4430]',
-  },
-  {
-    index: '02',
-    title: 'Purchase-Verified Recovery',
-    body: 'Only accepted, paid devices enter teardown. Database triggers prevent rejected buyback submissions from becoming sellable inventory.',
-    icon: Database,
-    tone: 'text-[#A83D42]',
-  },
-  {
-    index: '03',
-    title: 'Zero Passwords & Private Photos',
-    body: 'We never collect device PINs or unlock codes. Customer-uploaded buyback photos remain private under Row Level Security.',
-    icon: Lock,
-    tone: 'text-[#242323]',
-  },
-];
-
-const SELL_STEPS = [
+const HOW_IT_WORKS_SIX_STEPS = [
   {
     step: '01',
-    title: 'Submit Device & Faults',
-    body: 'Share device category, model, photos, and power status. Confirm lawful ownership and review our return-shipping rules.',
+    title: 'Submit Device or Browse Parts',
+    body: 'List an old or faulty device with honest faults and photos, or browse graded spare parts with no account required.',
   },
   {
     step: '02',
-    title: 'Preliminary Estimate',
-    body: 'Our Dhaka team reviews your listing and sends an initial BDT estimate—clearly marked subject to physical inspection.',
+    title: 'Preliminary Estimate & Review',
+    body: 'Our Dhaka team reviews every sell request manually and sends an initial BDT estimate before any collection occurs.',
   },
   {
     step: '03',
-    title: 'Inspect & Approve Final Offer',
-    body: 'After bench inspection, you receive a final offer with clear explanations. Accept for payout or reject under disclosed terms.',
-  },
-];
-
-const BUY_STEPS = [
-  {
-    step: '01',
-    title: 'Filter by Grade & Test Status',
-    body: 'Search spare parts with separate Condition Grade (A–E) and actual Test Status—never disguising untested stock.',
+    title: 'Pickup, Drop-off or Courier',
+    body: 'Coordinate Dhaka pickup, Mirpur-10 hub drop-off, or nationwide courier dispatch using your unique RPB reference.',
   },
   {
-    step: '02',
-    title: 'Verify Notes & Compatibility',
-    body: 'Read bench logs, MemTest/SMART readings, cosmetic defects, and connector revision warnings before adding to cart.',
+    step: '04',
+    title: 'Technical Bench Inspection',
+    body: 'Technicians test modules separately from cosmetic grades so defects, revisions, and test logs stay transparent.',
   },
   {
-    step: '03',
-    title: 'Checkout Safely in BDT',
-    body: 'Pay via Cash on Delivery or manually verified bKash, Nagad, or bank transfer references with clear return windows.',
+    step: '05',
+    title: 'Final Offer & Explicit Consent',
+    body: 'Approve the final post-inspection offer for payout—or reject it so your device is never harvested into inventory.',
+  },
+  {
+    step: '06',
+    title: 'Verified Recovery & Reuse',
+    body: 'Only purchased devices enter recovery and become honestly graded spare parts for buyers and partner repair shops.',
   },
 ];
 
@@ -181,14 +151,11 @@ export default async function HomePage() {
                 aria-label="Homepage sections"
                 className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#E8E3DC] pt-5 font-mono text-[10.5px] uppercase tracking-[0.09em] text-[#77736F]"
               >
-                <a href="#about" className="transition-colors hover:text-[#171717]">
-                  About
+                <a href="#featured" className="transition-colors hover:text-[#A83D42]">
+                  Featured Parts
                 </a>
-                <a href="#ecosystem" className="transition-colors hover:text-[#A83D42]">
+                <a href="#ecosystem" className="transition-colors hover:text-[#171717]">
                   Ecosystem
-                </a>
-                <a href="#how-it-works" className="transition-colors hover:text-[#171717]">
-                  How It Works
                 </a>
                 <a href="#buyback" className="transition-colors hover:text-[#171717]">
                   Buyback
@@ -198,6 +165,9 @@ export default async function HomePage() {
                 </a>
                 <a href="#partners" className="transition-colors hover:text-[#171717]">
                   Partners
+                </a>
+                <a href="#how-it-works" className="transition-colors hover:text-[#171717]">
+                  How It Works
                 </a>
               </nav>
             </div>
@@ -209,169 +179,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 2. ABOUT REPART BD */}
-      <section id="about" className="scroll-mt-24 border-b border-[#E8E3DC] bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-22">
-          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
-            <ScrollReveal className="lg:col-span-5">
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
-                About RePart BD
-              </span>
-              <h2 className="mt-3 font-serif text-4xl leading-[1.06] tracking-[-0.02em] text-[#171717] sm:text-5xl">
-                Built so working hardware never gets{' '}
-                <span className="italic text-[#A83D42]">written off.</span>
-              </h2>
-              <p className="mt-4 text-sm leading-relaxed text-[#77736F]">
-                Across Bangladesh, broken laptops, smartphones, and monitors often sit unused or
-                disappear into informal scrap piles—while buyers and repair shops gamble on
-                unlabeled clones. RePart BD connects structured device buyback, internal bench
-                inspection, and an honest BDT spare-parts marketplace inside one auditable platform.
-              </p>
-              <Link
-                href="/about"
-                className="mt-6 inline-flex items-center gap-1.5 text-xs font-medium text-[#A83D42] transition-colors hover:text-[#8E2F34]"
-              >
-                <span>Read our full mission</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </ScrollReveal>
-
-            <StaggerContainer className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-7">
-              {ABOUT_PILLARS.map((pillar) => {
-                const Icon = pillar.icon;
-                return (
-                  <StaggerItem key={pillar.index}>
-                    <div className="flex h-full flex-col justify-between rounded-2xl border border-[#E8E3DC] bg-[#F8F6F2]/75 p-6">
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <Icon className={`h-4 w-4 ${pillar.tone}`} aria-hidden="true" />
-                          <span className="font-mono text-[10.5px] text-[#77736F]">
-                            {pillar.index}
-                          </span>
-                        </div>
-                        <h3 className="mt-4 text-sm font-semibold leading-snug text-[#171717]">
-                          {pillar.title}
-                        </h3>
-                        <p className="mt-2 text-xs leading-relaxed text-[#77736F]">{pillar.body}</p>
-                      </div>
-                    </div>
-                  </StaggerItem>
-                );
-              })}
-            </StaggerContainer>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. ECOSYSTEM — BUY, SELL, RECOVER, REPAIR & REUSE */}
-      <section
-        id="ecosystem"
-        className="repart-dark-grid-bg scroll-mt-24 border-b border-[#242323] bg-[#171717] text-[#F8F6F2]"
-      >
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
-          <ScrollReveal className="mb-12 max-w-2xl">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#849B83]">
-              The Circular Hardware Loop
-            </span>
-            <h2 className="mt-2 font-serif text-4xl leading-[1.06] tracking-[-0.02em] sm:text-5xl">
-              One ecosystem: buy, sell,{' '}
-              <span className="italic text-[#C65B60]">recover, repair</span> &amp; reuse
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-[#F8F6F2]/68">
-              Every module in RePart BD reinforces the next—turning retired consumer hardware into
-              documented OEM components for buyers and Bangladeshi repair shops.
-            </p>
-          </ScrollReveal>
-
-          <EcosystemLoop />
-        </div>
-      </section>
-
-      {/* 4. HOW IT WORKS */}
-      <section id="how-it-works" className="scroll-mt-24 border-b border-[#E8E3DC] bg-[#F8F6F2]">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-          <ScrollReveal className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div className="max-w-2xl">
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#849B83]">
-                Clear Manual Workflows
-              </span>
-              <h2 className="mt-2 font-serif text-4xl tracking-[-0.02em] text-[#171717] sm:text-5xl">
-                How RePart BD <span className="italic">works</span>
-              </h2>
-            </div>
-            <Link
-              href="/how-it-works"
-              className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#171717] hover:text-[#A83D42]"
-            >
-              <span>Detailed process guide</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </ScrollReveal>
-
-          <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <ScrollReveal className="rounded-3xl border border-[#E8E3DC] bg-white p-7 sm:p-9">
-              <div className="flex items-center justify-between border-b border-[#E8E3DC] pb-4">
-                <div className="flex items-center gap-2.5">
-                  <Smartphone className="h-5 w-5 text-[#A83D42]" aria-hidden="true" />
-                  <h3 className="font-serif text-2xl text-[#171717]">Selling Devices</h3>
-                </div>
-                <Link
-                  href="/sell-electronics"
-                  className="font-mono text-[11px] font-medium text-[#A83D42] hover:underline"
-                >
-                  Start &rarr;
-                </Link>
-              </div>
-              <div className="mt-6 space-y-6">
-                {SELL_STEPS.map((item) => (
-                  <div key={item.step} className="flex gap-4">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#A83D42]/30 bg-[#F8F6F2] font-mono text-xs font-semibold text-[#A83D42]">
-                      {item.step}
-                    </span>
-                    <div>
-                      <h4 className="text-sm font-semibold text-[#171717]">{item.title}</h4>
-                      <p className="mt-1 text-xs leading-relaxed text-[#77736F]">{item.body}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </ScrollReveal>
-
-            <ScrollReveal
-              delay={0.08}
-              className="rounded-3xl border border-[#E8E3DC] bg-white p-7 sm:p-9"
-            >
-              <div className="flex items-center justify-between border-b border-[#E8E3DC] pb-4">
-                <div className="flex items-center gap-2.5">
-                  <HardDrive className="h-5 w-5 text-[#849B83]" aria-hidden="true" />
-                  <h3 className="font-serif text-2xl text-[#171717]">Buying Spare Parts</h3>
-                </div>
-                <Link
-                  href="/parts"
-                  className="font-mono text-[11px] font-medium text-[#2F4430] hover:underline"
-                >
-                  Browse &rarr;
-                </Link>
-              </div>
-              <div className="mt-6 space-y-6">
-                {BUY_STEPS.map((item) => (
-                  <div key={item.step} className="flex gap-4">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#849B83]/40 bg-[#F8F6F2] font-mono text-xs font-semibold text-[#2F4430]">
-                      {item.step}
-                    </span>
-                    <div>
-                      <h4 className="text-sm font-semibold text-[#171717]">{item.title}</h4>
-                      <p className="mt-1 text-xs leading-relaxed text-[#77736F]">{item.body}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </ScrollReveal>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. FEATURED PRODUCTS & CATEGORY EXPLORER (single grid — zero duplicate cards) */}
+      {/* 2. FEATURED SPARE PARTS & CATEGORY EXPLORER (immediately after hero; real DB only) */}
       <section id="featured" className="scroll-mt-24 border-b border-[#E8E3DC] bg-white">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
           <ScrollReveal className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -391,7 +199,7 @@ export default async function HomePage() {
               href="/parts"
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-4 py-2 text-xs font-medium text-[#171717] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
             >
-              <span>View full catalog</span>
+              <span>View all</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </ScrollReveal>
@@ -417,6 +225,30 @@ export default async function HomePage() {
               ))}
             </StaggerContainer>
           )}
+        </div>
+      </section>
+
+      {/* 3. ECOSYSTEM — BUY, SELL, RECOVER, REPAIR & REUSE */}
+      <section
+        id="ecosystem"
+        className="repart-dark-grid-bg scroll-mt-24 border-b border-[#242323] bg-[#171717] text-[#F8F6F2]"
+      >
+        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
+          <ScrollReveal className="mb-12 max-w-2xl">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#849B83]">
+              The Circular Hardware Loop
+            </span>
+            <h2 className="mt-2 font-serif text-4xl leading-[1.06] tracking-[-0.02em] sm:text-5xl">
+              One ecosystem: buy, sell,{' '}
+              <span className="italic text-[#C65B60]">recover, repair</span> &amp; reuse
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#F8F6F2]/68">
+              Every module in RePart BD reinforces the next—turning retired consumer hardware into
+              documented OEM components for buyers and Bangladeshi repair shops.
+            </p>
+          </ScrollReveal>
+
+          <EcosystemLoop />
         </div>
       </section>
 
@@ -692,8 +524,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 9. FINAL CTA (Flows directly into SiteFooter) */}
-      <section className="repart-dark-grid-bg relative overflow-hidden bg-[#171717] text-[#F8F6F2]">
+      {/* 9. FINAL CTA */}
+      <section className="repart-dark-grid-bg relative overflow-hidden border-b border-[#242323] bg-[#171717] text-[#F8F6F2]">
         <div
           className="pointer-events-none absolute inset-x-0 bottom-0 h-72 opacity-80"
           style={{
@@ -741,6 +573,46 @@ export default async function HomePage() {
               <span>Manual MFS &amp; COD checks</span>
             </div>
           </ScrollReveal>
+        </div>
+      </section>
+
+      {/* 10. HOW IT WORKS — SIX-STEP PROCESS (Immediately above footer) */}
+      <section id="how-it-works" className="scroll-mt-24 bg-[#F8F6F2]">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+          <ScrollReveal className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="max-w-2xl">
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#849B83]">
+                Six-Step Verified Process
+              </span>
+              <h2 className="mt-2 font-serif text-4xl tracking-[-0.02em] text-[#171717] sm:text-5xl">
+                How RePart BD <span className="italic">works</span>
+              </h2>
+            </div>
+            <Link
+              href="/how-it-works"
+              className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#171717] hover:text-[#A83D42]"
+            >
+              <span>Detailed process guide</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </ScrollReveal>
+
+          <StaggerContainer className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {HOW_IT_WORKS_SIX_STEPS.map((item) => (
+              <StaggerItem key={item.step}>
+                <div className="flex h-full flex-col rounded-2xl border border-[#E8E3DC] bg-white p-6">
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#A83D42]/30 bg-[#F8F6F2] font-mono text-xs font-semibold text-[#A83D42]">
+                      {item.step}
+                    </span>
+                    <HardDrive className="h-4 w-4 text-[#849B83]" aria-hidden="true" />
+                  </div>
+                  <h3 className="mt-4 text-sm font-semibold text-[#171717]">{item.title}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#77736F]">{item.body}</p>
+                </div>
+              </StaggerItem>
+            ))}
+          </StaggerContainer>
         </div>
       </section>
     </div>

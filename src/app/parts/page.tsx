@@ -22,7 +22,10 @@ interface PartsPageProps {
     grade?: string;
     testStatus?: string;
     inStock?: string;
+    minPrice?: string;
+    maxPrice?: string;
     sort?: 'newest' | 'price_asc' | 'price_desc';
+    page?: string;
   }>;
 }
 
@@ -38,23 +41,35 @@ function buildFilterUrl(
   if (merged.grade) qs.set('grade', merged.grade);
   if (merged.testStatus) qs.set('testStatus', merged.testStatus);
   if (merged.inStock === '1') qs.set('inStock', '1');
+  if (merged.minPrice) qs.set('minPrice', merged.minPrice);
+  if (merged.maxPrice) qs.set('maxPrice', merged.maxPrice);
   if (merged.sort && merged.sort !== 'newest') qs.set('sort', merged.sort);
+  if (merged.page && merged.page !== '1') qs.set('page', merged.page);
   const str = qs.toString();
   return str ? `/parts?${str}` : '/parts';
 }
 
 export default async function PartsMarketplacePage({ searchParams }: PartsPageProps) {
   const params = await searchParams;
+  const parsedMin = params.minPrice ? Number(params.minPrice) : undefined;
+  const parsedMax = params.maxPrice ? Number(params.maxPrice) : undefined;
+  const requestedPage = Math.max(1, Number.parseInt(params.page ?? '1', 10) || 1);
 
-  const { products, categories, brands, source, loadError } = await getMarketplaceProducts({
-    query: params.q,
-    category: params.category,
-    brand: params.brand,
-    grade: params.grade,
-    testStatus: params.testStatus,
-    inStockOnly: params.inStock === '1',
-    sort: params.sort ?? 'newest',
-  });
+  const { products, categories, brands, source, loadError, totalCount, page, pageSize } =
+    await getMarketplaceProducts({
+      query: params.q,
+      category: params.category,
+      brand: params.brand,
+      grade: params.grade,
+      testStatus: params.testStatus,
+      inStockOnly: params.inStock === '1',
+      minPrice: parsedMin !== undefined && Number.isFinite(parsedMin) ? parsedMin : undefined,
+      maxPrice: parsedMax !== undefined && Number.isFinite(parsedMax) ? parsedMax : undefined,
+      sort: params.sort ?? 'newest',
+      page: requestedPage,
+      pageSize: 12,
+    });
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   const grades = Object.keys(CONDITION_GRADES) as ConditionGrade[];
   const testStatuses = Object.keys(TEST_STATUS_LABELS) as TestStatus[];
@@ -98,7 +113,19 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
   if (params.inStock === '1') {
     activeChips.push({
       label: 'In stock only',
-      clearHref: buildFilterUrl(params, { inStock: undefined }),
+      clearHref: buildFilterUrl(params, { inStock: undefined, page: undefined }),
+    });
+  }
+  if (params.minPrice) {
+    activeChips.push({
+      label: `Min ৳${params.minPrice}`,
+      clearHref: buildFilterUrl(params, { minPrice: undefined, page: undefined }),
+    });
+  }
+  if (params.maxPrice) {
+    activeChips.push({
+      label: `Max ৳${params.maxPrice}`,
+      clearHref: buildFilterUrl(params, { maxPrice: undefined, page: undefined }),
     });
   }
 
@@ -194,19 +221,20 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
             </div>
 
             <div className="lg:col-span-2">
-              <select
+              <input
+                type="search"
                 name="brand"
+                list="parts-brand-suggestions"
                 defaultValue={params.brand ?? ''}
+                placeholder="Brand (autocomplete)"
                 aria-label="Filter by brand"
                 className="w-full rounded-full border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs font-medium text-[#171717] focus:border-[#A83D42] focus:outline-none"
-              >
-                <option value="">All Brands</option>
+              />
+              <datalist id="parts-brand-suggestions">
                 {brands.map((b) => (
-                  <option key={b.slug} value={b.slug}>
-                    {b.name}
-                  </option>
+                  <option key={b.slug} value={b.name} />
                 ))}
-              </select>
+              </datalist>
             </div>
 
             <div className="lg:col-span-2">
@@ -244,6 +272,30 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#E8E3DC]/80 pt-3">
             <div className="flex flex-wrap items-center gap-4">
+              <label className="inline-flex items-center gap-1.5 text-xs text-[#77736F]">
+                <span>Min ৳</span>
+                <input
+                  type="number"
+                  name="minPrice"
+                  min={0}
+                  defaultValue={params.minPrice ?? ''}
+                  aria-label="Minimum price in BDT"
+                  className="w-24 rounded-full border border-[#E8E3DC] bg-white px-3 py-1 text-xs text-[#171717]"
+                />
+              </label>
+
+              <label className="inline-flex items-center gap-1.5 text-xs text-[#77736F]">
+                <span>Max ৳</span>
+                <input
+                  type="number"
+                  name="maxPrice"
+                  min={0}
+                  defaultValue={params.maxPrice ?? ''}
+                  aria-label="Maximum price in BDT"
+                  className="w-24 rounded-full border border-[#E8E3DC] bg-white px-3 py-1 text-xs text-[#171717]"
+                />
+              </label>
+
               <label className="inline-flex items-center gap-2 text-xs font-medium text-[#242323]">
                 <input
                   type="checkbox"
@@ -317,9 +369,13 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
         {!loadError && (
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[#77736F]">
             <span>
-              Showing {products.length} matching component{products.length === 1 ? '' : 's'}
+              Showing {products.length} of {totalCount} matching component
+              {totalCount === 1 ? '' : 's'}
+              {totalPages > 1 ? ` · Page ${page} of ${totalPages}` : ''}
             </span>
-            {isSample && <span>Local Preview Seed</span>}
+            <Link href="/categories" className="text-[#A83D42] hover:underline">
+              Browse category pages →
+            </Link>
           </div>
         )}
 
@@ -371,11 +427,39 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
             </div>
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} isSampleData={isSample} />
-            ))}
-          </div>
+          <>
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {products.map((product) => (
+                <ProductCard key={product.id} product={product} isSampleData={isSample} />
+              ))}
+            </div>
+            {totalPages > 1 && (
+              <nav
+                aria-label="Catalog pagination"
+                className="mt-8 flex items-center justify-center gap-2 text-xs"
+              >
+                {page > 1 && (
+                  <Link
+                    href={buildFilterUrl(params, { page: String(page - 1) })}
+                    className="rounded-full border border-[#E8E3DC] bg-white px-4 py-2 font-medium text-[#171717] hover:border-[#A83D42]"
+                  >
+                    Previous
+                  </Link>
+                )}
+                <span className="px-2 font-mono text-[11px] text-[#77736F]">
+                  Page {page} / {totalPages}
+                </span>
+                {page < totalPages && (
+                  <Link
+                    href={buildFilterUrl(params, { page: String(page + 1) })}
+                    className="rounded-full border border-[#E8E3DC] bg-white px-4 py-2 font-medium text-[#171717] hover:border-[#A83D42]"
+                  >
+                    Next
+                  </Link>
+                )}
+              </nav>
+            )}
+          </>
         )}
       </div>
     </div>

@@ -65,11 +65,36 @@
 - [ ] Final academic metadata, screenshots, and submission polish
 
 ### Deferred Beyond Core SD3 Scope
-- Live bKash / Nagad / SSLCommerz payment gateway APIs & webhooks
-- Automated Pathao / Steadfast / RedX / Paperfly courier APIs
+- Live bKash / Nagad / SSLCommerz payment gateway APIs & webhooks (code & sandbox adapters present; real merchant creds + `payment_webhook_events` wiring pending)
+- Automated Pathao / Steadfast / RedX / Paperfly courier APIs (code & sandbox adapters present; real merchant creds pending)
 - External email (beyond Supabase Auth confirmation) and SMS notifications
-- AI customer support assistant (Phase 9)
+- AI customer support assistant (Phase 9 — UI/KB live; Gemini/OpenAI error logging & live key verification pending)
 - Seeded `device_models` catalog, automated buyback pricing, partner portal, and Bangla UI toggle
+
+### Post-Release QA Fixes & Feature Queue (Mapped to Existing Phases)
+
+#### Quick Bug Fixes & Polish (Phase 14 — QA & Stabilization)
+- [ ] **Buyback form hidden-required crash (`SellElectronicsForm.tsx`):** Replace native `required` on hidden inactive steps (`faultDescription` etc.) with per-step JS validation + visible error banner and auto-focus.
+- [ ] **AI Support silent fallback & layout shift (`provider.ts`, `SupportAssistantClient.tsx`):** Log non-OK Gemini/OpenAI HTTP errors server-side (currently silent when falling back to Verified KB), add conversational greeting / natural fallback, auto-scroll the chat thread, and prevent vertical jump when the loading indicator toggles.
+- [ ] **BD phone validation copy (6 validation files):** Update error message/placeholder from `(e.g., 017XXXXXXXX)` to `(e.g., 013–019XXXXXXXX)` — regex `/^(?:\+?88)?01[3-9]\d{8}$/` already accepts all Bangladeshi operator prefixes (`013`–`019`).
+- [ ] **Parts search brand & suggestions (`repository.ts`, `/parts`):** Live Supabase search already filters `name`, `sku`, and `short_description`, but does not yet match `brands.name` directly or offer search suggestions/fuzzy matching.
+- [ ] **Header `min-w-0` safety (`SiteHeader.tsx`):** Keep mobile overflow verified down to `375px` and add `min-w-0` on the top status strip flex child.
+- [ ] **Security / maintenance PRs:** Zod v4 upgrade (`GHSA-mrhx-c7xc-m3w5`), Turnstile frontend widget + CSP `script-src`, remove unused `ComingNextPanel.tsx` / `MilestoneRouteNotice.tsx`.
+
+#### Auth & Account UX (Phase 2 / Phase 11)
+- [ ] **Show/hide password eye icon** on `LoginForm.tsx` and `SignUpForm.tsx`.
+- [ ] **Forgot password / password recovery flow** (`resetPasswordForEmail` + reset page).
+- [ ] **Change password inside `/dashboard` Account Settings** (`supabase.auth.updateUser({ password })`).
+- [ ] **Clearer login/signup error feedback** (note: generic "Invalid login credentials" is intentional for security so attackers cannot enumerate registered emails; keep it friendly and add clear inline field cues).
+- [ ] **Post-signup auto-login:** Already redirects straight to `/dashboard` when Supabase returns an active session (`Confirm email` OFF); keep email confirmation enabled in production for security unless intentionally switched off.
+
+#### Customer & Commerce Enhancements (Phase 6 / Phase 7 / Phase 11 / Phase 12)
+- [ ] **Edit / withdraw buyback listing from `/dashboard`** (customer history *already* shows all statuses even after review; add edit/withdraw controls where business rules allow).
+- [ ] **Printable / downloadable invoices** for completed orders and buyback sales.
+- [ ] **Two-way customer ↔ admin messaging** (one-way message-to-admin already works via `/contact` and support escalation → `/admin/messages`).
+- [ ] **bKash / Nagad QR code payment option** during checkout (Phase 12 extension).
+- [ ] **Appearance settings:** Light / Dark / Custom theme mode in account settings.
+- [ ] **Important announcement pop-up modal** (admin-configurable in CMS with dismiss/frequency cap so it does not annoy visitors randomly).
 
 ---
 

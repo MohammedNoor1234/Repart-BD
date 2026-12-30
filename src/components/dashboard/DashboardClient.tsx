@@ -9,15 +9,16 @@ import {
   ClipboardList,
   LogOut,
   MapPin,
+  MessageSquare,
   Package,
   PackageSearch,
   Plus,
   RotateCcw,
-  ShieldCheck,
   Smartphone,
   Trash2,
   User,
 } from 'lucide-react';
+import { ChangePasswordForm } from '@/components/auth/ChangePasswordForm';
 import {
   CustomerPartnerStatusSummary,
   CustomerPartRequestsPanel,
@@ -26,6 +27,8 @@ import { MetricCard } from '@/components/shared/MetricCard';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { NotificationList } from '@/components/notifications/NotificationList';
+import { CustomerMessagesPanel } from '@/components/messages/CustomerMessagesPanel';
+import type { MessagingLoadResult } from '@/lib/messages/queries';
 import {
   createAddressAction,
   deleteAddressAction,
@@ -41,7 +44,9 @@ import {
   getOrderBadgeTone,
   getToneBadgeClasses,
 } from '@/lib/domain/customer-guidance';
+import { CUSTOMER_CANCELLABLE_BUYBACK_STATUSES, CUSTOMER_EDITABLE_BUYBACK_STATUSES } from '@/lib/buyback/validation';
 import { BUYBACK_STATUS_LABELS } from '@/lib/domain/status';
+import { isBuybackInvoiceEligible, isOrderInvoiceEligible } from '@/lib/domain/invoices';
 import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/lib/orders/validation';
 import { formatBdt } from '@/lib/domain/pricing';
 import type { CustomerPartnerApplicationSummary } from '@/lib/partners/queries';
@@ -93,7 +98,7 @@ interface DashboardOrderSummary {
 interface DashboardClientProps {
   profile: ProfileSummary;
   roles: AppRole[];
-  isStaff: boolean;
+  isStaff?: boolean;
   addresses: SavedAddress[];
   counts: DashboardCounts;
   loadWarning?: string | null;
@@ -104,6 +109,7 @@ interface DashboardClientProps {
   partnerApplications?: CustomerPartnerApplicationSummary[];
   orders?: DashboardOrderSummary[];
   notifications?: DashboardNotification[];
+  messagingResult?: MessagingLoadResult;
 }
 
 type TabKey =
@@ -113,6 +119,7 @@ type TabKey =
   | 'buybacks'
   | 'orders'
   | 'requests'
+  | 'messages'
   | 'notifications';
 
 const VALID_TABS: ReadonlySet<TabKey> = new Set([
@@ -120,6 +127,7 @@ const VALID_TABS: ReadonlySet<TabKey> = new Set([
   'orders',
   'buybacks',
   'requests',
+  'messages',
   'addresses',
   'notifications',
   'profile',
@@ -137,6 +145,7 @@ const TABS: { key: TabKey; label: string; icon: typeof User }[] = [
   { key: 'orders', label: 'Orders & Refunds', icon: Package },
   { key: 'buybacks', label: 'Buybacks', icon: Smartphone },
   { key: 'requests', label: 'Part Requests', icon: PackageSearch },
+  { key: 'messages', label: 'Messages', icon: MessageSquare },
   { key: 'addresses', label: 'Addresses', icon: MapPin },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'profile', label: 'Profile', icon: User },
@@ -154,7 +163,6 @@ function formatPaymentStatus(status: string | null): string {
 export function DashboardClient({
   profile,
   roles,
-  isStaff,
   addresses,
   counts,
   loadWarning = null,
@@ -165,6 +173,7 @@ export function DashboardClient({
   partnerApplications = [],
   orders = [],
   notifications = [],
+  messagingResult = { configured: false, migrationPending: false, error: null, threads: [] },
 }: DashboardClientProps) {
   const [activeTab, setActiveTabState] = useState<TabKey>(() =>
     normalizeDashboardTab(initialTab)
@@ -219,15 +228,6 @@ export function DashboardClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {isStaff && (
-              <Link
-                href="/admin"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#171717] px-4 py-2 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42]"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Admin Console</span>
-              </Link>
-            )}
             <Link
               href="/sell-electronics"
               className="inline-flex items-center gap-1.5 rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#8E2F34]"
@@ -528,66 +528,70 @@ export function DashboardClient({
           )}
 
           {activeTab === 'profile' && (
-            <div className="max-w-xl rounded-2xl border border-[#E8E3DC] bg-white p-6">
-              <h2 className="font-serif text-2xl text-[#171717]">Profile Details</h2>
-              <p className="mt-1 text-xs text-[#77736F]">
-                Updates save directly to your RLS-scoped <code className="font-mono">profiles</code> record.
-              </p>
+            <div className="max-w-xl space-y-6">
+              <div className="rounded-2xl border border-[#E8E3DC] bg-white p-6">
+                <h2 className="font-serif text-2xl text-[#171717]">Profile Details</h2>
+                <p className="mt-1 text-xs text-[#77736F]">
+                  Updates save directly to your RLS-scoped <code className="font-mono">profiles</code> record.
+                </p>
 
-              <form action={profileAction} className="mt-5 space-y-4">
-                <StatusBanner state={profileState} radius="xl" />
+                <form action={profileAction} className="mt-5 space-y-4">
+                  <StatusBanner state={profileState} radius="xl" />
 
-                <div>
-                  <label htmlFor="prof-name" className="block text-xs font-medium text-[#242323]">
-                    Full Name
-                  </label>
-                  <input
-                    id="prof-name"
-                    name="fullName"
-                    type="text"
-                    required
-                    defaultValue={profile.fullName}
-                    className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
-                  />
-                </div>
+                  <div>
+                    <label htmlFor="prof-name" className="block text-xs font-medium text-[#242323]">
+                      Full Name
+                    </label>
+                    <input
+                      id="prof-name"
+                      name="fullName"
+                      type="text"
+                      required
+                      defaultValue={profile.fullName}
+                      className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
+                    />
+                  </div>
 
-                <div>
-                  <label htmlFor="prof-phone" className="block text-xs font-medium text-[#242323]">
-                    Mobile Number (BD)
-                  </label>
-                  <input
-                    id="prof-phone"
-                    name="phone"
-                    type="tel"
-                    defaultValue={profile.phone}
-                    placeholder="017XXXXXXXX"
-                    className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
-                  />
-                </div>
+                  <div>
+                    <label htmlFor="prof-phone" className="block text-xs font-medium text-[#242323]">
+                      Mobile Number (BD)
+                    </label>
+                    <input
+                      id="prof-phone"
+                      name="phone"
+                      type="tel"
+                      defaultValue={profile.phone}
+                      placeholder="013–019XXXXXXXX"
+                      className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
+                    />
+                  </div>
 
-                <div>
-                  <label htmlFor="prof-locale" className="block text-xs font-medium text-[#242323]">
-                    Preferred Language
-                  </label>
-                  <select
-                    id="prof-locale"
-                    name="preferredLocale"
-                    defaultValue={profile.preferredLocale}
-                    className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:outline-none"
+                  <div>
+                    <label htmlFor="prof-locale" className="block text-xs font-medium text-[#242323]">
+                      Preferred Language
+                    </label>
+                    <select
+                      id="prof-locale"
+                      name="preferredLocale"
+                      defaultValue={profile.preferredLocale}
+                      className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:outline-none"
+                    >
+                      <option value="en">English (Primary)</option>
+                      <option value="bn">বাংলা (Scaffold)</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={profilePending}
+                    className="rounded-full bg-[#171717] px-5 py-2.5 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42] disabled:opacity-50"
                   >
-                    <option value="en">English (Primary)</option>
-                    <option value="bn">বাংলা (Scaffold)</option>
-                  </select>
-                </div>
+                    {profilePending ? 'Saving...' : 'Save Profile'}
+                  </button>
+                </form>
+              </div>
 
-                <button
-                  type="submit"
-                  disabled={profilePending}
-                  className="rounded-full bg-[#171717] px-5 py-2.5 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42] disabled:opacity-50"
-                >
-                  {profilePending ? 'Saving...' : 'Save Profile'}
-                </button>
-              </form>
+              <ChangePasswordForm />
             </div>
           )}
 
@@ -620,7 +624,7 @@ export function DashboardClient({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <Field label="Label" name="label" placeholder="Home / Repair Shop" required />
                     <Field label="Recipient Name" name="recipientName" required />
-                    <Field label="BD Mobile" name="phone" placeholder="017XXXXXXXX" required />
+                    <Field label="BD Mobile" name="phone" placeholder="013–019XXXXXXXX" required />
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -795,16 +799,40 @@ export function DashboardClient({
                               ` · Latest ${b.latestOfferStage} offer: ${formatBdt(b.latestOfferBdt)}`}
                           </p>
                         </div>
-                        <Link
-                          href={`/track-request?ref=${encodeURIComponent(b.referenceCode)}`}
-                          className={`inline-flex shrink-0 items-center justify-center rounded-full px-4 py-2 font-medium transition-colors ${
-                            b.status === 'final_offered'
-                              ? 'bg-[#A83D42] text-white hover:bg-[#8E2F34]'
-                              : 'border border-[#E8E3DC] bg-[#F8F6F2] text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]'
-                          }`}
-                        >
-                          {b.status === 'final_offered' ? 'Review Final Offer' : 'Track / Details'}
-                        </Link>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isBuybackInvoiceEligible(
+                            b.status,
+                            b.latestOfferStatus === 'accepted'
+                          ) && (
+                            <Link
+                              href={`/track-request/${b.id}/invoice`}
+                              className="inline-flex shrink-0 items-center justify-center rounded-full border border-[#849B83]/45 bg-[#849B83]/15 px-3.5 py-2 font-medium text-[#2F4430] hover:bg-[#849B83]/25"
+                            >
+                              Receipt
+                            </Link>
+                          )}
+                          {(CUSTOMER_EDITABLE_BUYBACK_STATUSES.has(b.status) ||
+                            CUSTOMER_CANCELLABLE_BUYBACK_STATUSES.has(b.status)) && (
+                            <Link
+                              href={`/track-request?ref=${encodeURIComponent(b.referenceCode)}`}
+                              className="inline-flex shrink-0 items-center justify-center rounded-full border border-amber-300 bg-amber-50 px-3.5 py-2 font-medium text-amber-900 hover:bg-amber-100"
+                            >
+                              {CUSTOMER_EDITABLE_BUYBACK_STATUSES.has(b.status)
+                                ? 'Edit / Withdraw'
+                                : 'Withdraw'}
+                            </Link>
+                          )}
+                          <Link
+                            href={`/track-request?ref=${encodeURIComponent(b.referenceCode)}`}
+                            className={`inline-flex shrink-0 items-center justify-center rounded-full px-4 py-2 font-medium transition-colors ${
+                              b.status === 'final_offered'
+                                ? 'bg-[#A83D42] text-white hover:bg-[#8E2F34]'
+                                : 'border border-[#E8E3DC] bg-[#F8F6F2] text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]'
+                            }`}
+                          >
+                            {b.status === 'final_offered' ? 'Review Final Offer' : 'Track / Details'}
+                          </Link>
+                        </div>
                       </div>
                     );
                   })}
@@ -869,12 +897,22 @@ export function DashboardClient({
                           · {new Date(o.createdAt).toLocaleDateString('en-BD', { dateStyle: 'medium' })}
                         </p>
                       </div>
-                      <Link
-                        href={`/orders/${o.id}`}
-                        className="inline-flex shrink-0 items-center justify-center rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-4 py-2 font-medium text-[#171717] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
-                      >
-                        View Details
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isOrderInvoiceEligible(o.status) && (
+                          <Link
+                            href={`/orders/${o.id}/invoice`}
+                            className="inline-flex shrink-0 items-center justify-center rounded-full border border-[#849B83]/45 bg-[#849B83]/15 px-3.5 py-2 font-medium text-[#2F4430] hover:bg-[#849B83]/25"
+                          >
+                            Invoice
+                          </Link>
+                        )}
+                        <Link
+                          href={`/orders/${o.id}`}
+                          className="inline-flex shrink-0 items-center justify-center rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-4 py-2 font-medium text-[#171717] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
+                        >
+                          View Details
+                        </Link>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -884,6 +922,22 @@ export function DashboardClient({
 
           {activeTab === 'requests' && (
             <CustomerPartRequestsPanel items={partRequests} error={partRequestsError} />
+          )}
+
+          {activeTab === 'messages' && (
+            <CustomerMessagesPanel
+              result={messagingResult}
+              orderOptions={orders.map((o) => ({
+                type: 'order',
+                id: o.id,
+                label: o.orderNumber,
+              }))}
+              buybackOptions={buybacks.map((b) => ({
+                type: 'buyback',
+                id: b.id,
+                label: `${b.referenceCode} (${b.brandName} ${b.modelName})`,
+              }))}
+            />
           )}
 
           {activeTab === 'notifications' && (

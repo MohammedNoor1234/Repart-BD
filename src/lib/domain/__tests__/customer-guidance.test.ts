@@ -49,14 +49,17 @@ describe('buyback guidance helpers', () => {
       const g = getBuybackNextStep(status);
       expect(g.headline.length).toBeGreaterThan(5);
       expect(g.actionHint.length).toBeGreaterThan(10);
-      expect(['neutral', 'action', 'positive', 'danger']).toContain(g.tone);
+      expect(['neutral', 'pending', 'action', 'accepted', 'positive', 'danger']).toContain(g.tone);
     }
   });
 
   it('marks final_offered as action required and offer_rejected as protected from harvesting', () => {
     expect(getBuybackNextStep('final_offered').tone).toBe('action');
     expect(getBuybackNextStep('offer_rejected').actionHint).toContain('NOT enter inventory');
+    expect(getBuybackBadgeTone('submitted')).toBe('pending');
+    expect(getBuybackBadgeTone('offer_accepted')).toBe('accepted');
     expect(getBuybackBadgeTone('paid')).toBe('positive');
+    expect(getBuybackBadgeTone('offer_rejected')).toBe('danger');
     expect(getBuybackBadgeTone('cancelled')).toBe('danger');
   });
 
@@ -118,8 +121,10 @@ describe('order guidance helpers', () => {
 
   it('maps tones to valid design-token badge classes', () => {
     expect(getToneBadgeClasses('positive')).toContain('text-[#2F4430]');
-    expect(getToneBadgeClasses('action')).toContain('text-[#8E2F34]');
-    expect(getToneBadgeClasses('danger')).toContain('text-[#8E2F34]');
+    expect(getToneBadgeClasses('accepted')).toContain('text-blue-900');
+    expect(getToneBadgeClasses('pending')).toContain('text-amber-900');
+    expect(getToneBadgeClasses('action')).toContain('text-amber-900');
+    expect(getToneBadgeClasses('danger')).toContain('text-red-900');
     expect(getToneBadgeClasses('neutral')).toContain('text-[#242323]');
   });
 });

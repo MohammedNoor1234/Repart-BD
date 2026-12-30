@@ -3,6 +3,7 @@
 import { useActionState, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Mail, ShieldCheck } from 'lucide-react';
+import { PasswordInput } from '@/components/auth/PasswordInput';
 import {
   resendConfirmationAction,
   signInAction,
@@ -85,18 +86,26 @@ export function LoginForm({
         </div>
 
         <div>
-          <label htmlFor="login-password" className="block text-xs font-medium text-[#242323]">
-            Password
-          </label>
-          <input
-            id="login-password"
-            name="password"
-            type="password"
-            required
-            autoComplete="current-password"
-            placeholder="Enter your password"
-            className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-4 py-2.5 text-sm text-[#171717] placeholder:text-[#77736F]/65 focus:border-[#A83D42] focus:outline-none"
-          />
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="login-password" className="block text-xs font-medium text-[#242323]">
+              Password
+            </label>
+            <Link
+              href="/auth/forgot-password"
+              className="text-[11px] font-medium text-[#A83D42] hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="mt-1.5">
+            <PasswordInput
+              id="login-password"
+              name="password"
+              required
+              autoComplete="current-password"
+              placeholder="Enter your password"
+            />
+          </div>
           {state.fieldErrors?.password && (
             <p className="mt-1 text-[11px] text-[#A83D42]">{state.fieldErrors.password}</p>
           )}

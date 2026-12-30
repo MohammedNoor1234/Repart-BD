@@ -13,6 +13,7 @@ import {
   shippingRulesSchema,
   updateFaqSchema,
 } from './validation';
+import { announcementsListSchema } from './announcements';
 
 export interface CmsActionState {
   status: 'idle' | 'error' | 'success';
@@ -352,4 +353,67 @@ export async function updateShippingRulesAction(
 
   revalidatePublicCms();
   return { status: 'success', message: 'Shipping rules updated.' };
+}
+
+/**
+ * Admin-only announcement manager stored inside existing public.site_settings (key='announcements').
+ * Zero duplicate tables required; supports draft/publish, types, and start/expiry windows.
+ */
+export async function saveAnnouncementsAction(
+  _prevState: CmsActionState,
+  formData: FormData
+): Promise<CmsActionState> {
+  const adminId = await requireVerifiedAdmin();
+  if (!adminId) {
+    return { status: 'error', message: 'Unauthorized: administrator privileges required.' };
+  }
+
+  let parsedRaw: unknown;
+  try {
+    parsedRaw = JSON.parse(String(formData.get('announcementsJson') ?? '[]'));
+  } catch {
+    return { status: 'error', message: 'Invalid announcements payload.' };
+  }
+
+  const parsed = announcementsListSchema.safeParse(parsedRaw);
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: parsed.error.issues[0]?.message ?? 'Please review the announcement fields.',
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const normalized = parsed.data.map((a) => ({
+    ...a,
+    startsAt: a.startsAt && a.startsAt.trim() ? a.startsAt.trim() : null,
+    endsAt: a.endsAt && a.endsAt.trim() ? a.endsAt.trim() : null,
+    updatedAt: nowIso,
+  }));
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.from('site_settings').upsert(
+    {
+      key: 'announcements',
+      value: { items: normalized },
+      updated_by: adminId,
+    },
+    { onConflict: 'key' }
+  );
+
+  if (error) return { status: 'error', message: error.message };
+
+  await writeAuditLog({
+    actorId: adminId,
+    action: 'site_settings_announcements_updated',
+    entityType: 'site_settings',
+    entityId: 'announcements',
+    newValues: {
+      total_count: normalized.length,
+      published_count: normalized.filter((a) => a.isPublished).length,
+    },
+  });
+
+  revalidatePublicCms();
+  return { status: 'success', message: 'Announcements saved.' };
 }

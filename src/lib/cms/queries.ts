@@ -4,6 +4,11 @@ import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { sanitizePostgrestSearch } from '@/lib/supabase/search';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { sanitizeAuditJson } from './validation';
+import {
+  filterActiveAnnouncements,
+  normalizeAnnouncementsSetting,
+  type SiteAnnouncement,
+} from './announcements';
 
 export interface CmsFaqRow {
   id: string;
@@ -62,6 +67,7 @@ export interface AdminCmsData {
   pages: CmsContentPageRow[];
   brand: CmsBrandSetting;
   shipping: CmsShippingSetting;
+  announcements: SiteAnnouncement[];
   auditLogs: AuditLogRow[];
   auditTotal: number | null;
   auditPage: number;
@@ -113,6 +119,7 @@ export async function getAdminCmsData(filters: {
       pages: [],
       brand: DEFAULT_BRAND,
       shipping: DEFAULT_SHIPPING,
+      announcements: [],
       auditLogs: [],
       auditTotal: null,
       auditPage: parsedPage,
@@ -132,6 +139,7 @@ export async function getAdminCmsData(filters: {
       pages: [],
       brand: DEFAULT_BRAND,
       shipping: DEFAULT_SHIPPING,
+      announcements: [],
       auditLogs: [],
       auditTotal: null,
       auditPage: parsedPage,
@@ -181,7 +189,10 @@ export async function getAdminCmsData(filters: {
       .from('content_pages')
       .select('slug, title, subtitle, body_markdown, seo_title, seo_description, is_published, updated_at')
       .order('slug', { ascending: true }),
-    supabase.from('site_settings').select('key, value').in('key', ['brand', 'shipping_rules']),
+    supabase
+      .from('site_settings')
+      .select('key, value')
+      .in('key', ['brand', 'shipping_rules', 'announcements']),
     auditQuery,
   ]);
 
@@ -225,6 +236,8 @@ export async function getAdminCmsData(filters: {
       }
     : DEFAULT_SHIPPING;
 
+  const announcements = normalizeAnnouncementsSetting(settingsMap.get('announcements'));
+
   const auditTotal =
     auditRes.error || !Array.isArray(auditRes.data)
       ? null
@@ -257,6 +270,7 @@ export async function getAdminCmsData(filters: {
     })),
     brand,
     shipping,
+    announcements,
     auditLogs: (auditRes.data ?? []).map((a) => ({
       id: String(a.id),
       actorId: a.actor_id ? String(a.actor_id) : null,
@@ -272,4 +286,25 @@ export async function getAdminCmsData(filters: {
     auditPageSize: PAGE_SIZE,
     auditFilters,
   };
+}
+
+/**
+ * Public read helper used by RootLayout to display only active, published, date-valid announcements.
+ * Returns [] cleanly when Supabase is unconfigured or no announcements are active.
+ */
+export async function getActivePublicAnnouncements(): Promise<SiteAnnouncement[]> {
+  if (!isSupabaseConfigured()) return [];
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data } = await supabase
+      .from('site_settings')
+      .select('value')
+      .eq('key', 'announcements')
+      .maybeSingle();
+    if (!data?.value) return [];
+    const all = normalizeAnnouncementsSetting(data.value);
+    return filterActiveAnnouncements(all);
+  } catch {
+    return [];
+  }
 }

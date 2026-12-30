@@ -9,6 +9,7 @@ import {
 } from '@/components/dashboard/DashboardClient';
 import { requireAuthenticatedUser } from '@/lib/auth/session';
 import { getCustomerBuybacks, getCustomerNotifications } from '@/lib/buyback/queries';
+import { getCustomerConversationThreads } from '@/lib/messages/queries';
 import { getCustomerOrders } from '@/lib/orders/queries';
 import { getCustomerPartnerApplications } from '@/lib/partners/queries';
 import { getCustomerPartRequests } from '@/lib/support/queries';
@@ -94,6 +95,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     partRequestsRes,
     partnerApps,
     notificationsList,
+    messagingResult,
   ] = await Promise.all([
     supabase
       .from('addresses')
@@ -109,6 +111,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     getCustomerPartRequests(userId),
     getCustomerPartnerApplications(userId),
     getCustomerNotifications(userId),
+    getCustomerConversationThreads(userId),
   ]);
 
   const addresses: SavedAddress[] = (addressesRes.data ?? []).map((a) => ({
@@ -190,6 +193,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         isRead: Boolean(n.is_read),
         createdAt: n.created_at,
       }))}
+      messagingResult={messagingResult}
     />
   );
 }

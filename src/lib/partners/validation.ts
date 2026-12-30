@@ -25,7 +25,7 @@ export const submitPartnerApplicationSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (e.g., 017XXXXXXXX).'),
+    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'),
   email: z.string().trim().email('Enter a valid email address.').optional().or(z.literal('')),
   location: z.string().trim().min(5, 'Provide business address or city/area.').max(200),
   businessType: z.string().trim().max(80).optional().or(z.literal('')),

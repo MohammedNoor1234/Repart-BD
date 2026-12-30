@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { PasswordInput } from '@/components/auth/PasswordInput';
 import { signUpAction, type AuthActionState } from '@/lib/auth/actions';
 
 interface SignUpFormProps {
@@ -84,7 +85,7 @@ export function SignUpForm({ configured }: SignUpFormProps) {
           name="phone"
           type="tel"
           autoComplete="tel"
-          placeholder="017XXXXXXXX"
+          placeholder="013–019XXXXXXXX"
           className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-4 py-2.5 text-sm text-[#171717] placeholder:text-[#77736F]/65 focus:border-[#A83D42] focus:outline-none"
         />
         {state.fieldErrors?.phone && (
@@ -97,16 +98,16 @@ export function SignUpForm({ configured }: SignUpFormProps) {
           <label htmlFor="signup-password" className="block text-xs font-medium text-[#242323]">
             Password
           </label>
-          <input
-            id="signup-password"
-            name="password"
-            type="password"
-            required
-            minLength={8}
-            autoComplete="new-password"
-            placeholder="Min. 8 characters"
-            className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-4 py-2.5 text-sm text-[#171717] placeholder:text-[#77736F]/65 focus:border-[#A83D42] focus:outline-none"
-          />
+          <div className="mt-1.5">
+            <PasswordInput
+              id="signup-password"
+              name="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              placeholder="Min. 8 characters"
+            />
+          </div>
           {state.fieldErrors?.password && (
             <p className="mt-1 text-[11px] text-[#A83D42]">{state.fieldErrors.password}</p>
           )}
@@ -116,16 +117,16 @@ export function SignUpForm({ configured }: SignUpFormProps) {
           <label htmlFor="signup-confirm" className="block text-xs font-medium text-[#242323]">
             Confirm Password
           </label>
-          <input
-            id="signup-confirm"
-            name="confirmPassword"
-            type="password"
-            required
-            minLength={8}
-            autoComplete="new-password"
-            placeholder="Repeat password"
-            className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-4 py-2.5 text-sm text-[#171717] placeholder:text-[#77736F]/65 focus:border-[#A83D42] focus:outline-none"
-          />
+          <div className="mt-1.5">
+            <PasswordInput
+              id="signup-confirm"
+              name="confirmPassword"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              placeholder="Repeat password"
+            />
+          </div>
           {state.fieldErrors?.confirmPassword && (
             <p className="mt-1 text-[11px] text-[#A83D42]">{state.fieldErrors.confirmPassword}</p>
           )}
