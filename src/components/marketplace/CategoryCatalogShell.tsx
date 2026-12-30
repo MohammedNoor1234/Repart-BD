@@ -125,7 +125,7 @@ export function CategoryCatalogShell({
           </nav>
 
           <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
-            {isSample ? 'Sample Development Seed' : 'Live Database'} · {category.name}
+            {isSample ? 'Sample Preview' : 'Verified Inventory'} · {category.name}
           </span>
           <h1 className="mt-2 font-serif text-4xl tracking-[-0.025em] text-[#171717] sm:text-5xl">
             {subcategory ? subcategory.name : category.name}

@@ -84,6 +84,20 @@ export const sellerSubmitProductSchema = z.object({
   shortDescription: z.string().trim().min(5, 'Add a short description.').max(300),
 });
 
+export const sellerUpdateDraftProductSchema = z.object({
+  productId: z.string().uuid('Invalid product reference.'),
+  name: z.string().trim().min(3, 'Product name must be at least 3 characters.').max(140),
+  priceBdt: z.number().finite().min(0).max(1_000_000),
+  stockQty: z.number().int().min(0).max(10_000),
+  conditionGrade: z.enum(['A', 'B', 'C', 'D', 'E']),
+  testStatus: z.enum(['tested_working', 'partially_tested', 'untested', 'failed_donor']),
+  shortDescription: z.string().trim().min(5, 'Add a short description (min 5 characters).').max(300),
+});
+
+export const sellerArchiveProductSchema = z.object({
+  productId: z.string().uuid('Invalid product reference.'),
+});
+
 export const adminReviewSellerProductSchema = z.object({
   productId: z.string().uuid(),
   sellerId: z.string().uuid(),

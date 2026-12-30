@@ -61,12 +61,11 @@
   background-size: 56px 56px;
 }
 
-/* Selective Liquid Glass Material Utilities */
+/* Opaque sticky header so scrolled content never overlaps navigation links */
 .glass-nav {
-  background-color: rgba(248, 246, 242, 0.78);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  border-bottom: 1px solid rgba(23, 23, 23, 0.08);
+  background-color: #FFFFFF;
+  border-bottom: 1px solid #E8E3DC;
+  box-shadow: 0 2px 12px rgba(23, 23, 23, 0.045);
 }
 
 .glass-panel {

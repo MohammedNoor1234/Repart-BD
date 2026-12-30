@@ -23,7 +23,9 @@ import {
   isMissingSellerSchemaError,
   SELLER_STATUS_LABELS,
   sellerApplicationSchema,
+  sellerArchiveProductSchema,
   sellerSubmitProductSchema,
+  sellerUpdateDraftProductSchema,
 } from './validation';
 
 export interface SellerActionState {
@@ -274,6 +276,180 @@ export async function sellerSubmitProductAction(
   return {
     status: 'success',
     message: `Submitted "${d.name}" as Draft for administrator approval.`,
+  };
+}
+
+/**
+ * Approved sellers can edit ONLY their own unapproved/draft listings.
+ * Never allows direct publishing, price tampering on approved listings, or cross-seller edits.
+ */
+export async function sellerUpdateDraftProductAction(
+  _prevState: SellerActionState,
+  formData: FormData
+): Promise<SellerActionState> {
+  const auth = await getServerAuthContext();
+  if (!auth.userId || !isServiceRoleConfigured()) {
+    return { status: 'error', message: 'Please sign in to edit your listings.' };
+  }
+
+  const parsed = sellerUpdateDraftProductSchema.safeParse({
+    productId: formData.get('productId'),
+    name: formData.get('name'),
+    priceBdt: Number(formData.get('priceBdt')),
+    stockQty: Number(formData.get('stockQty')),
+    conditionGrade: formData.get('conditionGrade'),
+    testStatus: formData.get('testStatus'),
+    shortDescription: formData.get('shortDescription'),
+  });
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: parsed.error.issues[0]?.message ?? 'Please review your listing details.',
+      fieldErrors: fieldErrorsFromZod(parsed.error.issues),
+    };
+  }
+
+  const admin = createAdminSupabaseClient();
+  const { data: seller, error: sellerErr } = await admin
+    .from('seller_applications')
+    .select('id, status')
+    .eq('user_id', auth.userId)
+    .maybeSingle();
+
+  if (sellerErr && isMissingSellerSchemaError(sellerErr)) {
+    return { status: 'error', message: 'Seller listing management is temporarily unavailable.' };
+  }
+  if (!seller || seller.status !== 'approved') {
+    return {
+      status: 'error',
+      message: 'Only approved, active sellers can edit their submitted listings.',
+    };
+  }
+
+  const { data: existing } = await admin
+    .from('products')
+    .select('id, seller_id, status, approval_status')
+    .eq('id', parsed.data.productId)
+    .eq('seller_id', seller.id)
+    .maybeSingle();
+
+  if (!existing) {
+    return { status: 'error', message: 'Listing not found under your seller account.' };
+  }
+  if (existing.status !== 'draft' || existing.approval_status === 'approved') {
+    return {
+      status: 'error',
+      message:
+        'Approved or published listings require administrator review for edits. You may archive the listing instead.',
+    };
+  }
+
+  const d = parsed.data;
+  const { error } = await admin
+    .from('products')
+    .update({
+      name: d.name,
+      price_bdt: d.priceBdt,
+      stock_qty: d.stockQty,
+      condition_grade: d.conditionGrade,
+      test_status: d.testStatus,
+      short_description: d.shortDescription,
+      approval_status: 'pending_review',
+    })
+    .eq('id', existing.id)
+    .eq('seller_id', seller.id)
+    .eq('status', 'draft');
+
+  if (error) {
+    return { status: 'error', message: 'Unable to update listing right now.' };
+  }
+
+  await writeAuditLog({
+    actorId: auth.userId,
+    action: 'seller_product_updated',
+    entityType: 'product',
+    entityId: existing.id,
+    newValues: { seller_id: seller.id, status: 'draft', approval_status: 'pending_review' },
+  });
+
+  revalidateSellerPaths(seller.id);
+  return {
+    status: 'success',
+    message: `Updated "${d.name}" (remains Draft / Pending Review).`,
+  };
+}
+
+/**
+ * Safe soft-removal: archives a seller's own listing so historical order references remain intact.
+ */
+export async function sellerArchiveProductAction(
+  _prevState: SellerActionState,
+  formData: FormData
+): Promise<SellerActionState> {
+  const auth = await getServerAuthContext();
+  if (!auth.userId || !isServiceRoleConfigured()) {
+    return { status: 'error', message: 'Please sign in to manage your listings.' };
+  }
+
+  const parsed = sellerArchiveProductSchema.safeParse({
+    productId: formData.get('productId'),
+  });
+  if (!parsed.success) {
+    return { status: 'error', message: 'Invalid product reference.' };
+  }
+
+  const admin = createAdminSupabaseClient();
+  const { data: seller, error: sellerErr } = await admin
+    .from('seller_applications')
+    .select('id, status')
+    .eq('user_id', auth.userId)
+    .maybeSingle();
+
+  if (sellerErr && isMissingSellerSchemaError(sellerErr)) {
+    return { status: 'error', message: 'Seller listing management is temporarily unavailable.' };
+  }
+  if (!seller) {
+    return { status: 'error', message: 'Seller account not found.' };
+  }
+
+  const { data: existing } = await admin
+    .from('products')
+    .select('id, name, status, seller_id')
+    .eq('id', parsed.data.productId)
+    .eq('seller_id', seller.id)
+    .maybeSingle();
+
+  if (!existing) {
+    return { status: 'error', message: 'Listing not found under your seller account.' };
+  }
+  if (existing.status === 'archived') {
+    return { status: 'error', message: 'This listing is already archived.' };
+  }
+
+  const { error } = await admin
+    .from('products')
+    .update({ status: 'archived' })
+    .eq('id', existing.id)
+    .eq('seller_id', seller.id);
+
+  if (error) {
+    return { status: 'error', message: 'Unable to archive listing right now.' };
+  }
+
+  await writeAuditLog({
+    actorId: auth.userId,
+    action: 'seller_product_archived',
+    entityType: 'product',
+    entityId: existing.id,
+    oldValues: { status: existing.status },
+    newValues: { seller_id: seller.id, status: 'archived' },
+  });
+
+  revalidateSellerPaths(seller.id);
+  revalidatePath('/parts');
+  return {
+    status: 'success',
+    message: `Archived "${existing.name}". It is no longer visible in the public catalog.`,
   };
 }
 

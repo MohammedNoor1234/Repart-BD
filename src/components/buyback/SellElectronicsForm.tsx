@@ -836,7 +836,7 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
           <div className="flex items-center gap-2 text-[11px] text-[#77736F]">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#849B83]" aria-hidden="true" />
             <span>
-              Submission saves directly to Supabase PostgreSQL + private <code className="font-mono">buyback-photos</code> storage. All fields are re-validated on the server.
+              Your request and photos are stored privately for inspection review. All fields are re-validated on the server.
             </span>
           </div>
         </div>

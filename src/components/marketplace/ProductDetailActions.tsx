@@ -47,7 +47,7 @@ export function ProductGallery({ product }: { product: ProductDetail }) {
 
       {images.length === 0 && (
         <p className="text-center font-mono text-[10px] uppercase tracking-[0.08em] text-[#77736F]">
-          Real bench photos attach from Supabase Storage (product-images)
+          Bench photos are attached after technician inspection
         </p>
       )}
     </div>

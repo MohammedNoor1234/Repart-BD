@@ -33,6 +33,9 @@ export interface SellerProductRow {
   stockQty: number;
   status: string;
   approvalStatus: string;
+  conditionGrade?: string;
+  testStatus?: string;
+  shortDescription?: string;
   createdAt: string;
 }
 
@@ -138,7 +141,7 @@ export async function getCustomerSellerDashboard(
   const [prodRes, payRes] = await Promise.all([
     supabase
       .from('products')
-      .select('id, sku, name, price_bdt, stock_qty, status, approval_status, created_at')
+      .select('id, sku, name, price_bdt, stock_qty, status, approval_status, condition_grade, test_status, short_description, created_at')
       .eq('seller_id', seller.id)
       .order('created_at', { ascending: false })
       .limit(100),
@@ -179,6 +182,9 @@ export async function getCustomerSellerDashboard(
       stockQty: Number(p.stock_qty ?? 0),
       status: String(p.status ?? 'draft'),
       approvalStatus: String(p.approval_status ?? 'pending_review'),
+      conditionGrade: p.condition_grade ? String(p.condition_grade) : 'B',
+      testStatus: p.test_status ? String(p.test_status) : 'tested_working',
+      shortDescription: String(p.short_description ?? ''),
       createdAt: String(p.created_at ?? ''),
     })),
     payouts,
@@ -290,7 +296,7 @@ export async function getAdminSellerDetail(sellerId: string): Promise<{
   const [prodRes, payRes] = await Promise.all([
     admin
       .from('products')
-      .select('id, sku, name, price_bdt, stock_qty, status, approval_status, created_at')
+      .select('id, sku, name, price_bdt, stock_qty, status, approval_status, condition_grade, test_status, short_description, created_at')
       .eq('seller_id', sellerId)
       .order('created_at', { ascending: false }),
     admin
@@ -340,6 +346,9 @@ export async function getAdminSellerDetail(sellerId: string): Promise<{
       stockQty: Number(p.stock_qty ?? 0),
       status: String(p.status ?? 'draft'),
       approvalStatus: String(p.approval_status ?? 'pending_review'),
+      conditionGrade: p.condition_grade ? String(p.condition_grade) : 'B',
+      testStatus: p.test_status ? String(p.test_status) : 'tested_working',
+      shortDescription: String(p.short_description ?? ''),
       createdAt: String(p.created_at ?? ''),
     })),
     payouts,

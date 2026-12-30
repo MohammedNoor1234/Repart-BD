@@ -134,7 +134,7 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
       <div className="repart-grid-bg border-b border-[#E8E3DC] bg-white">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
           <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
-            Marketplace · {isSample ? 'Sample Development Seed' : 'Live Database'}
+            Marketplace · {isSample ? 'Sample Preview' : 'Verified Inventory'}
           </span>
           <h1 className="mt-2 font-serif text-4xl tracking-[-0.025em] text-[#171717] sm:text-5xl">
             Graded &amp; disclosed <span className="italic">spare parts</span>
@@ -197,11 +197,25 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
               <input
                 type="search"
                 name="q"
+                list="parts-search-suggestions"
                 defaultValue={params.q ?? ''}
-                placeholder="Search part name, SKU, or description..."
+                placeholder="Search part name, brand, category, or SKU..."
                 aria-label="Search spare parts"
                 className="w-full rounded-full border border-[#E8E3DC] bg-white py-2 pr-4 pl-10 text-sm text-[#171717] placeholder:text-[#77736F]/70 focus:border-[#A83D42] focus:outline-none"
               />
+              <datalist id="parts-search-suggestions">
+                {Array.from(
+                  new Set([
+                    ...brands.map((b) => b.name),
+                    ...categories.map((c) => c.name),
+                    ...products.map((p) => p.name),
+                  ])
+                )
+                  .slice(0, 30)
+                  .map((suggestion) => (
+                    <option key={suggestion} value={suggestion} />
+                  ))}
+              </datalist>
             </div>
 
             <div className="lg:col-span-2">

@@ -52,32 +52,26 @@ export function SiteHeader({
 
   return (
     <header className="sticky top-0 z-40 w-full">
-      {/* Subtle transparency status strip */}
+      {/* Public hub info strip (zero database/infrastructure status exposed) */}
       <div className="border-b border-[#E8E3DC]/90 bg-[#171717] text-[#F8F6F2]">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-1.5 font-mono text-[10.5px] sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-1.5 font-mono text-[10.5px] sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                dataSource === 'supabase' ? 'bg-[#849B83]' : 'bg-[#C65B60]'
-              }`}
-              aria-hidden="true"
-            />
             <span className="truncate">
-              {dataSource === 'supabase'
-                ? `Connected to live PostgreSQL · ${brand.hubAddress}`
-                : 'Preview mode — displaying clearly labeled sample inventory (Supabase env not configured)'}
+              {dataSource === 'development_seed'
+                ? `Sample preview inventory · ${brand.hubAddress}`
+                : brand.hubAddress}
             </span>
           </div>
-          <div className="hidden items-center gap-4 text-[#F8F6F2]/65 md:flex">
+          <div className="hidden shrink-0 items-center gap-4 text-[#F8F6F2]/70 md:flex">
             <span>BDT (৳)</span>
             <span>{brand.operatingHours}</span>
           </div>
         </div>
       </div>
 
-      {/* Liquid-glass sticky navigation bar */}
+      {/* Opaque sticky navigation bar */}
       <div className="glass-nav">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-8">
             <BrandLogo />
             <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
@@ -154,12 +148,12 @@ export function SiteHeader({
           </div>
 
           {/* Mobile actions */}
-          <div className="flex items-center gap-2 lg:hidden">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 lg:hidden">
             <button
               type="button"
               onClick={openWishlist}
               aria-label={`Open wishlist (${wishlistCount} saved items)`}
-              className="glass-pill relative inline-flex h-10 w-10 items-center justify-center rounded-full text-[#171717]"
+              className="glass-pill relative inline-flex h-9 w-9 items-center justify-center rounded-full text-[#171717] sm:h-10 sm:w-10"
             >
               <Heart className="h-4 w-4" />
               {wishlistCount > 0 && (
@@ -172,7 +166,7 @@ export function SiteHeader({
               type="button"
               onClick={openDrawer}
               aria-label={`Open cart (${totalCount} items)`}
-              className="glass-pill relative inline-flex h-10 w-10 items-center justify-center rounded-full text-[#171717]"
+              className="glass-pill relative inline-flex h-9 w-9 items-center justify-center rounded-full text-[#171717] sm:h-10 sm:w-10"
             >
               <ShoppingBag className="h-4 w-4" />
               {totalCount > 0 && (
@@ -184,7 +178,7 @@ export function SiteHeader({
             <button
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
-              className="glass-pill inline-flex h-10 w-10 items-center justify-center rounded-full text-[#171717]"
+              className="glass-pill inline-flex h-9 w-9 items-center justify-center rounded-full text-[#171717] sm:h-10 sm:w-10"
               aria-expanded={mobileOpen}
               aria-label="Toggle navigation menu"
             >

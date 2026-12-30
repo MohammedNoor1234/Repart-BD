@@ -1,17 +1,22 @@
 'use client';
 
-import { useActionState } from 'react';
-import { Loader2, PackagePlus, ShieldCheck } from 'lucide-react';
+import { useActionState, useState } from 'react';
+import { Archive, Loader2, PackagePlus, Pencil, ShieldCheck, X } from 'lucide-react';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { getToneBadgeClasses } from '@/lib/domain/customer-guidance';
 import { formatBdt } from '@/lib/domain/pricing';
-import { sellerSubmitProductAction, type SellerActionState } from '@/lib/sellers/actions';
+import {
+  sellerArchiveProductAction,
+  sellerSubmitProductAction,
+  sellerUpdateDraftProductAction,
+  type SellerActionState,
+} from '@/lib/sellers/actions';
 import {
   getSellerStatusTone,
   PAYOUT_STATUS_LABELS,
   SELLER_STATUS_LABELS,
 } from '@/lib/sellers/validation';
-import type { SellerDashboardData } from '@/lib/sellers/queries';
+import type { SellerDashboardData, SellerProductRow } from '@/lib/sellers/queries';
 
 const INITIAL_STATE: SellerActionState = { status: 'idle' };
 
@@ -20,6 +25,16 @@ export function SellerDashboardClient({ data }: { data: SellerDashboardData }) {
     sellerSubmitProductAction,
     INITIAL_STATE
   );
+  const [editState, editAction, editing] = useActionState(
+    sellerUpdateDraftProductAction,
+    INITIAL_STATE
+  );
+  const [archiveState, archiveAction, archiving] = useActionState(
+    sellerArchiveProductAction,
+    INITIAL_STATE
+  );
+  const [editingProduct, setEditingProduct] = useState<SellerProductRow | null>(null);
+  const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
 
   const seller = data.seller!;
   const isApproved = seller.status === 'approved';
@@ -171,12 +186,121 @@ export function SellerDashboardClient({ data }: { data: SellerDashboardData }) {
 
       {/* Seller Products */}
       <section className="rounded-2xl border border-[#E8E3DC] bg-white p-5">
-        <h2 className="text-sm font-semibold text-[#171717]">Your Products &amp; Inventory</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold text-[#171717]">Your Products &amp; Inventory</h2>
+          <p className="text-[11px] text-[#77736F]">
+            Draft listings can be edited before approval; archiving safely hides listings without breaking order history.
+          </p>
+        </div>
+
+        {(editState.status !== 'idle' || archiveState.status !== 'idle') && (
+          <div className="mt-3 space-y-2">
+            {editState.status !== 'idle' && <StatusBanner state={editState} radius="lg" />}
+            {archiveState.status !== 'idle' && <StatusBanner state={archiveState} radius="lg" />}
+          </div>
+        )}
+
+        {editingProduct && (
+          <form
+            action={editAction}
+            className="mt-4 space-y-3 rounded-2xl border border-[#A83D42]/30 bg-[#F8F6F2]/80 p-4 text-xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold text-[#171717]">
+                Editing Draft: <span className="font-mono">{editingProduct.sku}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setEditingProduct(null)}
+                aria-label="Close draft editor"
+                className="rounded-full p-1 text-[#77736F] hover:bg-white hover:text-[#171717]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <input type="hidden" name="productId" value={editingProduct.id} />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <input
+                name="name"
+                required
+                defaultValue={editingProduct.name}
+                aria-label="Listing name"
+                className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 sm:col-span-2"
+              />
+              <input
+                name="priceBdt"
+                type="number"
+                min={0}
+                required
+                defaultValue={editingProduct.priceBdt}
+                aria-label="Proposed price BDT"
+                className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 font-mono"
+              />
+              <input
+                name="stockQty"
+                type="number"
+                min={0}
+                required
+                defaultValue={editingProduct.stockQty}
+                aria-label="Stock quantity"
+                className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 font-mono"
+              />
+              <select
+                name="conditionGrade"
+                defaultValue={editingProduct.conditionGrade ?? 'B'}
+                aria-label="Condition grade"
+                className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2"
+              >
+                {['A', 'B', 'C', 'D', 'E'].map((g) => (
+                  <option key={g} value={g}>
+                    Grade {g}
+                  </option>
+                ))}
+              </select>
+              <select
+                name="testStatus"
+                defaultValue={editingProduct.testStatus ?? 'tested_working'}
+                aria-label="Test status"
+                className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2"
+              >
+                <option value="tested_working">Tested Working</option>
+                <option value="partially_tested">Partially Tested</option>
+                <option value="untested">Untested</option>
+                <option value="failed_donor">Failed / Donor</option>
+              </select>
+              <input
+                name="shortDescription"
+                required
+                defaultValue={editingProduct.shortDescription ?? ''}
+                aria-label="Short description"
+                className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 sm:col-span-2"
+              />
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingProduct(null)}
+                className="rounded-lg border border-[#E8E3DC] bg-white px-3.5 py-1.5 font-medium text-[#77736F] hover:text-[#171717]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={editing}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#171717] px-4 py-1.5 font-medium text-[#F8F6F2] hover:bg-[#A83D42] disabled:opacity-50"
+              >
+                {editing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Save Draft Changes</span>
+              </button>
+            </div>
+          </form>
+        )}
+
         {data.products.length === 0 ? (
           <p className="mt-3 text-xs text-[#77736F]">No products submitted under your seller account yet.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[600px] text-left text-xs">
+            <table className="w-full min-w-[680px] text-left text-xs">
               <thead className="border-b border-[#E8E3DC] bg-[#F8F6F2] font-mono text-[10px] uppercase text-[#77736F]">
                 <tr>
                   <th className="px-3 py-2">SKU / Name</th>
@@ -184,21 +308,82 @@ export function SellerDashboardClient({ data }: { data: SellerDashboardData }) {
                   <th className="px-3 py-2 text-right">Stock</th>
                   <th className="px-3 py-2">Catalog</th>
                   <th className="px-3 py-2">Approval</th>
+                  <th className="px-3 py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8E3DC]">
-                {data.products.map((p) => (
-                  <tr key={p.id}>
-                    <td className="px-3 py-2.5">
-                      <p className="font-medium text-[#171717]">{p.name}</p>
-                      <span className="font-mono text-[10px] text-[#77736F]">{p.sku}</span>
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-mono">{formatBdt(p.priceBdt)}</td>
-                    <td className="px-3 py-2.5 text-right font-mono">{p.stockQty}</td>
-                    <td className="px-3 py-2.5 capitalize">{p.status}</td>
-                    <td className="px-3 py-2.5 capitalize">{p.approvalStatus.replace(/_/g, ' ')}</td>
-                  </tr>
-                ))}
+                {data.products.map((p) => {
+                  const canEditDraft =
+                    isApproved && p.status === 'draft' && p.approvalStatus !== 'approved';
+                  const canArchive = p.status !== 'archived';
+                  const confirming = confirmArchiveId === p.id;
+                  return (
+                    <tr key={p.id}>
+                      <td className="px-3 py-2.5">
+                        <p className="font-medium text-[#171717]">{p.name}</p>
+                        <span className="font-mono text-[10px] text-[#77736F]">{p.sku}</span>
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono">{formatBdt(p.priceBdt)}</td>
+                      <td className="px-3 py-2.5 text-right font-mono">{p.stockQty}</td>
+                      <td className="px-3 py-2.5 capitalize">{p.status}</td>
+                      <td className="px-3 py-2.5 capitalize">{p.approvalStatus.replace(/_/g, ' ')}</td>
+                      <td className="px-3 py-2.5 text-right">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          {canEditDraft && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingProduct(p);
+                                setConfirmArchiveId(null);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-1 text-[11px] font-medium text-[#171717] hover:border-[#A83D42]"
+                            >
+                              <Pencil className="h-3 w-3" aria-hidden="true" />
+                              <span>Edit</span>
+                            </button>
+                          )}
+                          {canArchive && !confirming && (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmArchiveId(p.id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-1 text-[11px] font-medium text-[#77736F] hover:border-[#A83D42] hover:text-[#A83D42]"
+                            >
+                              <Archive className="h-3 w-3" aria-hidden="true" />
+                              <span>Archive</span>
+                            </button>
+                          )}
+                          {canArchive && confirming && (
+                            <div className="inline-flex items-center gap-1">
+                              <form
+                                action={archiveAction}
+                                onSubmit={() => setConfirmArchiveId(null)}
+                              >
+                                <input type="hidden" name="productId" value={p.id} />
+                                <button
+                                  type="submit"
+                                  disabled={archiving}
+                                  className="rounded-lg bg-[#A83D42] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#8E2F34] disabled:opacity-50"
+                                >
+                                  Confirm
+                                </button>
+                              </form>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmArchiveId(null)}
+                                className="rounded-lg border border-[#E8E3DC] bg-white px-2 py-1 text-[11px] text-[#77736F]"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          )}
+                          {!canEditDraft && !canArchive && (
+                            <span className="text-[11px] text-[#77736F]">Archived</span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
