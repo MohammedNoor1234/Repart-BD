@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowUpRight, Search } from 'lucide-react';
+import { ArrowUpRight, MessageCircle, Phone, Search } from 'lucide-react';
 import { AdminEmptyRow } from '@/components/admin/AdminEmptyRow';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { requireStaffUser } from '@/lib/auth/session';
 import { getOrderBadgeTone, getToneBadgeClasses } from '@/lib/domain/customer-guidance';
+import { toTelHref, toWhatsAppHref } from '@/lib/domain/phone';
 import { getAdminOrders } from '@/lib/orders/queries';
 import { getCourierStatuses } from '@/lib/couriers/service';
 import { getPaymentGatewayStatuses } from '@/lib/payments/service';
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 interface Props {
-  searchParams: Promise<{ q?: string; status?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; payment?: string }>;
 }
 
 const STATUS_KEYS = Object.keys(ORDER_STATUS_LABELS) as OrderStatus[];
@@ -40,10 +41,14 @@ const QUICK_FILTERS: { label: string; status?: OrderStatus }[] = [
 export default async function AdminOrdersPage({ searchParams }: Props) {
   await requireStaffUser('/admin/orders');
   const params = await searchParams;
-  const rows = await getAdminOrders({ q: params.q, status: params.status });
+  const rows = await getAdminOrders({
+    q: params.q,
+    status: params.status,
+    paymentStatus: params.payment,
+  });
   const paymentStatuses = getPaymentGatewayStatuses();
   const courierStatuses = getCourierStatuses();
-  const hasFilters = Boolean(params.q || params.status);
+  const hasFilters = Boolean(params.q || params.status || params.payment);
 
   return (
     <div className="space-y-5">
@@ -137,10 +142,23 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
           aria-label="Filter orders by status"
           className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 text-xs"
         >
-          <option value="">All Statuses</option>
+          <option value="">All Fulfillment Statuses</option>
           {STATUS_KEYS.map((s) => (
             <option key={s} value={s}>
               {ORDER_STATUS_LABELS[s]}
+            </option>
+          ))}
+        </select>
+        <select
+          name="payment"
+          defaultValue={params.payment ?? ''}
+          aria-label="Filter orders by payment status"
+          className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 text-xs"
+        >
+          <option value="">All Payment States</option>
+          {Object.entries(PAYMENT_STATUS_LABELS).map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
             </option>
           ))}
         </select>
@@ -193,7 +211,35 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
                   </td>
                   <td className="px-4 py-3">
                     <p className="font-medium text-[#171717]">{o.customerName}</p>
-                    <p className="font-mono text-[10.5px] text-[#77736F]">{o.customerPhone}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10.5px] text-[#77736F]">{o.customerPhone}</span>
+                      {toTelHref(o.customerPhone) && (
+                        <a
+                          href={toTelHref(o.customerPhone)!}
+                          aria-label={`Call ${o.customerName}`}
+                          className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[#E8E3DC] bg-white text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
+                        >
+                          <Phone className="h-2.5 w-2.5" />
+                        </a>
+                      )}
+                      {toWhatsAppHref(
+                        o.customerPhone,
+                        `Hello ${o.customerName}, regarding your RePart BD order ${o.orderNumber}.`
+                      ) && (
+                        <a
+                          href={toWhatsAppHref(
+                            o.customerPhone,
+                            `Hello ${o.customerName}, regarding your RePart BD order ${o.orderNumber}.`
+                          )!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`WhatsApp ${o.customerName}`}
+                          className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[#849B83]/45 bg-[#849B83]/15 text-[#2F4430] hover:bg-[#849B83]/25"
+                        >
+                          <MessageCircle className="h-2.5 w-2.5" />
+                        </a>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3 font-mono text-[#77736F]">{o.itemCount} unit(s)</td>
                   <td className="px-4 py-3">

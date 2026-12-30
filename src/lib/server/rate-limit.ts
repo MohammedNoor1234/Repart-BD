@@ -16,6 +16,8 @@ export interface RateLimitResult {
 export const RATE_LIMIT_RULES = {
   contactSubmit: { id: 'contact_submit', limit: 5, windowSeconds: 600 },
   partRequestSubmit: { id: 'part_request_submit', limit: 8, windowSeconds: 600 },
+  repairBookingSubmit: { id: 'repair_booking_submit', limit: 6, windowSeconds: 600 },
+  sellerApply: { id: 'seller_apply', limit: 3, windowSeconds: 3600 },
   partnerApply: { id: 'partner_apply', limit: 3, windowSeconds: 3600 },
   authLogin: { id: 'auth_login', limit: 10, windowSeconds: 900 },
   authSignup: { id: 'auth_signup', limit: 5, windowSeconds: 3600 },

@@ -71,6 +71,7 @@ interface ProductRow {
   name: string;
   price_bdt: number | string;
   stock_qty: number;
+  min_stock_threshold?: number | null;
   condition_grade: ProductSummary['conditionGrade'];
   test_status: ProductSummary['testStatus'];
   test_notes: string;
@@ -108,6 +109,10 @@ function mapProductRow(row: ProductRow): ProductSummary {
     brandSlug: brand?.slug ?? null,
     priceBdt: Number(row.price_bdt),
     stockQty: row.stock_qty,
+    minStockThreshold:
+      row.min_stock_threshold !== null && row.min_stock_threshold !== undefined
+        ? Number(row.min_stock_threshold)
+        : undefined,
     conditionGrade: row.condition_grade,
     testStatus: row.test_status,
     testNotes: row.test_notes ?? '',
@@ -205,7 +210,7 @@ export async function getHomepageData(): Promise<HomepageDataResult> {
       supabase
         .from('products')
         .select(
-          'id, sku, slug, name, price_bdt, stock_qty, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)'
+          'id, sku, slug, name, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)'
         )
         .eq('status', 'published')
         .order('is_featured', { ascending: false })
@@ -214,7 +219,7 @@ export async function getHomepageData(): Promise<HomepageDataResult> {
       supabase
         .from('products')
         .select(
-          'id, sku, slug, name, price_bdt, stock_qty, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)'
+          'id, sku, slug, name, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)'
         )
         .eq('status', 'published')
         .order('created_at', { ascending: false })
@@ -365,7 +370,7 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
     let query = supabase
       .from('products')
       .select(
-        `id, sku, slug, name, price_bdt, stock_qty, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories!inner(name, slug), ${brandJoin}, product_images(id, storage_path, alt_text, is_primary)`,
+        `id, sku, slug, name, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories!inner(name, slug), ${brandJoin}, product_images(id, storage_path, alt_text, is_primary)`,
         { count: 'exact' }
       )
       .eq('status', 'published');
@@ -521,7 +526,7 @@ export async function getPublishedCatalogSnapshot(): Promise<{
       supabase
         .from('products')
         .select(
-          'id, sku, slug, name, price_bdt, stock_qty, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories!inner(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)'
+          'id, sku, slug, name, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories!inner(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)'
         )
         .eq('status', 'published')
         .order('created_at', { ascending: false })
@@ -569,7 +574,7 @@ export async function getProductBySlug(slug: string): Promise<{
     const { data, error } = await supabase
       .from('products')
       .select(
-        'id, sku, slug, name, price_bdt, stock_qty, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, description, shipping_info, is_featured, created_at, product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary), product_compatibility(id, brand_name, model_name, notes)'
+        'id, sku, slug, name, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, description, shipping_info, is_featured, created_at, product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary), product_compatibility(id, brand_name, model_name, notes)'
       )
       .eq('slug', slug)
       .eq('status', 'published')

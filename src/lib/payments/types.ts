@@ -1,4 +1,4 @@
-export type OnlinePaymentProviderId = 'bkash' | 'nagad';
+export type OnlinePaymentProviderId = 'bkash' | 'nagad' | 'card';
 
 export type PaymentGatewayMode = 'sandbox' | 'live' | 'unconfigured';
 

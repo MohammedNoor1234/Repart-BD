@@ -8,6 +8,7 @@ import {
   getCourierAdapter,
   isCourierProvider,
 } from '@/lib/couriers/service';
+import { canTransitionShipmentStatus } from '@/lib/domain/status';
 import { writeAuditLog } from '@/lib/server/audit';
 import { writeUserNotification } from '@/lib/server/notifications';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -236,6 +237,21 @@ export async function syncShipmentTrackingAction(
     return { status: 'error', message: track.message };
   }
 
+  if (!canTransitionShipmentStatus(shipRes.data.status, track.mappedStatus)) {
+    return {
+      status: 'error',
+      message: `Blocked invalid courier transition: ${shipRes.data.status} → ${track.mappedStatus}.`,
+    };
+  }
+
+  const statusChanged = shipRes.data.status !== track.mappedStatus;
+  if (!statusChanged) {
+    return {
+      status: 'success',
+      message: `Shipment is already up to date (${track.mappedStatus}).`,
+    };
+  }
+
   const updates: Record<string, unknown> = {
     status: track.mappedStatus,
     updated_by: staff.userId,
@@ -252,8 +268,7 @@ export async function syncShipmentTrackingAction(
 
   if (error) return { status: 'error', message: error.message };
 
-  const statusChanged = shipRes.data.status !== track.mappedStatus;
-  if (statusChanged && (track.mappedStatus === 'dispatched' || track.mappedStatus === 'delivered')) {
+  if (track.mappedStatus === 'dispatched' || track.mappedStatus === 'delivered') {
     await writeUserNotification({
       userId: orderRes.data.user_id,
       title:

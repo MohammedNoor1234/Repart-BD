@@ -41,6 +41,85 @@ export function canTransitionOrderStatus(from: OrderStatus, to: OrderStatus): bo
   return ORDER_TRANSITIONS[from].includes(to);
 }
 
+export const SHIPMENT_STATUS_VALUES = [
+  'pending',
+  'packed',
+  'dispatched',
+  'in_transit',
+  'out_for_delivery',
+  'delivered',
+  'returned',
+  'failed',
+] as const;
+
+export type ShipmentStatus = (typeof SHIPMENT_STATUS_VALUES)[number];
+
+export const SHIPMENT_STATUS_LABELS: Record<ShipmentStatus, string> = {
+  pending: 'Pending Dispatch',
+  packed: 'Packed / Ready for Dispatch',
+  dispatched: 'Dispatched to Courier',
+  in_transit: 'In Transit',
+  out_for_delivery: 'Out for Delivery',
+  delivered: 'Delivered',
+  failed: 'Delivery Failed',
+  returned: 'Returned to Hub',
+};
+
+const SHIPMENT_TRANSITIONS: Record<ShipmentStatus, readonly ShipmentStatus[]> = {
+  pending: ['pending', 'packed', 'dispatched', 'failed'],
+  packed: ['packed', 'dispatched', 'in_transit', 'failed'],
+  dispatched: ['dispatched', 'in_transit', 'out_for_delivery', 'delivered', 'failed', 'returned'],
+  in_transit: ['in_transit', 'out_for_delivery', 'delivered', 'failed', 'returned'],
+  out_for_delivery: ['out_for_delivery', 'delivered', 'failed', 'returned'],
+  delivered: ['delivered', 'returned'],
+  failed: ['failed', 'dispatched', 'in_transit', 'out_for_delivery', 'returned'],
+  returned: ['returned'],
+};
+
+export function canTransitionShipmentStatus(from: string, to: string): boolean {
+  // Gracefully allow legacy values (e.g. 'preparing') to move forward to valid shipment statuses.
+  if (!(from in SHIPMENT_TRANSITIONS)) {
+    return (SHIPMENT_STATUS_VALUES as readonly string[]).includes(to);
+  }
+  return (SHIPMENT_TRANSITIONS[from as ShipmentStatus] as readonly string[]).includes(to);
+}
+
+export function getShipmentStageSteps(
+  status: string
+): { key: string; label: string; state: 'done' | 'current' | 'upcoming' | 'stopped' }[] {
+  const steps = [
+    { key: 'pending', label: 'Confirmed' },
+    { key: 'packed', label: 'Ready' },
+    { key: 'dispatched', label: 'Dispatched' },
+    { key: 'in_transit', label: 'In Transit' },
+    { key: 'out_for_delivery', label: 'Out for Delivery' },
+    { key: 'delivered', label: 'Delivered' },
+  ];
+  if (status === 'failed' || status === 'returned') {
+    return [
+      ...steps.slice(0, 3).map((s) => ({ ...s, state: 'done' as const })),
+      {
+        key: status,
+        label: status === 'returned' ? 'Returned' : 'Delivery Failed',
+        state: 'stopped' as const,
+      },
+    ];
+  }
+  const rankMap: Record<string, number> = {
+    pending: 0,
+    packed: 1,
+    dispatched: 2,
+    in_transit: 3,
+    out_for_delivery: 4,
+    delivered: 6,
+  };
+  const rank = rankMap[status] ?? 0;
+  return steps.map((s, idx) => ({
+    ...s,
+    state: idx < rank ? 'done' : idx === rank ? 'current' : 'upcoming',
+  }));
+}
+
 /**
  * Enforces business rule: a rejected or unpurchased device must NEVER enter spare-parts recovery inventory.
  */

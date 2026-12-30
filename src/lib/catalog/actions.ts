@@ -15,6 +15,7 @@ import {
   promoteRecoveredComponentSchema,
   slugifyProductName,
   toggleProductStatusSchema,
+  updateLowStockThresholdSchema,
   updateProductSchema,
   validateProductImageMeta,
 } from './validation';
@@ -868,5 +869,60 @@ export async function promoteRecoveredComponentAction(
     status: 'success',
     productId: String(promotedId),
     message: `Added recovered component units into ${target.sku} and recorded recovery_in movement.`,
+  };
+}
+
+export async function updateLowStockThresholdAction(
+  _prevState: CatalogActionState,
+  formData: FormData
+): Promise<CatalogActionState> {
+  const staff = await getVerifiedStaffContext();
+  if (!staff || !staff.userId) {
+    return { status: 'error', message: 'Unauthorized: staff privileges required.' };
+  }
+
+  const parsed = updateLowStockThresholdSchema.safeParse({
+    productId: formData.get('productId'),
+    minStockThreshold: Number(formData.get('minStockThreshold')),
+  });
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: parsed.error.issues[0]?.message ?? 'Invalid low-stock threshold.',
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: existing } = await supabase
+    .from('products')
+    .select('id, sku, slug, min_stock_threshold')
+    .eq('id', parsed.data.productId)
+    .maybeSingle();
+
+  if (!existing) {
+    return { status: 'error', message: 'Product not found.' };
+  }
+
+  const { error } = await supabase
+    .from('products')
+    .update({ min_stock_threshold: parsed.data.minStockThreshold })
+    .eq('id', existing.id);
+  if (error) {
+    return { status: 'error', message: error.message };
+  }
+
+  await writeAuditLog({
+    actorId: staff.userId,
+    action: 'product_low_stock_threshold_updated',
+    entityType: 'product',
+    entityId: existing.id,
+    oldValues: { min_stock_threshold: existing.min_stock_threshold },
+    newValues: { min_stock_threshold: parsed.data.minStockThreshold, sku: existing.sku },
+  });
+
+  revalidateCatalogPaths(existing.id, existing.slug);
+  return {
+    status: 'success',
+    message: `Low-stock threshold for ${existing.sku} set to ${parsed.data.minStockThreshold}.`,
   };
 }

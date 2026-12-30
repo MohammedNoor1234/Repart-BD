@@ -352,6 +352,7 @@ export function AdminOrderDetailClient({
                   <option value="packed">Packed</option>
                   <option value="dispatched">Dispatched</option>
                   <option value="in_transit">In Transit</option>
+                  <option value="out_for_delivery">Out for Delivery</option>
                   <option value="delivered">Delivered</option>
                   <option value="returned">Returned</option>
                   <option value="failed">Failed</option>
@@ -359,7 +360,7 @@ export function AdminOrderDetailClient({
                 <input
                   name="notes"
                   defaultValue={order.shipment.notes}
-                  placeholder="Dispatch notes..."
+                  placeholder="Internal delivery notes (staff only)..."
                   className="rounded-lg border border-[#E8E3DC] px-3 py-2 text-xs"
                 />
               </div>

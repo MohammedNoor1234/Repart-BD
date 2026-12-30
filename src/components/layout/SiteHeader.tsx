@@ -187,6 +187,13 @@ export function SiteHeader({
                 </Link>
               ))}
               <Link
+                href="/repairs"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#171717] hover:bg-white"
+              >
+                Book a Repair
+              </Link>
+              <Link
                 href="/request-part"
                 onClick={() => setMobileOpen(false)}
                 className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#171717] hover:bg-white"

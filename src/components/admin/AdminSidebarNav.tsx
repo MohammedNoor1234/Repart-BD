@@ -13,7 +13,9 @@ import {
   RotateCcw,
   ShoppingCart,
   Smartphone,
+  Store,
   Warehouse,
+  Wrench,
 } from 'lucide-react';
 
 const ADMIN_NAV = [
@@ -26,7 +28,9 @@ const ADMIN_NAV = [
     icon: ClipboardCheck,
     status: 'Live',
   },
+  { key: 'repairs', label: 'Repairs', href: '/admin/repairs', icon: Wrench, status: 'Live' },
   { key: 'partners', label: 'Partners', href: '/admin/partners', icon: Handshake, status: 'Live' },
+  { key: 'sellers', label: 'Sellers', href: '/admin/sellers', icon: Store, status: 'Live' },
   { key: 'products', label: 'Products', href: '/admin/products', icon: Package, status: 'Live' },
   { key: 'inventory', label: 'Inventory', href: '/admin/inventory', icon: Warehouse, status: 'Live' },
   { key: 'orders', label: 'Orders', href: '/admin/orders', icon: ShoppingCart, status: 'Live' },

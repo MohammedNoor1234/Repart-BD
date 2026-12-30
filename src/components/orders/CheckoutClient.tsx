@@ -52,6 +52,11 @@ export function CheckoutClient({
   const router = useRouter();
   const { items, clearCart, syncFromLiveCatalog } = useCart();
   const [state, formAction, pending] = useActionState(placeOrderAction, INITIAL_STATE);
+  const [submissionToken] = useState<string>(() =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : '00000000-0000-4000-8000-000000000002'
+  );
 
   const defaultAddr = savedAddresses[0];
   const [customerName, setCustomerName] = useState(
@@ -135,6 +140,7 @@ export function CheckoutClient({
 
   return (
     <form action={formAction} className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <input type="hidden" name="submissionToken" value={submissionToken} />
       <input
         type="hidden"
         name="itemsJson"

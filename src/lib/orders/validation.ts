@@ -158,7 +158,9 @@ export function normalizeCartItemsForOrder(
     }
     map.set(item.productId, (map.get(item.productId) ?? 0) + item.quantity);
   }
-  return Array.from(map.entries()).map(([productId, quantity]) => ({ productId, quantity }));
+  return Array.from(map.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([productId, quantity]) => ({ productId, quantity }));
 }
 
 export const checkoutItemSchema = z.object({
@@ -188,6 +190,7 @@ export const placeOrderSchema = z
       'cash_pickup',
     ]),
     manualReference: z.string().trim().max(80).optional().or(z.literal('')),
+    submissionToken: z.string().uuid().optional().or(z.literal('')),
     policyAccepted: z.literal(true, {
       errorMap: () => ({
         message: 'Please accept the testing-warranty and return policy before placing your order.',
@@ -243,7 +246,16 @@ export const updateShipmentSchema = z.object({
   orderId: z.string().uuid(),
   courierName: z.string().trim().max(80).optional().or(z.literal('')),
   trackingNumber: z.string().trim().max(100).optional().or(z.literal('')),
-  status: z.enum(['pending', 'packed', 'dispatched', 'in_transit', 'delivered', 'returned', 'failed']),
+  status: z.enum([
+    'pending',
+    'packed',
+    'dispatched',
+    'in_transit',
+    'out_for_delivery',
+    'delivered',
+    'returned',
+    'failed',
+  ]),
   notes: z.string().trim().max(500).optional().or(z.literal('')),
 });
 

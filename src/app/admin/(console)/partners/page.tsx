@@ -5,6 +5,7 @@ import { AdminEmptyRow } from '@/components/admin/AdminEmptyRow';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { requireStaffUser } from '@/lib/auth/session';
 import { getAdminPartnerApplications } from '@/lib/partners/queries';
+import { getPartnerRepairWorkload } from '@/lib/sellers/queries';
 import { PARTNER_STATUS_LABELS, type PartnerApplicationStatus } from '@/lib/partners/validation';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,10 @@ const QUICK_FILTERS: { label: string; status?: PartnerApplicationStatus }[] = [
 export default async function AdminPartnersPage({ searchParams }: Props) {
   await requireStaffUser('/admin/partners');
   const params = await searchParams;
-  const rows = await getAdminPartnerApplications({ q: params.q, status: params.status });
+  const [rows, workload] = await Promise.all([
+    getAdminPartnerApplications({ q: params.q, status: params.status }),
+    getPartnerRepairWorkload(),
+  ]);
   const hasFilters = Boolean(params.q || params.status);
 
   return (
@@ -131,6 +135,7 @@ export default async function AdminPartnersPage({ searchParams }: Props) {
                 <th className="px-4 py-3">Contact</th>
                 <th className="px-4 py-3">Location</th>
                 <th className="px-4 py-3">Services</th>
+                <th className="px-4 py-3">Repair Workload</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Submitted</th>
                 <th className="px-4 py-3 text-right">Action</th>
@@ -147,6 +152,11 @@ export default async function AdminPartnersPage({ searchParams }: Props) {
                   <td className="px-4 py-3 text-[#77736F]">{r.location}</td>
                   <td className="px-4 py-3 text-[11px] text-[#77736F]">
                     {r.repairCategories.length} selected
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[10.5px] text-[#242323]">
+                    {workload[r.id]
+                      ? `${workload[r.id].active} active / ${workload[r.id].completed} done`
+                      : '0 jobs'}
                   </td>
                   <td className="px-4 py-3">
                     <span

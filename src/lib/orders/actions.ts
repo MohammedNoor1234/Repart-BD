@@ -9,7 +9,7 @@ import { getVerifiedStaffContext } from '@/lib/auth/staff';
 import { writeAuditLog } from '@/lib/server/audit';
 import { writeUserNotification } from '@/lib/server/notifications';
 import { fieldErrorsFromZod } from '@/lib/server/validation';
-import { canTransitionOrderStatus } from '@/lib/domain/status';
+import { canTransitionOrderStatus, canTransitionShipmentStatus } from '@/lib/domain/status';
 import { validateRefundAmount } from '@/lib/domain/pricing';
 import type { OrderStatus } from '@/types/domain';
 import {
@@ -94,6 +94,12 @@ export async function revalidateCartAction(
   return getLiveProductsForCart(productIds);
 }
 
+const ORDER_IDEMPOTENCY_TTL_MS = 5 * 60 * 1000;
+const recentOrderTokens = new Map<
+  string,
+  { orderId: string; orderNumber: string; userId: string; expiresAt: number }
+>();
+
 export async function placeOrderAction(
   _prevState: OrderActionState,
   formData: FormData
@@ -125,6 +131,7 @@ export async function placeOrderAction(
     deliveryInstructions: String(formData.get('deliveryInstructions') ?? ''),
     paymentMethod: formData.get('paymentMethod'),
     manualReference: String(formData.get('manualReference') ?? ''),
+    submissionToken: String(formData.get('submissionToken') ?? ''),
     policyAccepted: formData.get('policyAccepted') === 'on',
     items: parsedItems,
   });
@@ -138,6 +145,21 @@ export async function placeOrderAction(
   }
 
   const d = parsed.data;
+  const now = Date.now();
+  for (const [k, v] of recentOrderTokens) {
+    if (v.expiresAt <= now) recentOrderTokens.delete(k);
+  }
+  if (d.submissionToken) {
+    const existingOrder = recentOrderTokens.get(d.submissionToken);
+    if (existingOrder && existingOrder.userId === auth.userId) {
+      return {
+        status: 'success',
+        orderId: existingOrder.orderId,
+        orderNumber: existingOrder.orderNumber,
+        message: `Order ${existingOrder.orderNumber} was already placed.`,
+      };
+    }
+  }
   const normalizedItems = normalizeCartItemsForOrder(d.items);
 
   // Server passes ONLY product_id + quantity; create_order_atomic() calculates authoritative
@@ -162,13 +184,13 @@ export async function placeOrderAction(
   }));
 
   let orderId: string | null = null;
-  let orderNumber = '';
+  let attemptedOrderNumber = '';
   let lastError: string | null = null;
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    orderNumber = generateOrderNumber();
-    const { data, error } = await supabase.rpc('create_order_atomic', {
-      p_order_number: orderNumber,
+    attemptedOrderNumber = generateOrderNumber();
+    const baseArgs = {
+      p_order_number: attemptedOrderNumber,
       p_customer_name: d.customerName,
       p_customer_phone: d.customerPhone,
       p_customer_email: d.customerEmail || auth.email || null,
@@ -182,7 +204,21 @@ export async function placeOrderAction(
         ['manual_bkash', 'manual_nagad', 'manual_bank_transfer'].includes(d.paymentMethod)
           ? d.manualReference || null
           : null,
-    });
+    };
+
+    let { data, error } = d.submissionToken
+      ? await supabase.rpc('create_order_atomic', {
+          ...baseArgs,
+          p_idempotency_key: d.submissionToken,
+        })
+      : await supabase.rpc('create_order_atomic', baseArgs);
+
+    // Gracefully fall back to 11-arg overload when draft migration 0012 has not been applied yet.
+    if (error && d.submissionToken && /p_idempotency_key|could not find the function/i.test(error.message)) {
+      const fallback = await supabase.rpc('create_order_atomic', baseArgs);
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (!error && data) {
       orderId = String(data);
@@ -198,6 +234,40 @@ export async function placeOrderAction(
     return {
       status: 'error',
       message: lastError ?? 'Could not place your order. Please verify stock and try again.',
+    };
+  }
+
+  // Always read the authoritative database order_number so concurrent/replayed
+  // idempotency hits never report a discarded retry order number.
+  let orderNumber = attemptedOrderNumber;
+  let isIdempotentReplay = false;
+  const { data: persistedOrder } = await supabase
+    .from('orders')
+    .select('order_number')
+    .eq('id', orderId)
+    .eq('user_id', auth.userId)
+    .maybeSingle();
+
+  if (persistedOrder?.order_number) {
+    orderNumber = String(persistedOrder.order_number);
+    isIdempotentReplay = orderNumber !== attemptedOrderNumber;
+  }
+
+  if (d.submissionToken) {
+    recentOrderTokens.set(d.submissionToken, {
+      orderId,
+      orderNumber,
+      userId: auth.userId,
+      expiresAt: now + ORDER_IDEMPOTENCY_TTL_MS,
+    });
+  }
+
+  if (isIdempotentReplay) {
+    return {
+      status: 'success',
+      orderId,
+      orderNumber,
+      message: `Order ${orderNumber} was already placed.`,
     };
   }
 
@@ -389,6 +459,13 @@ export async function updatePaymentStatusAction(
     return { status: 'error', message: 'Invalid payment update input.' };
   }
 
+  if (parsed.data.status === 'paid' && !auth.isAdmin) {
+    return {
+      status: 'error',
+      message: 'Unauthorized: only administrators can verify and mark payments as Paid.',
+    };
+  }
+
   const supabase = await createServerSupabaseClient();
   const { data: existing } = await supabase
     .from('payments')
@@ -510,6 +587,13 @@ export async function updateShipmentAction(
 
   if (!existing) {
     return { status: 'error', message: 'Shipment record not found for this order.' };
+  }
+
+  if (!canTransitionShipmentStatus(existing.status, parsed.data.status)) {
+    return {
+      status: 'error',
+      message: `Invalid delivery status transition: ${existing.status.replace(/_/g, ' ')} → ${parsed.data.status.replace(/_/g, ' ')}.`,
+    };
   }
 
   const shipOrder = (Array.isArray(existing.orders) ? existing.orders[0] : existing.orders) as {

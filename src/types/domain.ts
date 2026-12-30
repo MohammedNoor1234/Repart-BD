@@ -81,6 +81,7 @@ export interface ProductSummary {
   brandSlug?: string | null;
   priceBdt: number;
   stockQty: number;
+  minStockThreshold?: number;
   conditionGrade: ConditionGrade;
   testStatus: TestStatus;
   testNotes: string;

@@ -195,6 +195,7 @@ export async function getCustomerOrders(userId: string): Promise<OrderSummaryRow
 export async function getAdminOrders(filters: {
   q?: string;
   status?: string;
+  paymentStatus?: string;
 }): Promise<OrderSummaryRow[]> {
   if (!isSupabaseConfigured()) return [];
   const auth = await getServerAuthContext();
@@ -222,7 +223,11 @@ export async function getAdminOrders(filters: {
   }
 
   const { data } = await query;
-  return mapOrderSummaryRows((data ?? []) as Record<string, unknown>[]);
+  const rows = mapOrderSummaryRows((data ?? []) as Record<string, unknown>[]);
+  if (filters.paymentStatus) {
+    return rows.filter((r) => (r.paymentStatus ?? 'pending') === filters.paymentStatus);
+  }
+  return rows;
 }
 
 function mapOrderSummaryRows(rows: Record<string, unknown>[]): OrderSummaryRow[] {

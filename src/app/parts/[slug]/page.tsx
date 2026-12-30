@@ -16,7 +16,9 @@ import {
   ProductGallery,
   ProductPurchaseControls,
 } from '@/components/marketplace/ProductDetailActions';
+import { getStockAvailability } from '@/lib/catalog/validation';
 import { getMarketplaceProducts, getProductBySlug } from '@/lib/data/repository';
+import { getToneBadgeClasses } from '@/lib/domain/customer-guidance';
 import { CONDITION_GRADES } from '@/lib/domain/grades';
 import { formatBdt } from '@/lib/domain/pricing';
 
@@ -55,6 +57,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
     .slice(0, 3);
 
   const gradeSpec = CONDITION_GRADES[product.conditionGrade];
+  const availability = getStockAvailability(product.stockQty, product.minStockThreshold);
   const isSample = source === 'development_seed';
 
   return (
@@ -123,13 +126,11 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
                   <span className="ml-2 text-xs text-[#77736F]">BDT</span>
                 </div>
                 <span
-                  className={`rounded-full border px-3 py-1 font-mono text-xs font-medium ${
-                    product.stockQty > 0
-                      ? 'border-[#849B83]/45 bg-[#849B83]/15 text-[#2F4430]'
-                      : 'border-[#A83D42]/35 bg-[#A83D42]/10 text-[#A83D42]'
-                  }`}
+                  className={`rounded-full border px-3 py-1 font-mono text-xs font-medium ${getToneBadgeClasses(
+                    availability.tone
+                  )}`}
                 >
-                  {product.stockQty > 0 ? `${product.stockQty} available` : 'Out of stock'}
+                  {availability.label}
                 </span>
               </div>
 

@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowUpRight, CheckCircle2, ShieldAlert, ShoppingBag, X 
 import { ConditionBadge } from '@/components/ui/ConditionBadge';
 import { ProductVisual } from './ProductVisual';
 import { useCart } from '@/components/cart/CartProvider';
+import { getStockAvailability } from '@/lib/catalog/validation';
 import { formatBdt } from '@/lib/domain/pricing';
 import { CONDITION_GRADES } from '@/lib/domain/grades';
 import { EDITORIAL_EASE } from '@/components/motion/MotionPrimitives';
@@ -136,14 +137,26 @@ export function ProductQuickView({
                     <span className="font-mono text-2xl font-semibold text-[#171717]">
                       {formatBdt(product.priceBdt)}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#77736F]">
-                      <CheckCircle2
-                        className={`h-3.5 w-3.5 ${
-                          product.stockQty > 0 ? 'text-[#849B83]' : 'text-[#A83D42]'
-                        }`}
-                      />
-                      {product.stockQty > 0 ? `${product.stockQty} in stock` : 'Out of stock'}
-                    </span>
+                    {(() => {
+                      const avail = getStockAvailability(
+                        product.stockQty,
+                        product.minStockThreshold
+                      );
+                      return (
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#77736F]">
+                          <CheckCircle2
+                            className={`h-3.5 w-3.5 ${
+                              avail.status === 'in_stock'
+                                ? 'text-[#849B83]'
+                                : avail.status === 'low_stock'
+                                  ? 'text-amber-600'
+                                  : 'text-[#A83D42]'
+                            }`}
+                          />
+                          {avail.label}
+                        </span>
+                      );
+                    })()}
                   </div>
 
                   <div className="mt-4 flex flex-wrap gap-2">

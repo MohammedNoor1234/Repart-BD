@@ -45,6 +45,37 @@ export function isLowStock(stockQty: number, minStockThreshold: number): boolean
   return stockQty > 0 && stockQty <= minStockThreshold;
 }
 
+export type StockAvailabilityStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
+
+/**
+ * Returns honest customer-facing availability without leaking supplier/internal details.
+ */
+export function getStockAvailability(
+  stockQty: number,
+  minStockThreshold = 2
+): {
+  status: StockAvailabilityStatus;
+  label: string;
+  tone: 'positive' | 'pending' | 'danger';
+} {
+  if (stockQty <= 0) {
+    return { status: 'out_of_stock', label: 'Out of stock', tone: 'danger' };
+  }
+  if (isLowStock(stockQty, minStockThreshold)) {
+    return { status: 'low_stock', label: 'Low stock', tone: 'pending' };
+  }
+  return { status: 'in_stock', label: 'In stock', tone: 'positive' };
+}
+
+export const updateLowStockThresholdSchema = z.object({
+  productId: z.string().uuid('Select a valid product.'),
+  minStockThreshold: z
+    .number()
+    .int('Threshold must be a whole number.')
+    .min(0, 'Threshold cannot be negative.')
+    .max(10_000, 'Threshold is too large.'),
+});
+
 export function validateProductImageMeta(file: {
   name: string;
   type: string;

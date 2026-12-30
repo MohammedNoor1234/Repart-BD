@@ -42,6 +42,8 @@ export function isProtectedRoutePath(pathname: string): boolean {
     pathname === '/checkout' ||
     pathname.startsWith('/checkout/') ||
     pathname === '/orders' ||
-    pathname.startsWith('/orders/')
+    pathname.startsWith('/orders/') ||
+    pathname.startsWith('/repairs/') ||
+    pathname === '/seller'
   );
 }

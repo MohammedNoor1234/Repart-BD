@@ -4,6 +4,7 @@ import { writeUserNotification } from '@/lib/server/notifications';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { isServiceRoleConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
 import { bkashPaymentAdapter } from './providers/bkash';
+import { cardPaymentAdapter } from './providers/card';
 import { nagadPaymentAdapter } from './providers/nagad';
 import type {
   OnlinePaymentProviderId,
@@ -15,10 +16,11 @@ import type {
 const ADAPTERS: Record<OnlinePaymentProviderId, PaymentProviderAdapter> = {
   bkash: bkashPaymentAdapter,
   nagad: nagadPaymentAdapter,
+  card: cardPaymentAdapter,
 };
 
 export function isOnlinePaymentProvider(value: string): value is OnlinePaymentProviderId {
-  return value === 'bkash' || value === 'nagad';
+  return value === 'bkash' || value === 'nagad' || value === 'card';
 }
 
 export function getPaymentAdapter(provider: OnlinePaymentProviderId): PaymentProviderAdapter {
@@ -30,7 +32,11 @@ export function getPaymentAdapter(provider: OnlinePaymentProviderId): PaymentPro
  * variable NAMES only — never secret values.
  */
 export function getPaymentGatewayStatuses(): PaymentGatewayStatus[] {
-  return [bkashPaymentAdapter.getConfigStatus(), nagadPaymentAdapter.getConfigStatus()];
+  return [
+    bkashPaymentAdapter.getConfigStatus(),
+    nagadPaymentAdapter.getConfigStatus(),
+    cardPaymentAdapter.getConfigStatus(),
+  ];
 }
 
 export function buildPaymentIdempotencyKey(

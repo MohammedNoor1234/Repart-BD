@@ -7,6 +7,7 @@ import { MOVEMENT_TYPE_LABELS } from '@/lib/catalog/validation';
 import {
   AdminRecoveryPromotionQueue,
   AdminStockAdjustmentForm,
+  AdminStockLevelsTable,
 } from '@/components/admin/AdminInventoryClient';
 
 export const dynamic = 'force-dynamic';
@@ -97,6 +98,9 @@ export default async function AdminInventoryPage({ searchParams }: Props) {
         products={products}
         defaultProductId={params.product}
       />
+
+      {/* Searchable Current Stock Levels & Low-Stock Thresholds */}
+      <AdminStockLevelsTable products={products} />
 
       {/* Recovered Components Promotion Queue */}
       <AdminRecoveryPromotionQueue

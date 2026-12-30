@@ -269,13 +269,19 @@ export async function getRepairJobsForAdmin(): Promise<RepairJobsResult> {
     ? createAdminSupabaseClient()
     : await createServerSupabaseClient();
 
-  const { data, error } = await db
+  let repairQuery = db
     .from('repair_jobs')
     .select(
       'id, reference_code, device_summary, issue_description, contact_name, contact_phone, estimated_cost_bdt, final_cost_bdt, status, partner_application_id, diagnosis_notes, created_at'
     )
     .order('created_at', { ascending: false })
     .limit(100);
+
+  if (!staff.isAdmin) {
+    repairQuery = repairQuery.eq('assigned_technician_id', staff.userId);
+  }
+
+  const { data, error } = await repairQuery;
 
   if (error) {
     // Gracefully detect unapplied additive migration 0009 (42P01 / PGRST205).

@@ -5,25 +5,16 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getVerifiedStaffContext } from '@/lib/auth/staff';
 import { bdPhoneRegex } from '@/lib/domain/validation';
+import { canTransitionRepairStatus, REPAIR_STATUSES } from '@/lib/repairs/validation';
 import { writeAuditLog } from '@/lib/server/audit';
+import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+import { isServiceRoleConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export interface RepairActionState {
   status: 'idle' | 'error' | 'success';
   message?: string;
 }
-
-const REPAIR_STATUS_VALUES = [
-  'intake',
-  'diagnosing',
-  'awaiting_parts',
-  'assigned_partner',
-  'in_repair',
-  'qa_testing',
-  'ready',
-  'completed',
-  'cancelled',
-] as const;
 
 const createRepairJobSchema = z.object({
   deviceSummary: z.string().trim().min(3).max(160),
@@ -36,7 +27,7 @@ const createRepairJobSchema = z.object({
 
 const updateRepairJobSchema = z.object({
   jobId: z.string().uuid(),
-  status: z.enum(REPAIR_STATUS_VALUES),
+  status: z.enum(REPAIR_STATUSES),
   partnerApplicationId: z.string().uuid().optional().or(z.literal('')),
   finalCostBdt: z.number().finite().min(0).max(500000).nullable().optional(),
   diagnosisNotes: z.string().trim().max(1000).optional().or(z.literal('')),
@@ -56,7 +47,9 @@ export async function createRepairJobAction(
   formData: FormData
 ): Promise<RepairActionState> {
   const staff = await getVerifiedStaffContext();
-  if (!staff) return { status: 'error', message: 'Unauthorized: staff privileges required.' };
+  if (!staff || !staff.isAdmin) {
+    return { status: 'error', message: 'Unauthorized: admin privileges required to create repair jobs.' };
+  }
 
   const rawEst = String(formData.get('estimatedCostBdt') ?? '').trim();
   const parsed = createRepairJobSchema.safeParse({
@@ -76,8 +69,13 @@ export async function createRepairJobAction(
   }
 
   const refCode = generateRepairCode();
-  const supabase = await createServerSupabaseClient();
-  const { data: created, error } = await supabase
+  // Use service_role after server-verified admin auth because migration 0012 restricts
+  // internal/staff columns (assigned_technician_id, partner_application_id, diagnosis_notes)
+  // from authenticated JWT clients.
+  const db = isServiceRoleConfigured()
+    ? createAdminSupabaseClient()
+    : await createServerSupabaseClient();
+  const { data: created, error } = await db
     .from('repair_jobs')
     .insert({
       reference_code: refCode,
@@ -138,16 +136,43 @@ export async function updateRepairJobAction(
     return { status: 'error', message: 'Invalid repair job update.' };
   }
 
-  const supabase = await createServerSupabaseClient();
-  const { error } = await supabase
+  const db = isServiceRoleConfigured()
+    ? createAdminSupabaseClient()
+    : await createServerSupabaseClient();
+  const { data: existing } = await db
     .from('repair_jobs')
-    .update({
-      status: parsed.data.status,
-      partner_application_id: parsed.data.partnerApplicationId || null,
-      final_cost_bdt: parsed.data.finalCostBdt ?? null,
-      diagnosis_notes: parsed.data.diagnosisNotes ?? '',
-    })
-    .eq('id', parsed.data.jobId);
+    .select('id, status, assigned_technician_id')
+    .eq('id', parsed.data.jobId)
+    .maybeSingle();
+  if (!existing) {
+    return { status: 'error', message: 'Repair job not found.' };
+  }
+  if (!staff.isAdmin && existing.assigned_technician_id !== staff.userId) {
+    return { status: 'error', message: 'Unauthorized: you can only update repair jobs assigned to you.' };
+  }
+  const transition = canTransitionRepairStatus(
+    existing.status,
+    parsed.data.status,
+    staff.isAdmin ? 'admin' : 'technician'
+  );
+  if (!transition.allowed) {
+    return { status: 'error', message: transition.reason ?? 'Invalid repair status transition.' };
+  }
+
+  const updates: Record<string, unknown> = {
+    status: parsed.data.status,
+    diagnosis_notes: parsed.data.diagnosisNotes ?? '',
+  };
+  if (staff.isAdmin) {
+    updates.partner_application_id = parsed.data.partnerApplicationId || null;
+    updates.final_cost_bdt = parsed.data.finalCostBdt ?? null;
+  }
+
+  let updateQuery = db.from('repair_jobs').update(updates).eq('id', parsed.data.jobId);
+  if (!staff.isAdmin) {
+    updateQuery = updateQuery.eq('assigned_technician_id', staff.userId);
+  }
+  const { error } = await updateQuery;
 
   if (error) return { status: 'error', message: error.message };
 
@@ -156,13 +181,15 @@ export async function updateRepairJobAction(
     action: 'repair_job_updated',
     entityType: 'repair_job',
     entityId: parsed.data.jobId,
+    oldValues: { status: existing.status },
     newValues: {
       status: parsed.data.status,
-      has_partner: Boolean(parsed.data.partnerApplicationId),
+      has_partner: Boolean(staff.isAdmin && parsed.data.partnerApplicationId),
       has_diagnosis_notes: Boolean(parsed.data.diagnosisNotes?.trim()),
     },
   });
 
+  revalidatePath('/admin/repairs');
   revalidatePath('/admin/buybacks/intelligence');
   return { status: 'success', message: `Repair job updated to "${parsed.data.status}".` };
 }

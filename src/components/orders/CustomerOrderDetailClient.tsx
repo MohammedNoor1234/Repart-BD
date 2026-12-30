@@ -27,6 +27,7 @@ import {
   getOrderStageSteps,
   getToneBadgeClasses,
 } from '@/lib/domain/customer-guidance';
+import { getShipmentStageSteps, SHIPMENT_STATUS_LABELS, type ShipmentStatus } from '@/lib/domain/status';
 import {
   canCustomerCancelOrder,
   ORDER_STATUS_LABELS,
@@ -214,6 +215,36 @@ export function CustomerOrderDetailClient({
           </div>
         </div>
       </div>
+
+      {/* Delivery & Tracking Timeline (Customer-safe — internal notes hidden) */}
+      {order.shipment && (
+        <div className="rounded-3xl border border-[#E8E3DC] bg-white p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+            <div>
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#77736F]">
+                Delivery &amp; Courier Tracking
+              </span>
+              <h2 className="mt-0.5 font-serif text-xl text-[#171717]">
+                {SHIPMENT_STATUS_LABELS[order.shipment.status as ShipmentStatus] ??
+                  order.shipment.status.replace(/_/g, ' ')}
+              </h2>
+            </div>
+            {order.shipment.trackingNumber && (
+              <span className="rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-3 py-1 font-mono text-[11px] font-medium text-[#A83D42]">
+                {order.shipment.courierName ? `${order.shipment.courierName}: ` : ''}
+                {order.shipment.trackingNumber}
+              </span>
+            )}
+          </div>
+          <StatusProgressBar
+            steps={getShipmentStageSteps(order.shipment.status)}
+            label="Delivery progress"
+          />
+          <p className="mt-3 text-[11px] text-[#77736F]">
+            Delivery timing is confirmed manually upon courier dispatch — no estimated arrival date is displayed unless recorded by staff or courier.
+          </p>
+        </div>
+      )}
 
       {/* Items */}
       <div className="overflow-hidden rounded-3xl border border-[#E8E3DC] bg-white">

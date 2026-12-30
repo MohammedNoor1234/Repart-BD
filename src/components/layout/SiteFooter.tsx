@@ -50,6 +50,11 @@ export function SiteFooter({ brand }: SiteFooterProps) {
                 </Link>
               </li>
               <li>
+                <Link href="/repairs" className="transition-colors hover:text-[#C65B60]">
+                  Book a Repair
+                </Link>
+              </li>
+              <li>
                 <Link href="/request-part" className="transition-colors hover:text-[#C65B60]">
                   Request Unavailable Part
                 </Link>
@@ -57,6 +62,11 @@ export function SiteFooter({ brand }: SiteFooterProps) {
               <li>
                 <Link href="/partners" className="transition-colors hover:text-[#C65B60]">
                   Repair Shop Partnership
+                </Link>
+              </li>
+              <li>
+                <Link href="/seller/apply" className="transition-colors hover:text-[#C65B60]">
+                  Become a Seller
                 </Link>
               </li>
             </ul>

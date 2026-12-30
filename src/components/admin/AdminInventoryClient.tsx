@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -8,6 +8,7 @@ import {
   Loader2,
   Lock,
   Recycle,
+  Search,
   ShieldCheck,
   Sliders,
 } from 'lucide-react';
@@ -15,12 +16,16 @@ import { StatusBanner } from '@/components/shared/StatusBanner';
 import {
   adjustInventoryAction,
   promoteRecoveredComponentAction,
+  updateLowStockThresholdAction,
   type CatalogActionState,
 } from '@/lib/catalog/actions';
 import {
   getComponentPromotionEligibility,
+  getStockAvailability,
   MOVEMENT_TYPE_LABELS,
+  type InventoryMovementType,
 } from '@/lib/catalog/validation';
+import { getToneBadgeClasses } from '@/lib/domain/customer-guidance';
 import { formatBdt } from '@/lib/domain/pricing';
 import type {
   AdminProductListItem,
@@ -46,6 +51,11 @@ export function AdminStockAdjustmentForm({
   );
   const [direction, setDirection] = useState<'increase' | 'decrease'>('increase');
   const [qty, setQty] = useState(1);
+  const [movementType, setMovementType] = useState<InventoryMovementType>('manual_adjustment');
+  const [reason, setReason] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const confirmedSubmitRef = useRef(false);
 
   const selected = products.find((p) => p.id === selectedId);
   const currentStock = selected?.stockQty ?? 0;
@@ -54,7 +64,20 @@ export function AdminStockAdjustmentForm({
 
   return (
     <form
+      ref={formRef}
       action={formAction}
+      onSubmit={(e) => {
+        if (confirmedSubmitRef.current) {
+          confirmedSubmitRef.current = false;
+          return;
+        }
+        e.preventDefault();
+        if (projectedStock < 0 || !selected || reason.trim().length < 3) {
+          formRef.current?.reportValidity();
+          return;
+        }
+        setConfirmOpen(true);
+      }}
       className="space-y-4 rounded-xl border border-[#E8E3DC] bg-white p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -143,7 +166,8 @@ export function AdminStockAdjustmentForm({
           <select
             id="adj-type"
             name="movementType"
-            defaultValue="manual_adjustment"
+            value={movementType}
+            onChange={(e) => setMovementType(e.target.value as InventoryMovementType)}
             className="mt-1 w-full rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 text-xs text-[#171717]"
           >
             <option value="manual_adjustment">{MOVEMENT_TYPE_LABELS.manual_adjustment}</option>
@@ -179,6 +203,8 @@ export function AdminStockAdjustmentForm({
             name="reason"
             required
             minLength={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
             placeholder="e.g., Physical recount discrepancy, ESD damage write-off, supplier restock..."
             className="mt-1 w-full rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3 py-2 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
           />
@@ -189,7 +215,7 @@ export function AdminStockAdjustmentForm({
           className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#171717] px-5 py-2 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42] disabled:opacity-45"
         >
           {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          <span>Apply Adjustment</span>
+          <span>Review &amp; Apply</span>
         </button>
       </div>
       {projectedStock < 0 && (
@@ -197,6 +223,241 @@ export function AdminStockAdjustmentForm({
           <AlertTriangle className="h-3.5 w-3.5" />
           <span>Adjustment blocked: stock cannot drop below 0.</span>
         </p>
+      )}
+
+      {/* Confirmation Dialog before committing stock change */}
+      {confirmOpen && selected && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="stock-confirm-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#171717]/45 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#E8E3DC] bg-white p-6 shadow-xl">
+            <h3 id="stock-confirm-title" className="font-serif text-2xl text-[#171717]">
+              Confirm Stock Adjustment
+            </h3>
+            <dl className="space-y-2 rounded-xl bg-[#F8F6F2] p-4 text-xs">
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#77736F]">Product / SKU</dt>
+                <dd className="text-right font-medium text-[#171717]">
+                  {selected.sku} — {selected.name}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#77736F]">Balance Change</dt>
+                <dd className="font-mono font-semibold text-[#171717]">
+                  {currentStock} →{' '}
+                  <span className={direction === 'increase' ? 'text-[#2F4430]' : 'text-[#A83D42]'}>
+                    {projectedStock}
+                  </span>{' '}
+                  ({direction === 'increase' ? `+${qty}` : `-${qty}`})
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#77736F]">Movement Type</dt>
+                <dd className="text-[#171717]">{MOVEMENT_TYPE_LABELS[movementType]}</dd>
+              </div>
+              <div className="border-t border-[#E8E3DC] pt-2">
+                <dt className="text-[#77736F]">Mandatory Reason</dt>
+                <dd className="mt-0.5 text-[#171717]">{reason}</dd>
+              </div>
+            </dl>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(false)}
+                className="rounded-lg border border-[#E8E3DC] px-4 py-2 text-xs font-medium text-[#77736F] hover:text-[#171717]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmOpen(false);
+                  confirmedSubmitRef.current = true;
+                  formRef.current?.requestSubmit();
+                }}
+                className="rounded-lg bg-[#A83D42] px-4 py-2 text-xs font-semibold text-white hover:bg-[#8E2F34]"
+              >
+                Confirm Adjustment
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </form>
+  );
+}
+
+export function AdminStockLevelsTable({
+  products,
+}: {
+  products: AdminProductListItem[];
+}) {
+  const [query, setQuery] = useState('');
+  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>(
+    'all'
+  );
+
+  const filtered = products.filter((p) => {
+    const avail = getStockAvailability(p.stockQty, p.minStockThreshold);
+    if (stockFilter !== 'all' && avail.status !== stockFilter) return false;
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      p.name.toLowerCase().includes(q) ||
+      p.sku.toLowerCase().includes(q) ||
+      p.categoryName.toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <section className="space-y-4 rounded-xl border border-[#E8E3DC] bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-[#171717]">Current Stock Levels &amp; Thresholds</h2>
+          <p className="text-[11px] text-[#77736F]">
+            Search tracked SKUs, filter by availability, and configure low-stock alert thresholds.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-[#77736F]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search SKU or name..."
+              aria-label="Search inventory SKUs"
+              className="rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/40 py-1.5 pr-3 pl-8 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <select
+            value={stockFilter}
+            onChange={(e) =>
+              setStockFilter(
+                e.target.value as 'all' | 'in_stock' | 'low_stock' | 'out_of_stock'
+              )
+            }
+            aria-label="Filter inventory by availability"
+            className="rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-1.5 text-xs text-[#171717]"
+          >
+            <option value="all">All Stock States</option>
+            <option value="in_stock">In stock</option>
+            <option value="low_stock">Low stock</option>
+            <option value="out_of_stock">Out of stock</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        {filtered.length === 0 ? (
+          <p className="py-6 text-center text-xs text-[#77736F]">
+            No products match your search or stock filter.
+          </p>
+        ) : (
+          <table className="w-full min-w-[780px] text-left text-xs">
+            <thead className="border-b border-[#E8E3DC] bg-[#F8F6F2] font-mono text-[10px] uppercase tracking-[0.06em] text-[#77736F]">
+              <tr>
+                <th className="px-3 py-2.5">SKU / Product</th>
+                <th className="px-3 py-2.5">Category</th>
+                <th className="px-3 py-2.5 text-right">Stock</th>
+                <th className="px-3 py-2.5">Availability</th>
+                <th className="px-3 py-2.5">Low-Stock Threshold</th>
+                <th className="px-3 py-2.5 text-right">Quick Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E8E3DC]">
+              {filtered.map((p) => {
+                const avail = getStockAvailability(p.stockQty, p.minStockThreshold);
+                return (
+                  <tr key={p.id} className="hover:bg-[#F8F6F2]/50">
+                    <td className="px-3 py-2.5">
+                      <Link
+                        href={`/admin/products/${p.id}`}
+                        className="font-medium text-[#171717] hover:text-[#A83D42]"
+                      >
+                        {p.name}
+                      </Link>
+                      <span className="block font-mono text-[10px] text-[#77736F]">{p.sku}</span>
+                    </td>
+                    <td className="px-3 py-2.5 text-[#77736F]">{p.categoryName}</td>
+                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-[#171717]">
+                      {p.stockQty}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${getToneBadgeClasses(
+                          avail.tone
+                        )}`}
+                      >
+                        {avail.label}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <InlineThresholdForm productId={p.id} current={p.minStockThreshold} />
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      <Link
+                        href={`/admin/inventory?product=${p.id}`}
+                        className="inline-flex rounded-lg border border-[#E8E3DC] bg-white px-2.5 py-1 text-[11px] font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
+                      >
+                        Adjust
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function InlineThresholdForm({
+  productId,
+  current,
+}: {
+  productId: string;
+  current: number;
+}) {
+  const [state, formAction, pending] = useActionState(
+    updateLowStockThresholdAction,
+    INITIAL_STATE
+  );
+  return (
+    <form action={formAction} className="flex flex-col gap-1">
+      <input type="hidden" name="productId" value={productId} />
+      <div className="flex items-center gap-1.5">
+        <input
+          name="minStockThreshold"
+          type="number"
+          min={0}
+          max={10000}
+          defaultValue={current}
+          aria-label="Low-stock threshold"
+          className="w-16 rounded-md border border-[#E8E3DC] bg-white px-2 py-1 font-mono text-[11px] text-[#171717]"
+        />
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-md border border-[#E8E3DC] bg-[#F8F6F2] px-2 py-1 text-[10.5px] font-medium text-[#171717] hover:border-[#171717] disabled:opacity-50"
+        >
+          {pending ? '...' : 'Save'}
+        </button>
+      </div>
+      {state.status !== 'idle' && state.message && (
+        <span
+          className={`text-[10px] ${state.status === 'success' ? 'text-[#2F4430]' : 'text-[#A83D42]'}`}
+        >
+          {state.message}
+        </span>
       )}
     </form>
   );

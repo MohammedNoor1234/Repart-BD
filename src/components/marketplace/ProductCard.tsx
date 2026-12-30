@@ -7,6 +7,8 @@ import { ConditionBadge } from '@/components/ui/ConditionBadge';
 import { ProductVisual } from './ProductVisual';
 import { ProductQuickView } from './ProductQuickView';
 import { useCart } from '@/components/cart/CartProvider';
+import { getStockAvailability } from '@/lib/catalog/validation';
+import { getToneBadgeClasses } from '@/lib/domain/customer-guidance';
 import { formatBdt } from '@/lib/domain/pricing';
 import type { ProductSummary } from '@/types/domain';
 
@@ -18,7 +20,8 @@ interface ProductCardProps {
 export function ProductCard({ product, isSampleData = false }: ProductCardProps) {
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const { addItem } = useCart();
-  const inStock = product.stockQty > 0;
+  const availability = getStockAvailability(product.stockQty, product.minStockThreshold);
+  const inStock = availability.status !== 'out_of_stock';
 
   return (
     <>
@@ -36,11 +39,11 @@ export function ProductCard({ product, isSampleData = false }: ProductCardProps)
             </Link>
 
             <span
-              className={`glass-pill absolute top-3 right-3 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-medium ${
-                inStock ? 'text-[#2F4430]' : 'text-[#A83D42]'
-              }`}
+              className={`absolute top-3 right-3 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium backdrop-blur-sm ${getToneBadgeClasses(
+                availability.tone
+              )}`}
             >
-              {inStock ? `${product.stockQty} left` : 'Sold out'}
+              {availability.label}
             </span>
 
             {isSampleData && (

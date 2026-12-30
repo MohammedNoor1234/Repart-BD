@@ -38,7 +38,11 @@ function makeForm(entries: Record<string, string>) {
 describe('Phase 8: payment & shipment customer notifications', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getVerifiedStaffContext.mockResolvedValue({ userId: STAFF_ID, isStaff: true });
+    mocks.getVerifiedStaffContext.mockResolvedValue({
+      userId: STAFF_ID,
+      isStaff: true,
+      isAdmin: true,
+    });
     mocks.writeAuditLog.mockResolvedValue(undefined);
     mocks.writeUserNotification.mockResolvedValue(undefined);
   });
@@ -126,6 +130,20 @@ describe('Phase 8: payment & shipment customer notifications', () => {
     );
     expect(res.status).toBe('success');
     expect(mocks.writeUserNotification).not.toHaveBeenCalled();
+  });
+
+  it('blocks non-admin technicians from marking payments as paid', async () => {
+    mocks.getVerifiedStaffContext.mockResolvedValue({
+      userId: STAFF_ID,
+      isStaff: true,
+      isAdmin: false,
+    });
+    const res = await updatePaymentStatusAction(
+      { status: 'idle' },
+      makeForm({ paymentId: PAY_ID, orderId: ORDER_ID, status: 'paid' })
+    );
+    expect(res.status).toBe('error');
+    expect(res.message).toMatch(/administrators/i);
   });
 
   it('notifies customer on shipment dispatched and delivered, skips duplicate or failed updates', async () => {

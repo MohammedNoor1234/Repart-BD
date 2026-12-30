@@ -83,8 +83,15 @@ describe('AdminSidebarNav active state', () => {
     expect(isAdminNavItemActive('inspections', '/admin/inspections/req-123')).toBe(true);
     expect(isAdminNavItemActive('buybacks', '/admin/inspections/req-123')).toBe(false);
 
+    expect(isAdminNavItemActive('repairs', '/admin/repairs')).toBe(true);
+    expect(isAdminNavItemActive('repairs', '/admin/repairs/rep-1')).toBe(true);
+    expect(isAdminNavItemActive('inspections', '/admin/repairs')).toBe(false);
+
     expect(isAdminNavItemActive('orders', '/admin/orders/ord-1')).toBe(true);
     expect(isAdminNavItemActive('partners', '/admin/partners')).toBe(true);
+    expect(isAdminNavItemActive('sellers', '/admin/sellers')).toBe(true);
+    expect(isAdminNavItemActive('sellers', '/admin/sellers/sel-1')).toBe(true);
+    expect(isAdminNavItemActive('partners', '/admin/sellers')).toBe(false);
     expect(isAdminNavItemActive('messages', '/admin/messages')).toBe(true);
     expect(isAdminNavItemActive('part-requests', '/admin/part-requests')).toBe(true);
     expect(isAdminNavItemActive('cms', '/admin/cms')).toBe(true);
@@ -92,7 +99,7 @@ describe('AdminSidebarNav active state', () => {
     expect(isAdminNavItemActive('cms', '/admin/buybacks')).toBe(false);
   });
 
-  it('renders all 11 live admin navigation items with unified dark pill active state', () => {
+  it('renders all 13 live admin navigation items with unified dark pill active state', () => {
     navMocks.pathname = '/admin/buybacks';
     render(<AdminSidebarNav />);
 
@@ -100,7 +107,9 @@ describe('AdminSidebarNav active state', () => {
       [/^Overview/i, '/admin'],
       [/^Buybacks/i, '/admin/buybacks'],
       [/^Inspections/i, '/admin/inspections'],
+      [/^Repairs/i, '/admin/repairs'],
       [/^Partners/i, '/admin/partners'],
+      [/^Sellers/i, '/admin/sellers'],
       [/^Products/i, '/admin/products'],
       [/^Inventory/i, '/admin/inventory'],
       [/^Orders/i, '/admin/orders'],
@@ -111,7 +120,7 @@ describe('AdminSidebarNav active state', () => {
     ];
 
     const allLinks = screen.getAllByRole('link');
-    expect(allLinks).toHaveLength(11);
+    expect(allLinks).toHaveLength(13);
     for (const [labelRe, href] of expectedLinks) {
       const link = screen.getByRole('link', { name: labelRe });
       expect(link).toHaveAttribute('href', href);

@@ -12,6 +12,7 @@ import { getCustomerBuybacks, getCustomerNotifications } from '@/lib/buyback/que
 import { getCustomerConversationThreads } from '@/lib/messages/queries';
 import { getCustomerOrders } from '@/lib/orders/queries';
 import { getCustomerPartnerApplications } from '@/lib/partners/queries';
+import { getCustomerRepairBookings } from '@/lib/repairs/queries';
 import { getCustomerPartRequests } from '@/lib/support/queries';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
@@ -93,6 +94,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     ordersList,
     refundsRes,
     partRequestsRes,
+    repairsRes,
     partnerApps,
     notificationsList,
     messagingResult,
@@ -109,6 +111,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     getCustomerOrders(userId),
     supabase.from('refunds').select('id', { count: 'exact' }).eq('requested_by', userId),
     getCustomerPartRequests(userId),
+    getCustomerRepairBookings(userId),
     getCustomerPartnerApplications(userId),
     getCustomerNotifications(userId),
     getCustomerConversationThreads(userId),
@@ -139,6 +142,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     orders: ordersList.length,
     refunds: refundsCount,
     partRequests: partRequestsRes.error ? null : partRequestsRes.rows.length,
+    repairs: repairsRes.error ? null : repairsRes.rows.length,
     unreadNotifications: notificationsList.filter((n) => !n.is_read).length,
   };
 
@@ -146,6 +150,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   if (addressesRes.error) loadErrors.push('addresses');
   if (refundsRes.error || refundsCount === null) loadErrors.push('refunds');
   if (partRequestsRes.error) loadErrors.push('part requests');
+  if (repairsRes.error) loadErrors.push('repairs');
   const loadWarning =
     loadErrors.length > 0
       ? `Some account sections could not be loaded right now (${loadErrors.join(', ')}). Affected counts show — instead of zero.`
@@ -173,6 +178,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       buybacks={buybacksList}
       partRequests={partRequestsRes.rows}
       partRequestsError={partRequestsRes.error}
+      repairs={repairsRes.rows}
+      repairsError={repairsRes.error}
       partnerApplications={partnerApps}
       orders={ordersList.map((o) => ({
         id: o.id,

@@ -17,12 +17,14 @@ import {
   Smartphone,
   Trash2,
   User,
+  Wrench,
 } from 'lucide-react';
 import { ChangePasswordForm } from '@/components/auth/ChangePasswordForm';
 import {
   CustomerPartnerStatusSummary,
   CustomerPartRequestsPanel,
 } from '@/components/dashboard/DashboardExtraPanels';
+import { CustomerRepairsPanel } from '@/components/repairs/CustomerRepairsPanel';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -50,6 +52,7 @@ import { isBuybackInvoiceEligible, isOrderInvoiceEligible } from '@/lib/domain/i
 import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/lib/orders/validation';
 import { formatBdt } from '@/lib/domain/pricing';
 import type { CustomerPartnerApplicationSummary } from '@/lib/partners/queries';
+import type { CustomerRepairBooking } from '@/lib/repairs/queries';
 import type { CustomerPartRequestRow } from '@/lib/support/queries';
 import type { AppRole, BuybackListRow, OrderStatus, ProfileSummary } from '@/types/domain';
 
@@ -71,6 +74,7 @@ export interface DashboardCounts {
   orders: number;
   refunds: number | null;
   partRequests: number | null;
+  repairs?: number | null;
   unreadNotifications: number;
 }
 
@@ -106,6 +110,8 @@ interface DashboardClientProps {
   buybacks?: BuybackListRow[];
   partRequests?: CustomerPartRequestRow[];
   partRequestsError?: string | null;
+  repairs?: CustomerRepairBooking[];
+  repairsError?: string | null;
   partnerApplications?: CustomerPartnerApplicationSummary[];
   orders?: DashboardOrderSummary[];
   notifications?: DashboardNotification[];
@@ -118,6 +124,7 @@ type TabKey =
   | 'addresses'
   | 'buybacks'
   | 'orders'
+  | 'repairs'
   | 'requests'
   | 'messages'
   | 'notifications';
@@ -126,6 +133,7 @@ const VALID_TABS: ReadonlySet<TabKey> = new Set([
   'overview',
   'orders',
   'buybacks',
+  'repairs',
   'requests',
   'messages',
   'addresses',
@@ -144,6 +152,7 @@ const TABS: { key: TabKey; label: string; icon: typeof User }[] = [
   { key: 'overview', label: 'Overview', icon: ClipboardList },
   { key: 'orders', label: 'Orders & Refunds', icon: Package },
   { key: 'buybacks', label: 'Buybacks', icon: Smartphone },
+  { key: 'repairs', label: 'Repairs', icon: Wrench },
   { key: 'requests', label: 'Part Requests', icon: PackageSearch },
   { key: 'messages', label: 'Messages', icon: MessageSquare },
   { key: 'addresses', label: 'Addresses', icon: MapPin },
@@ -170,6 +179,8 @@ export function DashboardClient({
   buybacks = [],
   partRequests = [],
   partRequestsError = null,
+  repairs = [],
+  repairsError = null,
   partnerApplications = [],
   orders = [],
   notifications = [],
@@ -274,6 +285,8 @@ export function DashboardClient({
                   ? counts.buybacks
                   : t.key === 'orders' && counts.orders > 0
                     ? counts.orders
+                    : t.key === 'repairs' && (counts.repairs ?? 0) > 0
+                      ? (counts.repairs ?? null)
                     : t.key === 'requests' && (counts.partRequests ?? 0) > 0
                       ? counts.partRequests
                       : null;
@@ -918,6 +931,10 @@ export function DashboardClient({
                 </div>
               )}
             </div>
+          )}
+
+          {activeTab === 'repairs' && (
+            <CustomerRepairsPanel items={repairs} error={repairsError} />
           )}
 
           {activeTab === 'requests' && (
