@@ -68,6 +68,8 @@ describe('Admin shared UI', () => {
 describe('AdminSidebarNav active state', () => {
   it('keeps Buybacks and Inspections mutually exclusive across dedicated routes', () => {
     expect(isAdminNavItemActive('overview', '/admin')).toBe(true);
+    expect(isAdminNavItemActive('analytics', '/admin/analytics')).toBe(true);
+    expect(isAdminNavItemActive('buybacks', '/admin/analytics')).toBe(false);
     expect(isAdminNavItemActive('buybacks', '/admin')).toBe(false);
     expect(isAdminNavItemActive('inspections', '/admin')).toBe(false);
 
@@ -99,12 +101,13 @@ describe('AdminSidebarNav active state', () => {
     expect(isAdminNavItemActive('cms', '/admin/buybacks')).toBe(false);
   });
 
-  it('renders all 13 live admin navigation items with unified dark pill active state', () => {
+  it('renders all 14 live admin navigation items with unified dark pill active state', () => {
     navMocks.pathname = '/admin/buybacks';
     render(<AdminSidebarNav />);
 
     const expectedLinks: Array<[RegExp, string]> = [
       [/^Overview/i, '/admin'],
+      [/^Analytics/i, '/admin/analytics'],
       [/^Buybacks/i, '/admin/buybacks'],
       [/^Inspections/i, '/admin/inspections'],
       [/^Repairs/i, '/admin/repairs'],
@@ -120,7 +123,7 @@ describe('AdminSidebarNav active state', () => {
     ];
 
     const allLinks = screen.getAllByRole('link');
-    expect(allLinks).toHaveLength(13);
+    expect(allLinks).toHaveLength(14);
     for (const [labelRe, href] of expectedLinks) {
       const link = screen.getByRole('link', { name: labelRe });
       expect(link).toHaveAttribute('href', href);

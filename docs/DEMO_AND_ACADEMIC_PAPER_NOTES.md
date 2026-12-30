@@ -1,5 +1,9 @@
 # RePart BD — Project Demonstration & Academic Paper Notes
 
+> **Final Companion Documents (Batch 9):**
+> - Complete 8–10 minute recording script: [FINAL_DEMO_SCRIPT.md](file:///c:/Users/Asus/OneDrive/Desktop/Documents/antigravity/repart/docs/FINAL_DEMO_SCRIPT.md)
+> - Academic figure/table checklist & verified evidence log: [ACADEMIC_PAPER_FIGURE_TABLE_CHECKLIST.md](file:///c:/Users/Asus/OneDrive/Desktop/Documents/antigravity/repart/docs/ACADEMIC_PAPER_FIGURE_TABLE_CHECKLIST.md)
+
 ## 1. Stable Demo URLs & Recommended Walkthrough
 
 > **Demo Environment Rule:** Run live demonstrations against **Staging** (`mgpzvnqutyhgoqpphwig`) with synthetic demo accounts and records only. Never show real customer phone numbers, personal addresses, or credentials.

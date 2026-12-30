@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Menu, ShoppingBag, User, X } from 'lucide-react';
+import { Heart, Menu, ShoppingBag, User, X } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { useCart } from '@/components/cart/CartProvider';
+import { useWishlist } from '@/components/wishlist/WishlistProvider';
 import { EDITORIAL_EASE } from '@/components/motion/MotionPrimitives';
 import type { BrandSettings } from '@/types/domain';
 
@@ -37,6 +38,7 @@ export function SiteHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const { totalCount, openDrawer } = useCart();
+  const { count: wishlistCount, openDrawer: openWishlist } = useWishlist();
   const dashboardHref = isAuthenticated ? (isAdmin ? '/admin' : '/dashboard') : '/auth/login';
 
   useEffect(() => {
@@ -110,6 +112,20 @@ export function SiteHeader({
           <div className="hidden items-center gap-2 lg:flex">
             <button
               type="button"
+              onClick={openWishlist}
+              className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#171717] transition-colors hover:border-[#A83D42]/45 hover:text-[#A83D42]"
+              aria-label={`Open wishlist (${wishlistCount} saved items)`}
+            >
+              <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sr-only xl:not-sr-only">Saved</span>
+              {wishlistCount > 0 && (
+                <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#171717] px-1 font-mono text-[10px] font-semibold text-[#F8F6F2]">
+                  {wishlistCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={openDrawer}
               className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-[#171717] transition-colors hover:border-[#A83D42]/45 hover:text-[#A83D42]"
               aria-label={`Open cart (${totalCount} items)`}
@@ -139,6 +155,19 @@ export function SiteHeader({
 
           {/* Mobile actions */}
           <div className="flex items-center gap-2 lg:hidden">
+            <button
+              type="button"
+              onClick={openWishlist}
+              aria-label={`Open wishlist (${wishlistCount} saved items)`}
+              className="glass-pill relative inline-flex h-10 w-10 items-center justify-center rounded-full text-[#171717]"
+            >
+              <Heart className="h-4 w-4" />
+              {wishlistCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#171717] px-1 font-mono text-[9.5px] font-semibold text-[#F8F6F2]">
+                  {wishlistCount}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               onClick={openDrawer}

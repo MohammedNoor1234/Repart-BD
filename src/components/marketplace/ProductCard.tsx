@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Eye, ShoppingBag } from 'lucide-react';
 import { ConditionBadge } from '@/components/ui/ConditionBadge';
+import { WishlistButton } from '@/components/wishlist/WishlistButton';
 import { ProductVisual } from './ProductVisual';
 import { ProductQuickView } from './ProductQuickView';
 import { useCart } from '@/components/cart/CartProvider';
@@ -15,9 +16,14 @@ import type { ProductSummary } from '@/types/domain';
 interface ProductCardProps {
   product: ProductSummary;
   isSampleData?: boolean;
+  matchReasonLabel?: string;
 }
 
-export function ProductCard({ product, isSampleData = false }: ProductCardProps) {
+export function ProductCard({
+  product,
+  isSampleData = false,
+  matchReasonLabel,
+}: ProductCardProps) {
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const { addItem } = useCart();
   const availability = getStockAvailability(product.stockQty, product.minStockThreshold);
@@ -46,11 +52,21 @@ export function ProductCard({ product, isSampleData = false }: ProductCardProps)
               {availability.label}
             </span>
 
-            {isSampleData && (
+            {matchReasonLabel ? (
+              <span className="glass-pill absolute top-3 left-3 rounded-full px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#171717]">
+                {matchReasonLabel}
+              </span>
+            ) : isSampleData ? (
               <span className="glass-pill absolute top-3 left-3 rounded-full px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#77736F]">
                 Sample
               </span>
-            )}
+            ) : null}
+
+            <WishlistButton
+              slug={product.slug}
+              productName={product.name}
+              className="absolute bottom-3 left-3 z-10"
+            />
 
             <button
               type="button"

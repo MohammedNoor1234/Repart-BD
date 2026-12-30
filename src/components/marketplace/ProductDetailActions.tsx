@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Minus, Plus, ShoppingBag } from 'lucide-react';
 import { ProductVisual } from './ProductVisual';
 import { useCart } from '@/components/cart/CartProvider';
+import { WishlistButton } from '@/components/wishlist/WishlistButton';
 import type { ProductDetail } from '@/types/domain';
 
 export function ProductGallery({ product }: { product: ProductDetail }) {
@@ -92,11 +93,13 @@ export function ProductPurchaseControls({ product }: { product: ProductDetail })
         <span>{inStock ? 'Add to Cart' : 'Out of Stock'}</span>
       </button>
 
+      <WishlistButton slug={product.slug} productName={product.name} variant="pill" />
+
       <Link
         href="/request-part"
         className="inline-flex items-center justify-center rounded-full border border-[#E8E3DC] bg-white px-5 py-3 text-sm font-medium text-[#171717] transition-colors hover:border-[#171717]"
       >
-        Ask Compatibility (Coming Soon)
+        Ask Compatibility
       </Link>
     </div>
   );

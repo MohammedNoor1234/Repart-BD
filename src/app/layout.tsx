@@ -1,10 +1,12 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter, Instrument_Serif, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { CartProvider } from '@/components/cart/CartProvider';
 import { CartDrawer } from '@/components/cart/CartDrawer';
+import { WishlistProvider } from '@/components/wishlist/WishlistProvider';
+import { WishlistDrawer } from '@/components/wishlist/WishlistDrawer';
 import { FloatingSupportWidget } from '@/components/support/FloatingSupportWidget';
 import { MotionProvider } from '@/components/motion/MotionPrimitives';
 import { AnnouncementBanner } from '@/components/shared/AnnouncementBanner';
@@ -33,6 +35,12 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+export const viewport: Viewport = {
+  themeColor: '#171717',
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   title: {
     default: 'RePart BD — Old Electronics. Useful Parts. Less Waste.',
@@ -40,6 +48,12 @@ export const metadata: Metadata = {
   },
   description:
     'Modern electronics recovery and graded spare-parts marketplace in Bangladesh. Sell damaged or unused devices and source honestly disclosed components.',
+  applicationName: 'RePart BD',
+  appleWebApp: {
+    capable: true,
+    title: 'RePart BD',
+    statusBarStyle: 'default',
+  },
   openGraph: {
     title: 'RePart BD — Electronics Recovery & Spare Parts Marketplace',
     description:
@@ -76,24 +90,27 @@ export default async function RootLayout({
         </a>
         <MotionProvider>
           <CartProvider>
-            <SiteHeader
-              brand={brand}
-              dataSource={source}
-              isAuthenticated={Boolean(auth.userId)}
-              isStaff={auth.isStaff}
-              isAdmin={auth.isAdmin}
-            />
-            <AnnouncementBanner announcements={announcements} />
-            <main id="main-content" className="flex-1">
-              {children}
-            </main>
-            <SiteFooter brand={brand} />
-            <CartDrawer />
-            <FloatingSupportWidget
-              configuredProvider={aiStatus.provider}
-              userEmail={auth.email ?? undefined}
-              userName={auth.profile?.fullName ?? undefined}
-            />
+            <WishlistProvider>
+              <SiteHeader
+                brand={brand}
+                dataSource={source}
+                isAuthenticated={Boolean(auth.userId)}
+                isStaff={auth.isStaff}
+                isAdmin={auth.isAdmin}
+              />
+              <AnnouncementBanner announcements={announcements} />
+              <main id="main-content" className="flex-1">
+                {children}
+              </main>
+              <SiteFooter brand={brand} />
+              <CartDrawer />
+              <WishlistDrawer />
+              <FloatingSupportWidget
+                configuredProvider={aiStatus.provider}
+                userEmail={auth.email ?? undefined}
+                userName={auth.profile?.fullName ?? undefined}
+              />
+            </WishlistProvider>
           </CartProvider>
         </MotionProvider>
       </body>

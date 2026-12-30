@@ -17,7 +17,8 @@ import {
   ProductPurchaseControls,
 } from '@/components/marketplace/ProductDetailActions';
 import { getStockAvailability } from '@/lib/catalog/validation';
-import { getMarketplaceProducts, getProductBySlug } from '@/lib/data/repository';
+import { getRelatedCompatibleProducts } from '@/lib/catalog/recommendations';
+import { getProductBySlug } from '@/lib/data/repository';
 import { getToneBadgeClasses } from '@/lib/domain/customer-guidance';
 import { CONDITION_GRADES } from '@/lib/domain/grades';
 import { formatBdt } from '@/lib/domain/pricing';
@@ -48,13 +49,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
     notFound();
   }
 
-  const relatedRes = await getMarketplaceProducts({
-    category: product.categorySlug,
-    sort: 'newest',
-  });
-  const relatedProducts = relatedRes.products
-    .filter((p) => p.id !== product.id)
-    .slice(0, 3);
+  const relatedItems = await getRelatedCompatibleProducts(product, 4);
 
   const gradeSpec = CONDITION_GRADES[product.conditionGrade];
   const availability = getStockAvailability(product.stockQty, product.minStockThreshold);
@@ -225,16 +220,16 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
           </div>
         </div>
 
-        {/* Related parts in same category (real catalog data only) */}
-        {relatedProducts.length > 0 && (
+        {/* Related & Compatible Spare Parts (real catalog & compatibility records only) */}
+        {relatedItems.length > 0 && (
           <section className="mt-14 border-t border-[#E8E3DC] pt-10">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
               <div>
                 <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#77736F]">
-                  Same Category
+                  Compatibility & Category Match
                 </span>
                 <h2 className="mt-1 font-serif text-3xl text-[#171717]">
-                  More in <span className="italic">{product.categoryName}</span>
+                  Related &amp; Compatible <span className="italic">Spare Parts</span>
                 </h2>
               </div>
               <Link
@@ -245,9 +240,14 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
-            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {relatedProducts.map((item) => (
-                <ProductCard key={item.id} product={item} isSampleData={isSample} />
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {relatedItems.map(({ product: item, reasonLabel }) => (
+                <ProductCard
+                  key={item.id}
+                  product={item}
+                  isSampleData={isSample}
+                  matchReasonLabel={reasonLabel}
+                />
               ))}
             </div>
           </section>

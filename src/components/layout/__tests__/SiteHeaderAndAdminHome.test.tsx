@@ -9,6 +9,10 @@ vi.mock('@/components/cart/CartProvider', () => ({
   useCart: () => ({ totalCount: 0, openDrawer: vi.fn() }),
 }));
 
+vi.mock('@/components/wishlist/WishlistProvider', () => ({
+  useWishlist: () => ({ count: 0, openDrawer: vi.fn(), hasItem: () => false, toggleItem: vi.fn() }),
+}));
+
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import type { BrandSettings } from '@/types/domain';
 

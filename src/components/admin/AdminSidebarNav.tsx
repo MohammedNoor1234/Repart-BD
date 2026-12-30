@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  BarChart3,
   ClipboardCheck,
   FileText,
   Handshake,
@@ -20,6 +21,7 @@ import {
 
 const ADMIN_NAV = [
   { key: 'overview', label: 'Overview', href: '/admin', icon: LayoutDashboard, status: 'Live' },
+  { key: 'analytics', label: 'Analytics', href: '/admin/analytics', icon: BarChart3, status: 'Live' },
   { key: 'buybacks', label: 'Buybacks', href: '/admin/buybacks', icon: Smartphone, status: 'Live' },
   {
     key: 'inspections',
