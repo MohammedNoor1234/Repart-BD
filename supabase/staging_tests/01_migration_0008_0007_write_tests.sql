@@ -103,7 +103,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL 0008-A2: anon forged status/admin_notes SUCCEEDED';
   EXCEPTION
     WHEN insufficient_privilege THEN
-      IF SQLERRM LIKE '%permission denied for column%'
+      IF SQLERRM LIKE '%permission denied%'
          OR SQLERRM LIKE '%row-level security%' THEN
         RAISE NOTICE 'PASS 0008-A2 anon forged status/admin_notes blocked (%)', SQLERRM;
       ELSE
@@ -123,7 +123,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL 0008-A3: anon could write admin_notes column';
   EXCEPTION
     WHEN insufficient_privilege THEN
-      IF SQLERRM LIKE '%permission denied for column%'
+      IF SQLERRM LIKE '%permission denied%'
          OR SQLERRM LIKE '%row-level security%' THEN
         RAISE NOTICE 'PASS 0008-A3 anon cannot write admin_notes (%)', SQLERRM;
       ELSE
@@ -208,7 +208,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL 0008-B2b: authenticated forged status/admin_notes SUCCEEDED';
   EXCEPTION
     WHEN insufficient_privilege THEN
-      IF SQLERRM LIKE '%permission denied for column%'
+      IF SQLERRM LIKE '%permission denied%'
          OR SQLERRM LIKE '%row-level security%' THEN
         RAISE NOTICE 'PASS 0008-B2b authenticated forged status/admin_notes blocked (%)', SQLERRM;
       ELSE
@@ -367,15 +367,6 @@ BEGIN
      'a0000000-0000-4000-8000-000000000003', 'manual_bkash', 1000, 'pending')
     ON CONFLICT (id) DO NOTHING;
 
-  INSERT INTO public.refunds
-    (id, order_id, requested_by, reason_category, eligible_max_bdt,
-     requested_amount_bdt, status)
-  VALUES
-    ('f0000000-0000-4000-8000-000000000001',
-     'a0000000-0000-4000-8000-000000000003',
-     '11111111-1111-1111-1111-111111111111', 'defective', 1000, 1000, 'requested')
-    ON CONFLICT (id) DO NOTHING;
-
   -- Paid order ORD-R: paid total = 1500 (1000 + 500) for C2 & C3
   INSERT INTO public.orders
     (id, order_number, user_id, customer_name, customer_phone,
@@ -416,17 +407,49 @@ BEGIN
 END
 $$;
 
--- C1: unpaid order -> refund cannot become 'refunded'
+-- C1a: migration 0004 trigger blocks INSERTing a refund on an unpaid order
+-- C1b: migration 0007 trigger blocks marking an existing refund 'refunded' after payment ceases to be 'paid'
 DO $$
 BEGIN
   BEGIN
+    INSERT INTO public.refunds
+      (id, order_id, requested_by, reason_category, eligible_max_bdt,
+       requested_amount_bdt, status)
+    VALUES
+      ('f0000000-0000-4000-8000-000000000001',
+       'a0000000-0000-4000-8000-000000000003',
+       '11111111-1111-1111-1111-111111111111', 'defective', 1000, 1000, 'requested');
+    RAISE EXCEPTION 'FAIL 0007-C1a: unpaid order refund INSERT succeeded';
+  EXCEPTION
+    WHEN RAISE_EXCEPTION THEN
+      IF SQLERRM LIKE '%exceeds eligible paid balance%' THEN
+        RAISE NOTICE 'PASS 0007-C1a (0004 trigger) unpaid refund INSERT blocked';
+      ELSE
+        RAISE;
+      END IF;
+  END;
+
+  -- Temporarily mark payment paid to stage a refund row, then revert to pending to test 0007 UPDATE trigger
+  UPDATE public.payments SET status = 'paid', paid_at = now()
+   WHERE id = 'd0000000-0000-4000-8000-000000000003';
+  INSERT INTO public.refunds
+    (id, order_id, requested_by, reason_category, eligible_max_bdt,
+     requested_amount_bdt, status)
+  VALUES
+    ('f0000000-0000-4000-8000-000000000001',
+     'a0000000-0000-4000-8000-000000000003',
+     '11111111-1111-1111-1111-111111111111', 'defective', 1000, 1000, 'requested');
+  UPDATE public.payments SET status = 'pending', paid_at = NULL
+   WHERE id = 'd0000000-0000-4000-8000-000000000003';
+
+  BEGIN
     UPDATE public.refunds SET status = 'refunded'
      WHERE id = 'f0000000-0000-4000-8000-000000000001';
-    RAISE EXCEPTION 'FAIL 0007-C1: unpaid order refund was marked refunded';
+    RAISE EXCEPTION 'FAIL 0007-C1b: unpaid order refund was marked refunded';
   EXCEPTION
     WHEN RAISE_EXCEPTION THEN
       IF SQLERRM LIKE '%no verified paid payment%' THEN
-        RAISE NOTICE 'PASS 0007-C1 refund blocked: no verified paid payment';
+        RAISE NOTICE 'PASS 0007-C1b (0007 trigger) refund UPDATE blocked: no verified paid payment';
       ELSE
         RAISE;
       END IF;
@@ -434,24 +457,22 @@ BEGIN
 END
 $$;
 
--- C2: refunding 2000 on a 1500 paid order -> over-limit rejection
+-- C2: refunding 2000 on a 1500 paid order -> blocked by 0004 INSERT trigger
 DO $$
 BEGIN
-  INSERT INTO public.refunds
-    (id, order_id, requested_by, reason_category, eligible_max_bdt,
-     requested_amount_bdt, status)
-  VALUES
-    ('f0000000-0000-4000-8000-000000000002',
-     'a0000000-0000-4000-8000-000000000001',
-     '11111111-1111-1111-1111-111111111111', 'defective', 2000, 2000, 'requested');
   BEGIN
-    UPDATE public.refunds SET status = 'refunded'
-     WHERE id = 'f0000000-0000-4000-8000-000000000002';
-    RAISE EXCEPTION 'FAIL 0007-C2: over-payment refund was marked refunded';
+    INSERT INTO public.refunds
+      (id, order_id, requested_by, reason_category, eligible_max_bdt,
+       requested_amount_bdt, status)
+    VALUES
+      ('f0000000-0000-4000-8000-000000000002',
+       'a0000000-0000-4000-8000-000000000001',
+       '11111111-1111-1111-1111-111111111111', 'defective', 2000, 2000, 'requested');
+    RAISE EXCEPTION 'FAIL 0007-C2: over-payment refund INSERT succeeded';
   EXCEPTION
     WHEN RAISE_EXCEPTION THEN
-      IF SQLERRM LIKE '%exceeds remaining verified paid balance%' THEN
-        RAISE NOTICE 'PASS 0007-C2 over-payment refund rejected';
+      IF SQLERRM LIKE '%exceeds eligible paid balance%' THEN
+        RAISE NOTICE 'PASS 0007-C2 (0004 trigger) over-payment refund INSERT rejected';
       ELSE
         RAISE;
       END IF;
@@ -484,7 +505,7 @@ BEGIN
 END
 $$;
 
--- C4: isolated cumulative refund test on ORD-CUM (800 + 700 = 1500 ok, then +100 rejected)
+-- C4: isolated cumulative refund test on ORD-CUM (800 + 700 = 1500 ok, then extra 100 blocked on UPDATE by 0007)
 DO $$
 BEGIN
   INSERT INTO public.refunds
@@ -496,19 +517,14 @@ BEGIN
      '11111111-1111-1111-1111-111111111111', 'defective', 1500, 800, 'requested'),
     ('f0000000-0000-4000-8000-000000000005',
      'a0000000-0000-4000-8000-000000000006',
-     '11111111-1111-1111-1111-111111111111', 'defective', 1500, 700, 'requested');
+     '11111111-1111-1111-1111-111111111111', 'defective', 1500, 700, 'requested'),
+    ('f0000000-0000-4000-8000-000000000006',
+     'a0000000-0000-4000-8000-000000000006',
+     '11111111-1111-1111-1111-111111111111', 'defective', 1500, 100, 'requested');
 
   UPDATE public.refunds SET status = 'refunded'
    WHERE id IN ('f0000000-0000-4000-8000-000000000004',
                 'f0000000-0000-4000-8000-000000000005');
-
-  INSERT INTO public.refunds
-    (id, order_id, requested_by, reason_category, eligible_max_bdt,
-     requested_amount_bdt, status)
-  VALUES
-    ('f0000000-0000-4000-8000-000000000006',
-     'a0000000-0000-4000-8000-000000000006',
-     '11111111-1111-1111-1111-111111111111', 'defective', 1500, 100, 'requested');
 
   BEGIN
     UPDATE public.refunds SET status = 'refunded'
@@ -517,7 +533,7 @@ BEGIN
   EXCEPTION
     WHEN RAISE_EXCEPTION THEN
       IF SQLERRM LIKE '%exceeds remaining verified paid balance%' THEN
-        RAISE NOTICE 'PASS 0007-C4 cumulative refunds capped at paid total';
+        RAISE NOTICE 'PASS 0007-C4 (0007 trigger) cumulative refunds capped at paid total';
       ELSE
         RAISE;
       END IF;

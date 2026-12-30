@@ -99,10 +99,8 @@ export async function getServerAuthContext(): Promise<ServerAuthContext> {
 
 export async function requireAuthenticatedUser(nextPath: string): Promise<ServerAuthContext> {
   const ctx = await getServerAuthContext();
-  if (!ctx.configured) {
-    return ctx;
-  }
-  if (!ctx.userId) {
+  // Fail closed: always redirect unauthenticated callers to login, even when Supabase env is unset.
+  if (!ctx.configured || !ctx.userId) {
     redirect(`/auth/login?next=${encodeURIComponent(nextPath)}`);
   }
   if (ctx.profile?.accountStatus === 'suspended') {
@@ -113,9 +111,6 @@ export async function requireAuthenticatedUser(nextPath: string): Promise<Server
 
 export async function requireStaffUser(nextPath = '/admin'): Promise<ServerAuthContext> {
   const ctx = await requireAuthenticatedUser(nextPath);
-  if (!ctx.configured) {
-    return ctx;
-  }
   if (!ctx.isStaff) {
     redirect('/auth/unauthorized?reason=role');
   }
@@ -124,9 +119,6 @@ export async function requireStaffUser(nextPath = '/admin'): Promise<ServerAuthC
 
 export async function requireAdminUser(nextPath = '/admin'): Promise<ServerAuthContext> {
   const ctx = await requireAuthenticatedUser(nextPath);
-  if (!ctx.configured) {
-    return ctx;
-  }
   if (!ctx.isAdmin) {
     redirect('/auth/unauthorized?reason=admin_only');
   }

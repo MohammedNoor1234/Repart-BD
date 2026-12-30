@@ -14,7 +14,14 @@ export async function middleware(request: NextRequest) {
     },
   });
 
+  const { pathname, search } = request.nextUrl;
+
   if (!isSupabaseConfigured()) {
+    if (isProtectedRoutePath(pathname)) {
+      const loginUrl = new URL('/auth/login', request.url);
+      loginUrl.searchParams.set('next', `${pathname}${search}`);
+      return NextResponse.redirect(loginUrl);
+    }
     return response;
   }
 
@@ -46,7 +53,6 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname, search } = request.nextUrl;
   if (!user && isProtectedRoutePath(pathname)) {
     const loginUrl = new URL('/auth/login', request.url);
     loginUrl.searchParams.set('next', `${pathname}${search}`);
