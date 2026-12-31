@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { LogOut, Plus, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, LogOut, Plus, ShieldCheck } from 'lucide-react';
 import { AdminSidebarNav } from '@/components/admin/AdminSidebarNav';
 import { signOutAction } from '@/lib/auth/actions';
 import { requireStaffUser } from '@/lib/auth/session';
@@ -87,6 +87,27 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <div className="mt-6 border-b border-[#E8E3DC] pb-2.5">
           <AdminSidebarNav />
         </div>
+
+        {auth.mustChangePassword && (
+          <div
+            role="alert"
+            className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#A83D42]/40 bg-[#A83D42]/10 px-4 py-3 text-xs text-[#8E2F34]"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                <strong>Password change required:</strong> You signed in with an initial password.
+                Update it now to secure the operations console.
+              </span>
+            </div>
+            <Link
+              href="/admin/settings"
+              className="shrink-0 rounded-full bg-[#A83D42] px-3.5 py-1.5 font-medium text-white hover:bg-[#8E2F34]"
+            >
+              Change Password
+            </Link>
+          </div>
+        )}
 
         <div className="mt-6 min-w-0">{children}</div>
       </div>

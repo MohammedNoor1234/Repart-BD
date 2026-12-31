@@ -5,6 +5,7 @@ import { requireStaffUser } from '@/lib/auth/session';
 import { getAdminBuybackDetail } from '@/lib/buyback/queries';
 import { getBuybackPricingRules } from '@/lib/buyback/analytics';
 import { AdminBuybackDetailClient } from '@/components/admin/AdminBuybackDetailClient';
+import { AdminMoveToTrashButton } from '@/components/admin/AdminMoveToTrashButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,7 @@ interface Props {
 }
 
 export default async function AdminBuybackDetailPage({ params }: Props) {
-  await requireStaffUser('/admin/buybacks');
+  const auth = await requireStaffUser('/admin/buybacks');
   const { id } = await params;
   const [detail, pricingRules] = await Promise.all([
     getAdminBuybackDetail(id),
@@ -35,6 +36,14 @@ export default async function AdminBuybackDetailPage({ params }: Props) {
       </Link>
 
       <AdminBuybackDetailClient detail={detail} pricingRules={pricingRules} />
+
+      {auth.isAdmin && (
+        <AdminMoveToTrashButton
+          entityType="buyback_request"
+          entityId={detail.request.id}
+          label={`${detail.request.referenceCode} (${detail.request.brandName} ${detail.request.modelName})`}
+        />
+      )}
     </div>
   );
 }

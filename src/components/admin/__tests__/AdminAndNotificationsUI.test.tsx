@@ -97,16 +97,22 @@ describe('AdminSidebarNav active state', () => {
     expect(isAdminNavItemActive('messages', '/admin/messages')).toBe(true);
     expect(isAdminNavItemActive('part-requests', '/admin/part-requests')).toBe(true);
     expect(isAdminNavItemActive('cms', '/admin/cms')).toBe(true);
+    expect(isAdminNavItemActive('users', '/admin/users')).toBe(true);
+    expect(isAdminNavItemActive('users', '/admin/users/usr-1')).toBe(true);
+    expect(isAdminNavItemActive('trash', '/admin/trash')).toBe(true);
+    expect(isAdminNavItemActive('settings', '/admin/settings')).toBe(true);
     expect(isAdminNavItemActive('messages', '/admin/part-requests')).toBe(false);
     expect(isAdminNavItemActive('cms', '/admin/buybacks')).toBe(false);
+    expect(isAdminNavItemActive('users', '/admin/settings')).toBe(false);
   });
 
-  it('renders all 17 live admin navigation items with unified dark pill active state', () => {
+  it('renders all 20 live admin navigation items with unified dark pill active state', () => {
     navMocks.pathname = '/admin/buybacks';
     render(<AdminSidebarNav />);
 
     const expectedLinks: Array<[RegExp, string]> = [
       [/^Overview/i, '/admin'],
+      [/^Users/i, '/admin/users'],
       [/^Analytics/i, '/admin/analytics'],
       [/^Buybacks/i, '/admin/buybacks'],
       [/^Inspections/i, '/admin/inspections'],
@@ -123,10 +129,12 @@ describe('AdminSidebarNav active state', () => {
       [/^Messages/i, '/admin/messages'],
       [/^Part Requests/i, '/admin/part-requests'],
       [/^CMS & Audit/i, '/admin/cms'],
+      [/^Trash/i, '/admin/trash'],
+      [/^Settings/i, '/admin/settings'],
     ];
 
     const allLinks = screen.getAllByRole('link');
-    expect(allLinks).toHaveLength(17);
+    expect(allLinks).toHaveLength(20);
     for (const [labelRe, href] of expectedLinks) {
       const link = screen.getByRole('link', { name: labelRe });
       expect(link).toHaveAttribute('href', href);

@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowUpRight, CheckCircle2, History } from 'lucide-react';
 import { requireStaffUser } from '@/lib/auth/session';
 import { getAdminProductById, getCatalogOptions } from '@/lib/catalog/queries';
 import { MOVEMENT_TYPE_LABELS } from '@/lib/catalog/validation';
+import { AdminMoveToTrashButton } from '@/components/admin/AdminMoveToTrashButton';
 import { AdminProductFormClient } from '@/components/admin/AdminProductFormClient';
 import {
   AdminProductCompatibilityPanel,
@@ -100,6 +101,12 @@ export default async function AdminEditProductPage({ params, searchParams }: Pro
       <AdminProductCompatibilityPanel
         productId={product.id}
         items={product.compatibility}
+      />
+
+      <AdminMoveToTrashButton
+        entityType="product"
+        entityId={product.id}
+        label={product.name}
       />
 
       {/* Product-Scoped Inventory Movement History */}

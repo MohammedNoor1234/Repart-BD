@@ -12,18 +12,22 @@ import {
   Package,
   PackageSearch,
   RotateCcw,
+  Settings,
   ShieldAlert,
   ShoppingCart,
   Smartphone,
   Star,
   Store,
   Tag,
+  Trash2,
+  Users,
   Warehouse,
   Wrench,
 } from 'lucide-react';
 
 const ADMIN_NAV = [
   { key: 'overview', label: 'Overview', href: '/admin', icon: LayoutDashboard, status: 'Live' },
+  { key: 'users', label: 'Users', href: '/admin/users', icon: Users, status: 'Live' },
   { key: 'analytics', label: 'Analytics', href: '/admin/analytics', icon: BarChart3, status: 'Live' },
   { key: 'buybacks', label: 'Buybacks', href: '/admin/buybacks', icon: Smartphone, status: 'Live' },
   {
@@ -52,6 +56,8 @@ const ADMIN_NAV = [
     status: 'Live',
   },
   { key: 'cms', label: 'CMS & Audit', href: '/admin/cms', icon: FileText, status: 'Live' },
+  { key: 'trash', label: 'Trash', href: '/admin/trash', icon: Trash2, status: 'Live' },
+  { key: 'settings', label: 'Settings', href: '/admin/settings', icon: Settings, status: 'Live' },
 ] as const;
 
 export type AdminNavKey = (typeof ADMIN_NAV)[number]['key'];
@@ -68,7 +74,7 @@ export function AdminSidebarNav() {
   return (
     <nav
       aria-label="Admin console navigation"
-      className="flex gap-1.5 overflow-x-auto pb-0.5"
+      className="flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible"
     >
       {ADMIN_NAV.map((item) => {
         const Icon = item.icon;

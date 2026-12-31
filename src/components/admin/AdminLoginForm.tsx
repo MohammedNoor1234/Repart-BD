@@ -51,20 +51,22 @@ export function AdminLoginForm({ nextPath, configured, initialError }: AdminLogi
       )}
 
       <div>
-        <label htmlFor="admin-login-email" className="block text-xs font-medium text-[#242323]">
-          Staff Email Address
+        <label htmlFor="admin-login-identifier" className="block text-xs font-medium text-[#242323]">
+          Username or Staff Email
         </label>
         <input
-          id="admin-login-email"
-          name="email"
-          type="email"
+          id="admin-login-identifier"
+          name="identifier"
+          type="text"
           required
-          autoComplete="email"
-          placeholder="staff@example.com"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="Admin username or staff email"
           className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-4 py-2.5 text-sm text-[#171717] placeholder:text-[#77736F]/65 focus:border-[#A83D42] focus:outline-none"
         />
-        {state.fieldErrors?.email && (
-          <p className="mt-1 text-[11px] text-[#A83D42]">{state.fieldErrors.email}</p>
+        {state.fieldErrors?.identifier && (
+          <p className="mt-1 text-[11px] text-[#A83D42]">{state.fieldErrors.identifier}</p>
         )}
       </div>
 

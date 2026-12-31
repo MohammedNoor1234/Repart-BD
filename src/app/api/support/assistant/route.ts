@@ -16,6 +16,15 @@ export const dynamic = 'force-dynamic';
 
 const querySchema = z.object({
   message: z.string().trim().min(3, 'Enter at least 3 characters.').max(600),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        text: z.string().trim().min(1).max(600),
+      })
+    )
+    .max(8)
+    .optional(),
 });
 
 export async function POST(request: Request) {
@@ -66,6 +75,7 @@ export async function POST(request: Request) {
   const result = await generateSupportReply({
     question: parsed.data.message,
     knowledge,
+    history: parsed.data.history,
   });
 
   return NextResponse.json(result, {

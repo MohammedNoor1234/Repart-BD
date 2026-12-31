@@ -125,13 +125,13 @@ export default async function HomePage() {
                 <span>Bangladesh Circular Hardware Platform</span>
               </div>
 
-              <h1 className="font-serif text-[48px] leading-[1.01] tracking-[-0.025em] text-[#171717] sm:text-[62px] lg:text-[74px]">
+              <h1 className="font-serif text-[40px] leading-[1.03] tracking-[-0.025em] text-[#171717] sm:text-[56px] lg:text-[66px]">
                 <TextReveal delay={0.02}>Old Electronics.</TextReveal>
                 <TextReveal delay={0.1}>
-                  <span className="italic text-[#A83D42]">Useful Parts.</span>
+                  <span className="text-[#A83D42]">Useful Parts.</span>
                 </TextReveal>
                 <TextReveal delay={0.18}>
-                  Less <span className="italic text-[#242323]">Waste.</span>
+                  Less <span className="text-[#242323]">Waste.</span>
                 </TextReveal>
               </h1>
 
@@ -241,8 +241,8 @@ export default async function HomePage() {
               <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
                 {isSample ? 'Curated Preview · Sample Data' : 'Curated Inventory · Verified Stock'}
               </span>
-              <h2 className="mt-2 font-serif text-4xl tracking-[-0.02em] text-[#171717] sm:text-5xl">
-                Featured <span className="italic">spare parts</span>
+              <h2 className="mt-2 text-balance font-serif text-3xl tracking-[-0.02em] text-[#171717] sm:text-4xl lg:text-5xl">
+                Featured spare parts
               </h2>
               <p className="mt-2 max-w-xl text-sm text-[#77736F]">
                 Browse real pulled components with honest condition grades, bench test notes, and
@@ -356,9 +356,8 @@ export default async function HomePage() {
             <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#849B83]">
               The Circular Hardware Loop
             </span>
-            <h2 className="mt-2 font-serif text-4xl leading-[1.06] tracking-[-0.02em] sm:text-5xl">
-              One ecosystem: buy, sell,{' '}
-              <span className="italic text-[#C65B60]">recover, repair</span> &amp; reuse
+            <h2 className="mt-2 text-balance font-serif text-3xl leading-[1.08] tracking-[-0.02em] sm:text-4xl lg:text-5xl">
+              Buy, sell, <span className="text-[#C65B60]">recover, repair</span> &amp; reuse
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[#F8F6F2]/68">
               Every module in RePart BD reinforces the next—turning retired consumer hardware into
@@ -378,8 +377,8 @@ export default async function HomePage() {
               <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
                 Buyback Intake Program
               </span>
-              <h2 className="font-serif text-4xl leading-[1.06] tracking-[-0.02em] text-[#171717] sm:text-5xl">
-                Turn unused hardware into <span className="italic text-[#A83D42]">fair value</span>
+              <h2 className="text-balance font-serif text-3xl leading-[1.08] tracking-[-0.02em] text-[#171717] sm:text-4xl lg:text-5xl">
+                Turn unused hardware into <span className="text-[#A83D42]">fair value</span>
               </h2>
               <p className="max-w-lg text-sm leading-relaxed text-[#77736F]">
                 Dead motherboard, cracked laptop screen, or outdated office hardware? Submit your
@@ -465,9 +464,8 @@ export default async function HomePage() {
                 <Leaf className="h-3.5 w-3.5 text-[#849B83]" aria-hidden="true" />
                 <span>Circular Economy &amp; Reuse</span>
               </span>
-              <h2 className="font-serif text-4xl leading-[1.06] tracking-[-0.02em] text-[#171717] sm:text-5xl">
-                Reuse first.{' '}
-                <span className="italic text-[#2F4430]">Responsible recycling</span> last.
+              <h2 className="text-balance font-serif text-3xl leading-[1.08] tracking-[-0.02em] text-[#171717] sm:text-4xl lg:text-5xl">
+                Reuse first. <span className="text-[#2F4430]">Recycle</span> last.
               </h2>
               <p className="text-sm leading-relaxed text-[#77736F]">
                 Manufacturing a single display or memory module consumes far more energy than
@@ -511,8 +509,8 @@ export default async function HomePage() {
               <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
                 Condition Grading Standard
               </span>
-              <h3 className="mt-1.5 font-serif text-3xl tracking-[-0.02em] text-[#171717]">
-                Five transparent grades, <span className="italic">zero guesswork</span>
+              <h3 className="mt-1.5 text-balance font-serif text-2xl tracking-[-0.02em] text-[#171717] sm:text-3xl">
+                Five transparent grades, zero guesswork
               </h3>
             </ScrollReveal>
 
@@ -553,8 +551,8 @@ export default async function HomePage() {
                 <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>B2B Repair Network</span>
               </span>
-              <h2 className="font-serif text-4xl leading-[1.06] tracking-[-0.02em] sm:text-5xl">
-                Built for Bangladeshi <span className="italic text-[#C65B60]">repair shops</span>
+              <h2 className="text-balance font-serif text-3xl leading-[1.08] tracking-[-0.02em] sm:text-4xl lg:text-5xl">
+                Built for Bangladeshi <span className="text-[#C65B60]">repair shops</span>
               </h2>
               <p className="max-w-xl text-sm leading-relaxed text-[#F8F6F2]/70">
                 Source original pulled displays, RAM, cooling assemblies, and micro-soldering donor
@@ -627,8 +625,8 @@ export default async function HomePage() {
               <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#77736F]">
                 Questions &amp; Clarity
               </span>
-              <h2 className="mt-2 font-serif text-4xl tracking-[-0.02em] text-[#171717]">
-                Frequently asked <span className="italic">questions</span>
+              <h2 className="mt-2 text-balance font-serif text-3xl tracking-[-0.02em] text-[#171717] sm:text-4xl">
+                Frequently asked questions
               </h2>
             </div>
             <Link href="/faq" className="text-xs font-medium text-[#A83D42] hover:underline">
@@ -658,9 +656,8 @@ export default async function HomePage() {
               <span className="h-1.5 w-1.5 rounded-full bg-[#849B83]" aria-hidden="true" />
               <span>RePart BD · Dhaka &amp; Nationwide</span>
             </span>
-            <h2 className="mx-auto mt-5 max-w-3xl font-serif text-4xl leading-[1.04] tracking-[-0.025em] sm:text-6xl">
-              Every circuit deserves a{' '}
-              <span className="italic text-[#C65B60]">second chapter.</span>
+            <h2 className="mx-auto mt-5 max-w-4xl text-balance font-serif text-3xl leading-[1.06] tracking-[-0.025em] sm:text-5xl lg:text-6xl">
+              Every circuit deserves a <span className="text-[#C65B60]">second chapter.</span>
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[#F8F6F2]/68 sm:text-base">
               Browse honestly graded spare parts without signing up, or create an account to sell a
@@ -702,8 +699,8 @@ export default async function HomePage() {
               <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#849B83]">
                 Six-Step Verified Process
               </span>
-              <h2 className="mt-2 font-serif text-4xl tracking-[-0.02em] text-[#171717] sm:text-5xl">
-                How RePart BD <span className="italic">works</span>
+              <h2 className="mt-2 text-balance font-serif text-3xl tracking-[-0.02em] text-[#171717] sm:text-4xl lg:text-5xl">
+                How RePart BD works
               </h2>
             </div>
             <Link

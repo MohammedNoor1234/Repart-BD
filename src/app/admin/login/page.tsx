@@ -59,8 +59,8 @@ export default async function AdminLoginPage({ searchParams }: AdminLoginPagePro
             Operations <span className="italic">Console</span>
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-[#77736F]">
-            Sign in with your verified administrator or technician email to manage requests,
-            inspections, catalog inventory, and orders.
+            Sign in with your configured administrator username or verified staff email to manage
+            users, requests, inspections, catalog inventory, and orders.
           </p>
 
           <div className="mt-6">

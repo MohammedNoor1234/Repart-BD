@@ -14,6 +14,7 @@ export interface ServerAuthContext {
   roles: AppRole[];
   isStaff: boolean;
   isAdmin: boolean;
+  mustChangePassword?: boolean;
 }
 
 /**
@@ -82,6 +83,7 @@ export async function getServerAuthContext(): Promise<ServerAuthContext> {
       roles,
       isStaff: isStaffRole(roles),
       isAdmin: isAdminRole(roles),
+      mustChangePassword: user.user_metadata?.must_change_password === true,
     };
   } catch (err) {
     console.error('Failed to resolve server auth context:', err);

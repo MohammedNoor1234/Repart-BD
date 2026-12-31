@@ -3,6 +3,7 @@ import { requireAuthenticatedUser } from '@/lib/auth/session';
 import { getCustomerLoyaltyData } from '@/lib/loyalty/queries';
 import { getCustomerPreferences } from '@/lib/preferences/queries';
 import { getShippingRules } from '@/lib/orders/queries';
+import { getManualMfsConfig } from '@/lib/payments/manual-mfs';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { CheckoutClient } from '@/components/orders/CheckoutClient';
 
@@ -82,6 +83,7 @@ export default async function CheckoutPage() {
           savedAddresses={savedAddresses}
           shippingRules={shippingRules}
           loyaltyBalance={loyaltyData?.migrationPending ? 0 : (loyaltyData?.account.pointsBalance ?? 0)}
+          manualMfsConfig={getManualMfsConfig()}
         />
       </div>
     </div>

@@ -8,7 +8,7 @@ export function BrandLogo({ inverted = false }: BrandLogoProps) {
   return (
     <Link
       href="/"
-      className="group inline-flex items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A83D42]"
+      className="group inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A83D42]"
     >
       <span
         className={`relative flex h-8 w-8 items-center justify-center rounded-[10px] border transition-transform duration-200 group-hover:scale-[1.04] ${

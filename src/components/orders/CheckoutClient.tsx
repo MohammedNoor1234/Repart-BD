@@ -7,7 +7,9 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
+  Check,
   CheckCircle2,
+  Copy,
   CreditCard,
   Loader2,
   MapPin,
@@ -27,6 +29,7 @@ import {
 } from '@/lib/loyalty/rules';
 import { BD_DIVISIONS } from '@/lib/domain/auth-validation';
 import { calculateDeliveryFeeBdt, formatBdt } from '@/lib/domain/pricing';
+import type { ManualMfsConfig } from '@/lib/payments/manual-mfs';
 import type { PaymentMethod, ShippingRules } from '@/types/domain';
 
 interface CheckoutAddressOption {
@@ -52,6 +55,7 @@ interface Props {
   savedAddresses: CheckoutAddressOption[];
   shippingRules: ShippingRules;
   loyaltyBalance?: number;
+  manualMfsConfig?: ManualMfsConfig;
 }
 
 const INITIAL_STATE: OrderActionState = { status: 'idle' };
@@ -61,6 +65,7 @@ export function CheckoutClient({
   savedAddresses,
   shippingRules,
   loyaltyBalance = 0,
+  manualMfsConfig,
 }: Props) {
   const router = useRouter();
   const { items, clearCart, syncFromLiveCatalog } = useCart();
@@ -89,6 +94,7 @@ export function CheckoutClient({
   const [streetAddress, setStreetAddress] = useState(defaultAddr?.streetAddress || '');
   const [postalCode, setPostalCode] = useState(defaultAddr?.postalCode || '');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash_on_delivery');
+  const [copiedWallet, setCopiedWallet] = useState(false);
   const [checkingLive, setCheckingLive] = useState(false);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<{
@@ -475,24 +481,94 @@ export function CheckoutClient({
             ))}
           </div>
 
-          {needsManualRef && (
-            <div className="mt-4 rounded-2xl border border-[#C65B60]/35 bg-[#F8F6F2] p-4">
-              <label htmlFor="co-ref" className="block text-xs font-medium text-[#171717]">
-                Transaction Reference ID (TrxID) *
-              </label>
-              <input
-                id="co-ref"
-                name="manualReference"
-                required
-                minLength={4}
-                placeholder="Enter real MFS transaction ID for manual staff check..."
-                className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2 font-mono text-xs uppercase text-[#171717]"
-              />
-              {fe.manualReference && (
-                <p className="mt-1 text-[11px] text-[#A83D42]">{fe.manualReference}</p>
-              )}
-            </div>
-          )}
+          {needsManualRef && (() => {
+            const activeWallet =
+              paymentMethod === 'manual_bkash'
+                ? manualMfsConfig?.bkash
+                : paymentMethod === 'manual_nagad'
+                  ? manualMfsConfig?.nagad
+                  : undefined;
+
+            return (
+              <div className="mt-4 space-y-4 rounded-2xl border border-[#C65B60]/35 bg-[#F8F6F2] p-4">
+                {activeWallet && (
+                  activeWallet.configured ? (
+                    <div className="flex flex-col items-start gap-4 rounded-xl border border-[#E8E3DC] bg-white p-4 sm:flex-row sm:items-center">
+                      {activeWallet.qrImageUrl && (
+                        <div className="shrink-0 overflow-hidden rounded-xl border border-[#E8E3DC] bg-white p-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={activeWallet.qrImageUrl}
+                            alt={`${activeWallet.label} QR code for manual payment`}
+                            className="h-44 w-44 max-w-full object-contain"
+                          />
+                        </div>
+                      )}
+                      <div className="min-w-0 space-y-2 text-xs">
+                        <span className="inline-flex rounded-full bg-[#A83D42]/12 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#8E2F34]">
+                          {activeWallet.label} · {activeWallet.accountType}
+                        </span>
+                        <p className="text-[#242323]">
+                          Scan the QR code in your {activeWallet.label} app or send{' '}
+                          <strong className="font-mono text-[#171717]">{formatBdt(totalBdt)}</strong>{' '}
+                          to the wallet below, then enter your real <strong>TrxID</strong>.
+                        </p>
+                        {activeWallet.number && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-lg border border-[#E8E3DC] bg-[#F8F6F2] px-3 py-1.5 font-mono text-sm font-semibold text-[#171717]">
+                              {activeWallet.number}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                                  void navigator.clipboard.writeText(activeWallet.number!).then(() => {
+                                    setCopiedWallet(true);
+                                    setTimeout(() => setCopiedWallet(false), 2000);
+                                  });
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#171717] bg-white px-3 py-1.5 text-[11px] font-medium text-[#171717] transition-colors hover:bg-[#171717] hover:text-white"
+                            >
+                              {copiedWallet ? <Check className="h-3 w-3" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+                              <span>{copiedWallet ? 'Copied' : 'Copy Number'}</span>
+                            </button>
+                          </div>
+                        )}
+                        <p className="text-[10.5px] text-[#77736F]">
+                          Your order remains <strong>Pending (Unpaid)</strong> until RePart BD staff
+                          verify the incoming transaction manually.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-900">
+                      {activeWallet.label} wallet number and QR code are not configured yet. Please
+                      select <strong>Cash on Delivery</strong> or <strong>Hub Pickup</strong>, or
+                      contact support before making any transfer.
+                    </div>
+                  )
+                )}
+
+                <div>
+                  <label htmlFor="co-ref" className="block text-xs font-medium text-[#171717]">
+                    Transaction Reference ID (TrxID) *
+                  </label>
+                  <input
+                    id="co-ref"
+                    name="manualReference"
+                    required
+                    minLength={4}
+                    placeholder="Enter real MFS transaction ID for manual staff check..."
+                    className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2 font-mono text-xs uppercase text-[#171717]"
+                  />
+                  {fe.manualReference && (
+                    <p className="mt-1 text-[11px] text-[#A83D42]">{fe.manualReference}</p>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
 

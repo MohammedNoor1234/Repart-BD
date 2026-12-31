@@ -11,10 +11,12 @@ import {
   Truck,
 } from 'lucide-react';
 import { ConditionBadge } from '@/components/ui/ConditionBadge';
+import { MarketValuePanel } from '@/components/marketplace/MarketValuePanel';
 import { ProductCard } from '@/components/marketplace/ProductCard';
 import { ProductGallery, ProductPurchaseControls } from '@/components/marketplace/ProductDetailActions';
 import { ProductReviewsSection } from '@/components/reviews/ProductReviewsSection';
 import { getServerAuthContext } from '@/lib/auth/session';
+import { getProductMarketValue } from '@/lib/catalog/market-value';
 import { getApprovedProductReviews, getCustomerEligibleReviewOrders } from '@/lib/reviews/queries';
 import { buildProductJsonLd, serializeJsonLd } from '@/lib/seo/json-ld';
 import { getStockAvailability } from '@/lib/catalog/validation';
@@ -55,10 +57,11 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
     notFound();
   }
 
-  const [relatedItems, auth, reviewsSummary] = await Promise.all([
+  const [relatedItems, auth, reviewsSummary, marketValue] = await Promise.all([
     getRelatedCompatibleProducts(product, 4),
     getServerAuthContext(),
     getApprovedProductReviews(product.id),
+    getProductMarketValue(product),
   ]);
   const eligibleReviewOrders =
     auth.userId && !reviewsSummary.migrationPending
@@ -244,6 +247,9 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
             </div>
           </div>
         </div>
+
+        {/* Market Value & Price Exploration (real live listings only) */}
+        <MarketValuePanel summary={marketValue} />
 
         {/* Verified Buyer Reviews (zero fake ratings; moderated) */}
         <ProductReviewsSection

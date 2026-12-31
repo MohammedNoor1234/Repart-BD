@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Settings,
   Smartphone,
+  Store,
   Trash2,
   User,
   Wrench,
@@ -263,8 +264,15 @@ export function DashboardClient({
 
           <div className="flex flex-wrap items-center gap-2">
             <Link
+              href="/seller"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E8E3DC] bg-white px-4 py-2 text-xs font-medium text-[#171717] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
+            >
+              <Store className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Seller Portal</span>
+            </Link>
+            <Link
               href="/sell-electronics"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#8E2F34]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#8E2F34]"
             >
               <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Sell Device</span>
@@ -272,7 +280,7 @@ export function DashboardClient({
             <form action={signOutAction}>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E3DC] bg-white px-4 py-2 text-xs font-medium text-[#242323] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E8E3DC] bg-white px-4 py-2 text-xs font-medium text-[#242323] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Sign Out</span>
@@ -292,11 +300,11 @@ export function DashboardClient({
           </div>
         )}
 
-        {/* Mobile-first functional tab bar */}
+        {/* Clean wrapping pill bar on tablet/desktop; swipeable single row on small phones */}
         <div
           role="tablist"
           aria-label="Dashboard sections"
-          className="mt-6 flex gap-1.5 overflow-x-auto border-b border-[#E8E3DC] pb-2.5"
+          className="mt-6 flex flex-nowrap gap-1.5 overflow-x-auto border-b border-[#E8E3DC] pb-3 sm:flex-wrap sm:overflow-visible"
         >
           {TABS.map((t) => {
             const Icon = t.icon;
@@ -535,7 +543,7 @@ export function DashboardClient({
               </div>
 
               {/* Account Quick Actions */}
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <QuickActionCard
                   title="Sell a Damaged Device"
                   body="Submit hardware faults, photos, and ownership confirmation for a preliminary estimate."
@@ -557,6 +565,13 @@ export function DashboardClient({
                   cta="Request a Part"
                   icon={RotateCcw}
                 />
+                <QuickActionCard
+                  title="Become a Seller"
+                  body="Any customer can apply to list spare parts for verification and track payouts."
+                  href="/seller/apply"
+                  cta="Apply as Seller"
+                  icon={Store}
+                />
               </div>
 
               <CustomerPartnerStatusSummary applications={partnerApplications} />
@@ -568,7 +583,7 @@ export function DashboardClient({
               <div className="rounded-2xl border border-[#E8E3DC] bg-white p-6">
                 <h2 className="font-serif text-2xl text-[#171717]">Profile Details</h2>
                 <p className="mt-1 text-xs text-[#77736F]">
-                  Updates save directly to your RLS-scoped <code className="font-mono">profiles</code> record.
+                  Changes save directly to your account profile.
                 </p>
 
                 <form action={profileAction} className="mt-5 space-y-4">

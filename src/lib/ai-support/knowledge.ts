@@ -199,7 +199,7 @@ export function buildKnowledgeBaseAnswer(
     citations.push({ type: 'order', label: 'Your Orders', href: '/dashboard?tab=orders' });
   }
 
-  if (/ship|deliver|fee|courier|dhaka|outside/i.test(qLower)) {
+  if (/ship|deliver|fee|charge|courier|dhaka|outside/i.test(qLower)) {
     lines.push(`Shipping & delivery: ${knowledge.shippingText}`);
     citations.push({ type: 'shipping', label: 'Shipping Policy', href: '/shipping-policy' });
   }
@@ -218,11 +218,39 @@ export function buildKnowledgeBaseAnswer(
     });
   }
 
-  if (/sell|buyback|quote|inspect|device|laptop|phone/i.test(qLower)) {
+  if (/track|order status|where is my order|my purchase/i.test(qLower)) {
+    if (!knowledge.ownOrderSummary || knowledge.ownOrderSummary.length === 0) {
+      lines.push(
+        'To track an order step by step, sign in and open Dashboard → Orders, or enter your RPO reference code at /track-request.'
+      );
+      citations.push({ type: 'order', label: 'Track Request / Order', href: '/track-request' });
+    }
+  }
+
+  if (/inspect|bench|test(?:ing)?\s+process|grade/i.test(qLower)) {
     lines.push(
-      'Sell electronics: Submit device photos and fault details at /sell-electronics. After hub receipt and technical inspection, you receive a transparent final offer before any payout or recovery occurs.'
+      'Device inspection: Once your device arrives at our Dhaka hub, technicians test each functional module separately from cosmetic condition (Grades A–E). You receive a final post-inspection offer and can accept or reject it before any recovery occurs.'
+    );
+    citations.push({ type: 'policy', label: 'How It Works', href: '/how-it-works' });
+  }
+
+  if (/sell|buyback|quote|broken|old\s+electronics|laptop|phone/i.test(qLower)) {
+    lines.push(
+      'Sell electronics: Submit device details, disclosed faults, and photos at /sell-electronics. Our team sends a preliminary estimate, coordinates Dhaka pickup or courier receipt, performs bench inspection, and sends a final offer for your explicit approval.'
     );
     citations.push({ type: 'policy', label: 'Sell Electronics', href: '/sell-electronics' });
+  }
+
+  if (/purchase|buy\s+(a\s+)?part|spare\s+parts|checkout|how\s+to\s+order/i.test(qLower)) {
+    lines.push(
+      'Purchasing spare parts: Browse /parts or /categories, check the condition grade and compatible models on the product page, add to cart, and complete checkout with Cash on Delivery or available manual MFS verification options.'
+    );
+    citations.push({ type: 'product', label: 'Browse Spare Parts', href: '/parts' });
+  }
+
+  if (/contact|phone|email|address|hub|location|hours|support/i.test(qLower)) {
+    lines.push(`Contact RePart BD: ${knowledge.brandText}`);
+    citations.push({ type: 'policy', label: 'Contact Page', href: '/contact' });
   }
 
   if (knowledge.matchingProducts.length > 0) {

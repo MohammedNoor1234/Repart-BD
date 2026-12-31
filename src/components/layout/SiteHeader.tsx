@@ -71,10 +71,10 @@ export function SiteHeader({
 
       {/* Opaque sticky navigation bar */}
       <div className="glass-nav">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-5 lg:px-6">
+          <div className="flex min-w-0 items-center gap-3 xl:gap-6">
             <BrandLogo />
-            <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
+            <nav aria-label="Main navigation" className="hidden items-center gap-0.5 xl:gap-1 lg:flex">
               {NAV_LINKS.map((item) => {
                 const isActive =
                   item.href === '/'
@@ -85,7 +85,7 @@ export function SiteHeader({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`relative rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+                    className={`relative shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 text-[12px] font-medium transition-colors xl:px-3 xl:text-[13px] ${
                       isActive ? 'text-[#171717]' : 'text-[#77736F] hover:text-[#171717]'
                     }`}
                   >
@@ -103,15 +103,16 @@ export function SiteHeader({
             </nav>
           </div>
 
-          <div className="hidden items-center gap-2 lg:flex">
+          <div className="hidden shrink-0 items-center gap-1.5 xl:gap-2 lg:flex">
             <button
               type="button"
               onClick={openWishlist}
-              className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#171717] transition-colors hover:border-[#A83D42]/45 hover:text-[#A83D42]"
+              className="glass-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium text-[#171717] transition-colors hover:border-[#A83D42]/45 hover:text-[#A83D42] xl:px-3 xl:text-[13px]"
               aria-label={`Open wishlist (${wishlistCount} saved items)`}
+              title="Saved Wishlist"
             >
-              <Heart className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sr-only xl:not-sr-only">Saved</span>
+              <Heart className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="sr-only 2xl:not-sr-only">Saved</span>
               {wishlistCount > 0 && (
                 <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#171717] px-1 font-mono text-[10px] font-semibold text-[#F8F6F2]">
                   {wishlistCount}
@@ -121,11 +122,12 @@ export function SiteHeader({
             <button
               type="button"
               onClick={openDrawer}
-              className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-[#171717] transition-colors hover:border-[#A83D42]/45 hover:text-[#A83D42]"
+              className="glass-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium text-[#171717] transition-colors hover:border-[#A83D42]/45 hover:text-[#A83D42] xl:px-3 xl:text-[13px]"
               aria-label={`Open cart (${totalCount} items)`}
+              title="Shopping Cart"
             >
-              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Cart</span>
+              <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="sr-only xl:not-sr-only">Cart</span>
               {totalCount > 0 && (
                 <span className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#A83D42] px-1 font-mono text-[10px] font-semibold text-white">
                   {totalCount}
@@ -134,14 +136,14 @@ export function SiteHeader({
             </button>
             <Link
               href={dashboardHref}
-              className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-[#171717] transition-colors hover:border-[#171717]/30"
+              className="glass-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12.5px] font-medium text-[#171717] transition-colors hover:border-[#171717]/30 xl:px-3.5 xl:text-[13px]"
             >
-              <User className="h-3.5 w-3.5 text-[#77736F]" aria-hidden="true" />
+              <User className="h-3.5 w-3.5 shrink-0 text-[#77736F]" aria-hidden="true" />
               <span>{isAuthenticated ? 'Dashboard' : 'Sign In'}</span>
             </Link>
             <Link
               href="/sell-electronics"
-              className="inline-flex items-center rounded-full bg-[#A83D42] px-4 py-1.5 text-[13px] font-medium text-white shadow-xs transition-all duration-200 hover:bg-[#8E2F34] hover:shadow-sm"
+              className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[#A83D42] px-3.5 py-1.5 text-[12.5px] font-medium text-white shadow-xs transition-all duration-200 hover:bg-[#8E2F34] hover:shadow-sm xl:px-4 xl:text-[13px]"
             >
               Sell Device
             </Link>

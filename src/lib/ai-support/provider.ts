@@ -92,9 +92,15 @@ function buildSystemPrompt(knowledge: ApprovedSupportKnowledge): string {
   ].join('\n');
 }
 
+export interface SupportConversationTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
 export async function generateSupportReply(params: {
   question: string;
   knowledge: ApprovedSupportKnowledge;
+  history?: SupportConversationTurn[];
 }): Promise<{
   reply: string;
   citations: KnowledgeCitation[];
@@ -113,9 +119,20 @@ export async function generateSupportReply(params: {
   }
 
   const systemPrompt = buildSystemPrompt(params.knowledge);
+  const safeHistory = (params.history ?? []).slice(-8).map((turn) => ({
+    role: turn.role,
+    text: turn.text.trim().slice(0, 600),
+  })).filter((turn) => turn.text.length > 0);
 
   if (geminiKey) {
     const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+    const geminiContents = [
+      ...safeHistory.map((turn) => ({
+        role: turn.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: turn.text }],
+      })),
+      { role: 'user', parts: [{ text: params.question }] },
+    ];
     try {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
@@ -124,7 +141,7 @@ export async function generateSupportReply(params: {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: params.question }] }],
+            contents: geminiContents,
             generationConfig: { temperature: 0.2, maxOutputTokens: 450 },
           }),
           cache: 'no-store',
@@ -183,6 +200,10 @@ export async function generateSupportReply(params: {
           max_tokens: 450,
           messages: [
             { role: 'system', content: systemPrompt },
+            ...safeHistory.map((turn) => ({
+              role: turn.role,
+              content: turn.text,
+            })),
             { role: 'user', content: params.question },
           ],
         }),

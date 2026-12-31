@@ -13,6 +13,7 @@ import {
 import { fieldErrorsFromZod } from '@/lib/server/validation';
 import {
   addressSchema,
+  adminSignInSchema,
   changePasswordSchema,
   forgotPasswordSchema,
   profileUpdateSchema,
@@ -77,8 +78,9 @@ export async function signInAction(
 
 /**
  * Staff/Admin sign-in portal action for /admin/login.
- * Strictly reuses Supabase Auth + server-side user_roles verification.
- * Signs non-staff accounts back out so customers cannot access the admin portal.
+ * Supports verified staff email OR a server-side username alias mapped strictly via
+ * protected env vars (ADMIN_BOOTSTRAP_USERNAME -> ADMIN_BOOTSTRAP_EMAIL).
+ * Never hardcodes credentials and always verifies passwords + RBAC through Supabase Auth.
  */
 export async function adminSignInAction(
   _prevState: AuthActionState,
@@ -91,8 +93,8 @@ export async function adminSignInAction(
     };
   }
 
-  const parsed = signInSchema.safeParse({
-    email: formData.get('email'),
+  const parsed = adminSignInSchema.safeParse({
+    identifier: formData.get('identifier') ?? formData.get('email') ?? '',
     password: formData.get('password'),
   });
 
@@ -104,9 +106,23 @@ export async function adminSignInAction(
     };
   }
 
-  const limit = await enforceRateLimit(RATE_LIMIT_RULES.authLogin, parsed.data.email);
+  const rawIdentifier = parsed.data.identifier.trim();
+  const limit = await enforceRateLimit(RATE_LIMIT_RULES.authLogin, rawIdentifier.toLowerCase());
   if (!limit.allowed) {
     return { status: 'error', message: formatRateLimitError(limit.retryAfterSeconds) };
+  }
+
+  let resolvedEmail = rawIdentifier;
+  if (!rawIdentifier.includes('@')) {
+    const configuredUsername = (process.env.ADMIN_BOOTSTRAP_USERNAME ?? '').trim().toLowerCase();
+    const configuredEmail = (process.env.ADMIN_BOOTSTRAP_EMAIL ?? '').trim();
+    if (!configuredUsername || !configuredEmail || rawIdentifier.toLowerCase() !== configuredUsername) {
+      return {
+        status: 'error',
+        message: 'Invalid username or password.',
+      };
+    }
+    resolvedEmail = configuredEmail;
   }
 
   const nextCandidate = sanitizeNextPath(String(formData.get('next') ?? '/admin'), '/admin');
@@ -115,14 +131,14 @@ export async function adminSignInAction(
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.auth.signInWithPassword({
-    email: parsed.data.email,
+    email: resolvedEmail,
     password: parsed.data.password,
   });
 
   if (error || !data.user) {
     return {
       status: 'error',
-      message: error?.message || 'Invalid email or password.',
+      message: error?.message || 'Invalid username or password.',
     };
   }
 
@@ -143,7 +159,13 @@ export async function adminSignInAction(
   }
 
   revalidatePath('/', 'layout');
-  redirect(nextPath === '/admin/login' ? '/admin' : nextPath);
+  const target =
+    data.user.user_metadata?.must_change_password === true
+      ? '/admin/settings?passwordChangeRequired=1'
+      : nextPath === '/admin/login'
+        ? '/admin'
+        : nextPath;
+  redirect(target);
 }
 
 export async function signUpAction(
@@ -534,6 +556,7 @@ export async function resetPasswordAction(
 
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,
+    data: { must_change_password: false },
   });
 
   if (error) {
@@ -605,6 +628,7 @@ export async function changePasswordAction(
 
   const { error: updateErr } = await supabase.auth.updateUser({
     password: parsed.data.newPassword,
+    data: { must_change_password: false },
   });
 
   if (updateErr) {

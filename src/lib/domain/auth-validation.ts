@@ -17,6 +17,24 @@ export const signInSchema = z.object({
   password: z.string().min(1, 'Password is required.').max(128),
 });
 
+export const adminUsernameRegex = /^[a-zA-Z0-9._-]{3,40}$/;
+
+export const adminSignInSchema = z.object({
+  identifier: z
+    .string()
+    .trim()
+    .min(3, 'Enter your username or staff email.')
+    .max(120, 'Identifier is too long.')
+    .refine(
+      (value) =>
+        value.includes('@')
+          ? z.string().email().safeParse(value).success
+          : adminUsernameRegex.test(value),
+      'Enter a valid staff email or username (3–40 letters, digits, ., _, -).'
+    ),
+  password: z.string().min(1, 'Password is required.').max(128),
+});
+
 export const signUpSchema = z
   .object({
     fullName: z.string().trim().min(2, 'Full name must be at least 2 characters.').max(80),

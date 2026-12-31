@@ -23,10 +23,12 @@ interface ChatTurn {
 const INITIAL_ESCALATION: EscalationActionState = { status: 'idle' };
 
 const QUICK_PROMPTS = [
-  'What are your Dhaka and outside-Dhaka shipping fees?',
-  'How does the electronics buyback inspection process work?',
-  'What is the return and testing warranty policy?',
-  'Check my recent order status',
+  'How can I sell my old electronics?',
+  'How does device inspection work?',
+  'How can I track my order?',
+  'How can I purchase spare parts?',
+  'How does the return process work?',
+  'How can I contact RePartBD?',
 ];
 
 export function SupportAssistantClient({
@@ -81,6 +83,13 @@ export function SupportAssistantClient({
     if (clean.length < 3 || loading) return;
 
     const userTurn: ChatTurn = { id: `u-${Date.now()}`, role: 'user', text: clean };
+    const historyPayload = turns
+      .filter((t) => t.id !== 'welcome')
+      .slice(-8)
+      .map((t) => ({
+        role: t.role,
+        text: t.text.slice(0, 600),
+      }));
     setTurns((prev) => [...prev, userTurn]);
     setInput('');
     setError(null);
@@ -90,7 +99,7 @@ export function SupportAssistantClient({
       const res = await fetch('/api/support/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: clean }),
+        body: JSON.stringify({ message: clean, history: historyPayload }),
       });
       const data = (await res.json()) as {
         reply?: string;

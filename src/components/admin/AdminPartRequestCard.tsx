@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { Loader2, Mail, Phone } from 'lucide-react';
+import { AdminMoveToTrashButton } from '@/components/admin/AdminMoveToTrashButton';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { getToneBadgeClasses } from '@/lib/domain/customer-guidance';
 import { formatBdt } from '@/lib/domain/pricing';
@@ -121,6 +122,14 @@ export function AdminPartRequestCard({ item }: { item: AdminPartRequestRow }) {
           </div>
         </div>
       </form>
+
+      <div className="mt-3">
+        <AdminMoveToTrashButton
+          entityType="part_request"
+          entityId={item.id}
+          label={item.partName}
+        />
+      </div>
     </article>
   );
 }
