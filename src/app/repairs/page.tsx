@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, Lock, ShieldCheck, Wrench } from 'lucide-react';
 import { RepairBookingForm } from '@/components/repairs/RepairBookingForm';
 import { getServerAuthContext } from '@/lib/auth/session';
+import { getCustomerPreferences } from '@/lib/preferences/queries';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +15,9 @@ export const metadata: Metadata = {
 
 export default async function RepairsPage() {
   const auth = await getServerAuthContext();
+  const prefsData = auth.userId
+    ? await getCustomerPreferences(auth.userId, auth.profile?.preferredLocale === 'bn' ? 'bn' : 'en')
+    : null;
 
   return (
     <div className="min-h-[80vh] bg-[#F8F6F2] py-10 sm:py-14">
@@ -48,6 +52,7 @@ export default async function RepairsPage() {
             defaults={{
               name: auth.profile?.fullName ?? '',
               phone: auth.profile?.phone ?? '',
+              serviceMethod: prefsData?.preferences.defaultServiceMethod,
             }}
           />
         ) : (

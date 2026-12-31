@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { requireAuthenticatedUser } from '@/lib/auth/session';
+import { getCustomerLoyaltyData } from '@/lib/loyalty/queries';
+import { getCustomerPreferences } from '@/lib/preferences/queries';
 import { getShippingRules } from '@/lib/orders/queries';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { CheckoutClient } from '@/components/orders/CheckoutClient';
@@ -13,7 +15,13 @@ export const metadata: Metadata = {
 
 export default async function CheckoutPage() {
   const auth = await requireAuthenticatedUser('/checkout');
-  const shippingRules = await getShippingRules();
+  const [shippingRules, loyaltyData, prefsData] = await Promise.all([
+    getShippingRules(),
+    auth.userId ? getCustomerLoyaltyData(auth.userId) : Promise.resolve(null),
+    auth.userId
+      ? getCustomerPreferences(auth.userId, auth.profile?.preferredLocale === 'bn' ? 'bn' : 'en')
+      : Promise.resolve(null),
+  ]);
 
   let savedAddresses: {
     id: string;
@@ -68,9 +76,12 @@ export default async function CheckoutPage() {
             fullName: auth.profile?.fullName ?? '',
             phone: auth.profile?.phone ?? '',
             email: auth.email ?? '',
+            defaultDivision: prefsData?.preferences.defaultDivision,
+            defaultDistrict: prefsData?.preferences.defaultDistrict,
           }}
           savedAddresses={savedAddresses}
           shippingRules={shippingRules}
+          loyaltyBalance={loyaltyData?.migrationPending ? 0 : (loyaltyData?.account.pointsBalance ?? 0)}
         />
       </div>
     </div>

@@ -190,6 +190,8 @@ export const placeOrderSchema = z
       'cash_pickup',
     ]),
     manualReference: z.string().trim().max(80).optional().or(z.literal('')),
+    couponCode: z.string().trim().max(32).optional().or(z.literal('')),
+    loyaltyPointsToRedeem: z.number().int().min(0).max(50000).optional().default(0),
     submissionToken: z.string().uuid().optional().or(z.literal('')),
     policyAccepted: z.literal(true, {
       errorMap: () => ({

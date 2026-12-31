@@ -1,5 +1,11 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
+
+export const metadata: Metadata = {
+  title: 'Access Denied',
+  robots: { index: false, follow: false },
+};
 
 interface UnauthorizedPageProps {
   searchParams: Promise<{ reason?: string }>;

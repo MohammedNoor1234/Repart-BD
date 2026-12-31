@@ -6,6 +6,7 @@ import {
   verifyAndSyncOnlinePayment,
   verifyPaymentWebhookSignature,
 } from '@/lib/payments/service';
+import { isMissingPhase4SchemaError } from '@/lib/preferences/validation';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { isServiceRoleConfigured } from '@/lib/supabase/config';
 
@@ -207,6 +208,20 @@ export async function POST(
       { ok: false, outcome: 'transient_error', message: 'Downstream payment verification failed.' },
       { status: 503 }
     );
+  }
+
+  if (result.outcome === 'verified' && isServiceRoleConfigured()) {
+    try {
+      const adminClient = admin ?? createAdminSupabaseClient();
+      const { error: earnErr } = await adminClient.rpc('earn_order_loyalty_points', {
+        p_order_id: parsed.data.orderId,
+      });
+      if (earnErr && !isMissingPhase4SchemaError(earnErr, 'earn_order_loyalty_points')) {
+        console.error('Webhook loyalty earn RPC failed:', earnErr.message);
+      }
+    } catch (earnThrow) {
+      console.error('Webhook loyalty earn RPC threw:', earnThrow);
+    }
   }
 
   if (admin && claimedEventId) {

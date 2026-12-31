@@ -118,6 +118,10 @@ export interface OrderDetailData {
   deliveryMethod: string;
   deliveryInstructions: string;
   subtotalBdt: number;
+  couponCode: string | null;
+  discountBdt: number;
+  loyaltyPointsRedeemed: number;
+  loyaltyDiscountBdt: number;
   deliveryFeeBdt: number;
   totalBdt: number;
   status: OrderStatus;
@@ -309,6 +313,10 @@ async function fetchOrderDetail(orderId: string): Promise<OrderDetailData | null
     deliveryMethod: order.delivery_method,
     deliveryInstructions: order.delivery_instructions ?? '',
     subtotalBdt: Number(order.subtotal_bdt),
+    couponCode: order.coupon_code ? String(order.coupon_code) : null,
+    discountBdt: Number(order.discount_bdt ?? 0),
+    loyaltyPointsRedeemed: Number(order.loyalty_points_redeemed ?? 0),
+    loyaltyDiscountBdt: Number(order.loyalty_discount_bdt ?? 0),
     deliveryFeeBdt: Number(order.delivery_fee_bdt),
     totalBdt: Number(order.total_bdt),
     status: order.status as OrderStatus,

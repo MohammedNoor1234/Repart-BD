@@ -24,6 +24,11 @@ export const RATE_LIMIT_RULES = {
   authResendConfirmation: { id: 'auth_resend', limit: 3, windowSeconds: 900 },
   paymentInitiate: { id: 'payment_initiate', limit: 10, windowSeconds: 600 },
   aiSupportChat: { id: 'ai_support_chat', limit: 15, windowSeconds: 600 },
+  reviewSubmit: { id: 'review_submit', limit: 5, windowSeconds: 600 },
+  couponPreview: { id: 'coupon_preview', limit: 20, windowSeconds: 300 },
+  disputeSubmit: { id: 'dispute_submit', limit: 5, windowSeconds: 600 },
+  wishlistSync: { id: 'wishlist_sync', limit: 30, windowSeconds: 300 },
+  preferencesUpdate: { id: 'preferences_update', limit: 15, windowSeconds: 300 },
 } as const satisfies Record<string, RateLimitRule>;
 
 interface MemoryBucket {

@@ -12,7 +12,8 @@ import type { ProductSummary } from '@/types/domain';
 import { useWishlist } from './WishlistProvider';
 
 export function WishlistDrawer() {
-  const { slugs, count, isOpen, closeDrawer, removeItem, clearWishlist } = useWishlist();
+  const { slugs, count, isOpen, isAccountSynced, closeDrawer, removeItem, clearWishlist } =
+    useWishlist();
   const { addItem } = useCart();
   const [products, setProducts] = useState<ProductSummary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -112,13 +113,14 @@ export function WishlistDrawer() {
               </button>
             </div>
 
-            {/* Required honest account-sync disclaimer */}
+            {/* Honest sync status indicator */}
             <div className="border-b border-[#E8E3DC] bg-white/80 px-6 py-3">
               <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[#77736F]">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A83D42]" aria-hidden="true" />
                 <span>
-                  Your wishlist is saved on this browser only. It is not synced to your account or
-                  other devices.
+                  {isAccountSynced
+                    ? 'Synced to your RePart BD account across your signed-in devices.'
+                    : 'Your wishlist is saved on this browser only. Sign in after account sync is enabled to access items across devices.'}
                 </span>
               </p>
             </div>

@@ -60,6 +60,7 @@ function makeLedgerClient(opts: {
   };
 
   const client = {
+    rpc: vi.fn().mockResolvedValue({ data: 0, error: null }),
     from: () => ({
       insert: (payload: Record<string, unknown>) => {
         calls.inserted.push(payload);

@@ -277,6 +277,21 @@ export function CustomerOrderDetailClient({
             <span className="text-[#77736F]">Subtotal</span>
             <span className="font-mono">{formatBdt(order.subtotalBdt)}</span>
           </div>
+          {order.discountBdt > 0 && (
+            <div className="flex justify-between text-[#2F4430]">
+              <span>Promo Discount{order.couponCode ? ` (${order.couponCode})` : ''}</span>
+              <span className="font-mono">−{formatBdt(order.discountBdt)}</span>
+            </div>
+          )}
+          {order.loyaltyDiscountBdt > 0 && (
+            <div className="flex justify-between text-[#2F4430]">
+              <span>
+                Loyalty Redemption
+                {order.loyaltyPointsRedeemed > 0 ? ` (${order.loyaltyPointsRedeemed} pts)` : ''}
+              </span>
+              <span className="font-mono">−{formatBdt(order.loyaltyDiscountBdt)}</span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span className="text-[#77736F]">Delivery Fee</span>
             <span className="font-mono">

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { requireAuthenticatedUser } from '@/lib/auth/session';
 import { getCustomerOrderById } from '@/lib/orders/queries';
+import { CustomerDisputeForm } from '@/components/disputes/CustomerDisputeForm';
 import { CustomerOrderDetailClient } from '@/components/orders/CustomerOrderDetailClient';
 import { getPaymentGatewayStatuses } from '@/lib/payments/service';
 
@@ -49,6 +50,12 @@ export default async function CustomerOrderDetailPage({ params, searchParams }: 
           justPlaced={qs.placed === '1'}
           gatewayStatuses={getPaymentGatewayStatuses()}
           paymentCallback={qs.payment}
+        />
+
+        <CustomerDisputeForm
+          entityType="order"
+          entityId={order.id}
+          referenceLabel={order.orderNumber}
         />
       </div>
     </div>

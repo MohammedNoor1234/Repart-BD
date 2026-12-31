@@ -260,12 +260,12 @@ export function SupportAssistantClient({
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about shipping, warranty, spare parts, buybacks, or orders..."
             aria-label="Ask the support assistant"
-            className="flex-1 rounded-full border border-[#E8E3DC] bg-[#F8F6F2]/50 px-4 py-2.5 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
+            className="min-w-0 flex-1 rounded-full border border-[#E8E3DC] bg-[#F8F6F2]/50 px-3.5 py-2.5 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none sm:px-4"
           />
           <button
             type="submit"
             disabled={loading || input.trim().length < 3}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#171717] px-5 py-2.5 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42] disabled:opacity-45"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#171717] px-4 py-2.5 text-xs font-medium text-[#F8F6F2] hover:bg-[#A83D42] disabled:opacity-45 sm:px-5"
           >
             <Send className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Ask</span>

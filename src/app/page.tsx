@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -6,8 +7,12 @@ import {
   HardDrive,
   Laptop,
   Leaf,
+  PackageSearch,
+  Search,
   ShieldAlert,
   ShieldCheck,
+  Store,
+  Truck,
   Wrench,
 } from 'lucide-react';
 import { ExplodedDeviceHero } from '@/components/home/ExplodedDeviceHero';
@@ -28,6 +33,13 @@ import { CONDITION_GRADES } from '@/lib/domain/grades';
 import type { ConditionGrade } from '@/types/domain';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'RePart BD — Buy Graded Spare Parts, Sell Electronics & Book Repairs',
+  description:
+    'Bangladesh circular hardware platform. Explore bench-graded spare parts, sell faulty electronics with explicit offer approval, book repairs, and track orders nationwide.',
+  alternates: { canonical: '/' },
+};
 
 const HOW_IT_WORKS_SIX_STEPS = [
   {
@@ -127,6 +139,29 @@ export default async function HomePage() {
                 {brand.supportingMessage}
               </p>
 
+              {/* Quick parts search for immediate discovery */}
+              <form
+                action="/parts"
+                method="GET"
+                role="search"
+                className="flex max-w-md items-center gap-2 rounded-full border border-[#E8E3DC] bg-white p-1.5 shadow-2xs focus-within:border-[#A83D42]"
+              >
+                <Search className="ml-2.5 h-4 w-4 shrink-0 text-[#77736F]" aria-hidden="true" />
+                <input
+                  type="search"
+                  name="q"
+                  placeholder="Search Dell display, RAM, battery, SKU..."
+                  aria-label="Search spare parts"
+                  className="min-w-0 flex-1 bg-transparent py-1.5 text-xs text-[#171717] placeholder:text-[#77736F] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="shrink-0 rounded-full bg-[#171717] px-4 py-1.5 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42]"
+                >
+                  Search
+                </button>
+              </form>
+
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <MagneticWrap>
                   <Link
@@ -145,6 +180,25 @@ export default async function HomePage() {
                     <span>Sell Your Electronics</span>
                   </Link>
                 </MagneticWrap>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#E8E3DC] pt-4 text-[11px] font-medium text-[#242323]">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#849B83]" aria-hidden="true" />
+                  Graded A–E with test notes
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Truck className="h-3.5 w-3.5 text-[#A83D42]" aria-hidden="true" />
+                  Dhaka &amp; BD courier
+                </span>
+                <Link href="/repairs" className="inline-flex items-center gap-1 text-[#A83D42] hover:underline">
+                  <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                  Book a Repair
+                </Link>
+                <Link href="/seller/apply" className="inline-flex items-center gap-1 text-[#171717] hover:text-[#A83D42] hover:underline">
+                  <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                  Sell Spare Parts
+                </Link>
               </div>
 
               <nav
@@ -185,7 +239,7 @@ export default async function HomePage() {
           <ScrollReveal className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
-                {isSample ? 'Curated Preview · Sample Data' : 'Curated Inventory · Live DB'}
+                {isSample ? 'Curated Preview · Sample Data' : 'Curated Inventory · Verified Stock'}
               </span>
               <h2 className="mt-2 font-serif text-4xl tracking-[-0.02em] text-[#171717] sm:text-5xl">
                 Featured <span className="italic">spare parts</span>
@@ -225,6 +279,70 @@ export default async function HomePage() {
               ))}
             </StaggerContainer>
           )}
+        </div>
+      </section>
+
+      {/* 2B. SERVICES & JOURNEYS DISCOVERY STRIP */}
+      <section aria-label="Platform services" className="border-b border-[#E8E3DC] bg-[#F8F6F2]">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                href: '/repairs',
+                icon: Wrench,
+                eyebrow: 'Hardware Lab',
+                title: 'Book a Repair',
+                body: 'Log phone, laptop, or monitor faults and track technician updates with an RPR reference.',
+              },
+              {
+                href: '/request-part',
+                icon: PackageSearch,
+                eyebrow: 'Sourcing',
+                title: 'Request a Part',
+                body: 'Can’t find a display, board, or charger? Ask our Dhaka lab to check incoming inventory.',
+              },
+              {
+                href: '/seller/apply',
+                icon: Store,
+                eyebrow: 'Marketplace',
+                title: 'Become a Seller',
+                body: 'Submit spare-part listings for admin verification and track transparent payout ledgers.',
+              },
+              {
+                href: '/partners',
+                icon: Laptop,
+                eyebrow: 'B2B Network',
+                title: 'Repair Shop Partners',
+                body: 'Apply as a Bangladeshi repair shop for verified OEM components and donor lots.',
+              },
+            ].map((card) => {
+              const Icon = card.icon;
+              return (
+                <Link
+                  key={card.href}
+                  href={card.href}
+                  className="group flex flex-col justify-between rounded-2xl border border-[#E8E3DC] bg-white p-5 transition-colors hover:border-[#A83D42]/45"
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.09em] text-[#77736F]">
+                        {card.eyebrow}
+                      </span>
+                      <Icon className="h-4 w-4 text-[#A83D42]" aria-hidden="true" />
+                    </div>
+                    <h3 className="mt-2.5 text-sm font-semibold text-[#171717] group-hover:text-[#A83D42]">
+                      {card.title}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[#77736F]">{card.body}</p>
+                  </div>
+                  <span className="mt-3.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#171717] group-hover:text-[#A83D42]">
+                    <span>Open</span>
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -501,7 +619,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* FAQ (Preserves live DB FAQs cleanly) */}
+      {/* FAQ */}
       <section className="border-b border-[#E8E3DC] bg-[#F8F6F2]">
         <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
           <ScrollReveal className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">

@@ -184,6 +184,21 @@ export default async function OrderInvoicePage({ params }: Props) {
                   <dt>Subtotal</dt>
                   <dd className="font-mono text-[#171717]">{formatBdt(order.subtotalBdt)}</dd>
                 </div>
+                {order.discountBdt > 0 && (
+                  <div className="flex justify-between text-[#2F4430]">
+                    <dt>Promo{order.couponCode ? ` (${order.couponCode})` : ''}</dt>
+                    <dd className="font-mono">−{formatBdt(order.discountBdt)}</dd>
+                  </div>
+                )}
+                {order.loyaltyDiscountBdt > 0 && (
+                  <div className="flex justify-between text-[#2F4430]">
+                    <dt>
+                      Loyalty
+                      {order.loyaltyPointsRedeemed > 0 ? ` (${order.loyaltyPointsRedeemed} pts)` : ''}
+                    </dt>
+                    <dd className="font-mono">−{formatBdt(order.loyaltyDiscountBdt)}</dd>
+                  </div>
+                )}
                 <div className="flex justify-between text-[#77736F]">
                   <dt>Delivery Charges</dt>
                   <dd className="font-mono text-[#171717]">{formatBdt(order.deliveryFeeBdt)}</dd>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Calendar, Clock, Wrench } from 'lucide-react';
+import { CustomerDisputeForm } from '@/components/disputes/CustomerDisputeForm';
 import { CustomerRepairCancelButton } from '@/components/repairs/CustomerRepairCancelButton';
 import { requireAuthenticatedUser } from '@/lib/auth/session';
 import { getToneBadgeClasses } from '@/lib/domain/customer-guidance';
@@ -217,6 +218,12 @@ export default async function CustomerRepairDetailPage({ params }: Props) {
         </section>
 
         {canCancel && <CustomerRepairCancelButton repairId={booking.id} />}
+
+        <CustomerDisputeForm
+          entityType="repair_job"
+          entityId={booking.id}
+          referenceLabel={booking.referenceCode}
+        />
       </div>
     </div>
   );

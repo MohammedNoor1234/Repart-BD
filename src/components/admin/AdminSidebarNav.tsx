@@ -12,9 +12,12 @@ import {
   Package,
   PackageSearch,
   RotateCcw,
+  ShieldAlert,
   ShoppingCart,
   Smartphone,
+  Star,
   Store,
+  Tag,
   Warehouse,
   Wrench,
 } from 'lucide-react';
@@ -37,6 +40,9 @@ const ADMIN_NAV = [
   { key: 'inventory', label: 'Inventory', href: '/admin/inventory', icon: Warehouse, status: 'Live' },
   { key: 'orders', label: 'Orders', href: '/admin/orders', icon: ShoppingCart, status: 'Live' },
   { key: 'refunds', label: 'Refunds', href: '/admin/refunds', icon: RotateCcw, status: 'Live' },
+  { key: 'disputes', label: 'Disputes', href: '/admin/disputes', icon: ShieldAlert, status: 'Live' },
+  { key: 'reviews', label: 'Reviews', href: '/admin/reviews', icon: Star, status: 'Live' },
+  { key: 'coupons', label: 'Coupons', href: '/admin/coupons', icon: Tag, status: 'Live' },
   { key: 'messages', label: 'Messages', href: '/admin/messages', icon: Mail, status: 'Live' },
   {
     key: 'part-requests',

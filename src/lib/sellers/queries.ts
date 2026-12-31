@@ -53,6 +53,14 @@ export interface SellerPayoutRow {
   createdAt: string;
 }
 
+export interface SellerSalesPerformance {
+  totalUnitsSold: number;
+  grossMerchandiseBdt: number;
+  deliveredUnits: number;
+  pendingUnits: number;
+  cancelledUnits: number;
+}
+
 export interface SellerDashboardData {
   configured: boolean;
   migrationPending: boolean;
@@ -61,6 +69,7 @@ export interface SellerDashboardData {
   products: SellerProductRow[];
   payouts: SellerPayoutRow[];
   payoutSummary: PayoutSummary;
+  salesPerformance: SellerSalesPerformance;
   categories: { id: string; name: string }[];
 }
 
@@ -69,6 +78,13 @@ export async function getCustomerSellerDashboard(
 ): Promise<SellerDashboardData> {
   noStore();
   const emptySummary = summarizeSellerPayouts([]);
+  const emptySales: SellerSalesPerformance = {
+    totalUnitsSold: 0,
+    grossMerchandiseBdt: 0,
+    deliveredUnits: 0,
+    pendingUnits: 0,
+    cancelledUnits: 0,
+  };
   if (!isSupabaseConfigured()) {
     return {
       configured: false,
@@ -78,6 +94,7 @@ export async function getCustomerSellerDashboard(
       products: [],
       payouts: [],
       payoutSummary: emptySummary,
+      salesPerformance: emptySales,
       categories: [],
     };
   }
@@ -101,6 +118,7 @@ export async function getCustomerSellerDashboard(
       products: [],
       payouts: [],
       payoutSummary: emptySummary,
+      salesPerformance: emptySales,
       categories: [],
     };
   }
@@ -120,6 +138,7 @@ export async function getCustomerSellerDashboard(
       products: [],
       payouts: [],
       payoutSummary: emptySummary,
+      salesPerformance: emptySales,
       categories: (cats ?? []).map((c) => ({ id: String(c.id), name: String(c.name) })),
     };
   }
@@ -169,6 +188,38 @@ export async function getCustomerSellerDashboard(
     createdAt: String(p.created_at ?? ''),
   }));
 
+  const sellerProductIds = (prodRes.data ?? []).map((p) => String(p.id));
+  const salesPerformance: SellerSalesPerformance = { ...emptySales };
+
+  // Aggregate PII-free seller sales strictly for this verified seller's own product IDs.
+  if (sellerProductIds.length > 0 && isServiceRoleConfigured()) {
+    const admin = createAdminSupabaseClient();
+    const { data: itemsData } = await admin
+      .from('order_items')
+      .select('quantity, line_total_bdt, orders!inner(status)')
+      .in('product_id', sellerProductIds)
+      .limit(1000);
+
+    for (const row of itemsData ?? []) {
+      const ord = Array.isArray(row.orders) ? row.orders[0] : row.orders;
+      const ordStatus = String(ord?.status ?? '');
+      const qty = Number(row.quantity ?? 0);
+      const lineTotal = Number(row.line_total_bdt ?? 0);
+      if (ordStatus === 'cancelled' || ordStatus === 'refunded') {
+        salesPerformance.cancelledUnits += qty;
+        continue;
+      }
+      salesPerformance.totalUnitsSold += qty;
+      salesPerformance.grossMerchandiseBdt =
+        Math.round((salesPerformance.grossMerchandiseBdt + lineTotal) * 100) / 100;
+      if (ordStatus === 'delivered') {
+        salesPerformance.deliveredUnits += qty;
+      } else {
+        salesPerformance.pendingUnits += qty;
+      }
+    }
+  }
+
   return {
     configured: true,
     migrationPending: false,
@@ -189,6 +240,7 @@ export async function getCustomerSellerDashboard(
     })),
     payouts,
     payoutSummary: summarizeSellerPayouts(payouts),
+    salesPerformance,
     categories: (cats ?? []).map((c) => ({ id: String(c.id), name: String(c.name) })),
   };
 }

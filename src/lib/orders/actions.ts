@@ -6,7 +6,23 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { getServerAuthContext } from '@/lib/auth/session';
 import { getVerifiedStaffContext } from '@/lib/auth/staff';
+import { isMissingPhase4SchemaError } from '@/lib/preferences/validation';
 import { writeAuditLog } from '@/lib/server/audit';
+
+async function callOptionalPhase4Rpc(
+  admin: ReturnType<typeof createAdminSupabaseClient>,
+  fnName: 'earn_order_loyalty_points' | 'reverse_order_benefits_atomic',
+  args: Record<string, unknown>
+): Promise<void> {
+  try {
+    const { error } = await admin.rpc(fnName, args);
+    if (error && !isMissingPhase4SchemaError(error, fnName)) {
+      console.error(`Phase 4 RPC ${fnName} failed:`, error.message);
+    }
+  } catch (err) {
+    console.error(`Phase 4 RPC ${fnName} threw:`, err);
+  }
+}
 import { writeUserNotification } from '@/lib/server/notifications';
 import { fieldErrorsFromZod } from '@/lib/server/validation';
 import { canTransitionOrderStatus, canTransitionShipmentStatus } from '@/lib/domain/status';
@@ -131,6 +147,8 @@ export async function placeOrderAction(
     deliveryInstructions: String(formData.get('deliveryInstructions') ?? ''),
     paymentMethod: formData.get('paymentMethod'),
     manualReference: String(formData.get('manualReference') ?? ''),
+    couponCode: String(formData.get('couponCode') ?? ''),
+    loyaltyPointsToRedeem: Number(formData.get('loyaltyPointsToRedeem') ?? 0) || 0,
     submissionToken: String(formData.get('submissionToken') ?? ''),
     policyAccepted: formData.get('policyAccepted') === 'on',
     items: parsedItems,
@@ -187,6 +205,10 @@ export async function placeOrderAction(
   let attemptedOrderNumber = '';
   let lastError: string | null = null;
 
+  const cleanCoupon = (d.couponCode ?? '').trim().toUpperCase();
+  const redeemPoints = Math.max(0, Math.floor(d.loyaltyPointsToRedeem ?? 0));
+  const usesBenefits = Boolean(cleanCoupon) || redeemPoints > 0;
+
   for (let attempt = 0; attempt < 2; attempt++) {
     attemptedOrderNumber = generateOrderNumber();
     const baseArgs = {
@@ -206,18 +228,41 @@ export async function placeOrderAction(
           : null,
     };
 
-    let { data, error } = d.submissionToken
-      ? await supabase.rpc('create_order_atomic', {
-          ...baseArgs,
-          p_idempotency_key: d.submissionToken,
-        })
-      : await supabase.rpc('create_order_atomic', baseArgs);
+    let data: unknown = null;
+    let error: { message: string } | null = null;
 
-    // Gracefully fall back to 11-arg overload when draft migration 0012 has not been applied yet.
-    if (error && d.submissionToken && /p_idempotency_key|could not find the function/i.test(error.message)) {
-      const fallback = await supabase.rpc('create_order_atomic', baseArgs);
-      data = fallback.data;
-      error = fallback.error;
+    if (usesBenefits) {
+      const benefitRes = await supabase.rpc('create_order_with_benefits_atomic', {
+        ...baseArgs,
+        p_idempotency_key: d.submissionToken || null,
+        p_coupon_code: cleanCoupon || null,
+        p_loyalty_points: redeemPoints,
+      });
+      data = benefitRes.data;
+      error = benefitRes.error;
+      if (error && /create_order_with_benefits_atomic|could not find the function/i.test(error.message)) {
+        return {
+          status: 'error',
+          message:
+            'Promo codes and loyalty points require applying draft migration 0014 first. Remove the promo/points to place a standard order.',
+        };
+      }
+    } else {
+      const stdRes = d.submissionToken
+        ? await supabase.rpc('create_order_atomic', {
+            ...baseArgs,
+            p_idempotency_key: d.submissionToken,
+          })
+        : await supabase.rpc('create_order_atomic', baseArgs);
+      data = stdRes.data;
+      error = stdRes.error;
+
+      // Gracefully fall back to 11-arg overload when draft migration 0012 has not been applied yet.
+      if (error && d.submissionToken && /p_idempotency_key|could not find the function/i.test(error.message)) {
+        const fallback = await supabase.rpc('create_order_atomic', baseArgs);
+        data = fallback.data;
+        error = fallback.error;
+      }
     }
 
     if (!error && data) {
@@ -330,6 +375,14 @@ export async function cancelOrderAction(
     };
   }
 
+  if (isServiceRoleConfigured()) {
+    const admin = createAdminSupabaseClient();
+    await callOptionalPhase4Rpc(admin, 'reverse_order_benefits_atomic', {
+      p_order_id: parsed.data.orderId,
+      p_reason: parsed.data.reason,
+    });
+  }
+
   await notifyAndAudit({
     actorId: auth.userId,
     auditAction: 'order_cancelled',
@@ -379,6 +432,14 @@ export async function updateOrderStatusAction(
     });
     if (error) return { status: 'error', message: error.message };
 
+    if (isServiceRoleConfigured()) {
+      const admin = createAdminSupabaseClient();
+      await callOptionalPhase4Rpc(admin, 'reverse_order_benefits_atomic', {
+        p_order_id: order.id,
+        p_reason: parsed.data.note || 'Cancelled by staff',
+      });
+    }
+
     await notifyAndAudit({
       actorId: auth.userId,
       auditAction: 'order_cancelled_by_staff',
@@ -418,6 +479,9 @@ export async function updateOrderStatusAction(
       note: parsed.data.note || `Updated to ${parsed.data.toStatus} by staff.`,
       changed_by: auth.userId,
     });
+    if (parsed.data.toStatus === 'delivered') {
+      await callOptionalPhase4Rpc(admin, 'earn_order_loyalty_points', { p_order_id: order.id });
+    }
   }
 
   await notifyAndAudit({
@@ -535,6 +599,13 @@ export async function updatePaymentStatusAction(
           : null
       : null;
 
+  if (parsed.data.status === 'paid' && isServiceRoleConfigured()) {
+    const admin = createAdminSupabaseClient();
+    await callOptionalPhase4Rpc(admin, 'earn_order_loyalty_points', {
+      p_order_id: parsed.data.orderId,
+    });
+  }
+
   await notifyAndAudit({
     actorId: auth.userId,
     auditAction: 'payment_status_updated',
@@ -624,6 +695,27 @@ export async function updateShipmentAction(
   if (error) return { status: 'error', message: error.message };
   if (!updatedShipment) {
     return { status: 'error', message: 'Shipment record not found for this order.' };
+  }
+
+  if (isServiceRoleConfigured() && (existing.status !== parsed.data.status || parsed.data.notes?.trim())) {
+    try {
+      const admin = createAdminSupabaseClient();
+      await admin.from('shipment_events').insert({
+        shipment_id: existing.id,
+        order_id: parsed.data.orderId,
+        from_status: existing.status,
+        to_status: parsed.data.status,
+        courier_name: parsed.data.courierName ?? '',
+        tracking_number: parsed.data.trackingNumber ?? '',
+        note:
+          parsed.data.notes?.trim() ||
+          `Shipment status updated to ${parsed.data.status.replace(/_/g, ' ')}.`,
+        is_customer_visible: true,
+        recorded_by: auth.userId,
+      });
+    } catch (evErr) {
+      console.error('Shipment event insert failed:', evErr);
+    }
   }
 
   const statusChanged = existing.status !== parsed.data.status;
@@ -872,6 +964,28 @@ export async function decideRefundAction(
     .update(updates)
     .eq('id', refund.id);
   if (error) return { status: 'error', message: error.message };
+
+  // Reverse coupon & loyalty benefits only when cumulative refunded amount covers the full
+  // verified paid balance (prevents partial refunds from wiping full-order discounts/points).
+  if (parsed.data.status === 'refunded' && isServiceRoleConfigured()) {
+    const priorRefundedPaisa = (order?.refunds ?? [])
+      .filter((r) => r.id !== refund.id && r.status === 'refunded')
+      .reduce(
+        (sum, r) => sum + Math.round(Number(r.approved_amount_bdt ?? r.requested_amount_bdt ?? 0) * 100),
+        0
+      );
+    const currentRefundPaisa = Math.round(
+      Number(parsed.data.approvedAmountBdt ?? refund.requested_amount_bdt ?? 0) * 100
+    );
+    const paidPaisa = Math.round(paidTotalBdt * 100);
+    if (paidPaisa > 0 && priorRefundedPaisa + currentRefundPaisa >= paidPaisa - 1) {
+      const admin = createAdminSupabaseClient();
+      await callOptionalPhase4Rpc(admin, 'reverse_order_benefits_atomic', {
+        p_order_id: refund.order_id,
+        p_reason: 'Full order refund completed',
+      });
+    }
+  }
 
   await notifyAndAudit({
     actorId: auth.userId,

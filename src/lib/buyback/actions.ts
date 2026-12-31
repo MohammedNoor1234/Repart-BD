@@ -760,14 +760,23 @@ export async function recordDeviceReceiptAction(
 
   const transitionedToReceived = canTransitionBuybackStatus(req.status as BuybackStatus, 'received');
   if (transitionedToReceived) {
-    await supabase.from('buyback_requests').update({ status: 'received' }).eq('id', req.id);
-    await supabase.from('buyback_status_history').insert({
+    const { error: statusErr } = await supabase
+      .from('buyback_requests')
+      .update({ status: 'received' })
+      .eq('id', req.id);
+    if (statusErr) {
+      console.error('Buyback status update to received failed:', statusErr.message);
+    }
+    const { error: histErr } = await supabase.from('buyback_status_history').insert({
       buyback_request_id: req.id,
       from_status: req.status,
       to_status: 'received',
       note: `Device received at Dhaka hub (${parsed.data.packageCondition}).`,
       changed_by: staff.userId,
     });
+    if (histErr) {
+      console.error('Buyback status history insert (received) failed:', histErr.message);
+    }
     await notifyCustomer({
       userId: req.user_id,
       title: `Device received (${req.reference_code})`,
@@ -857,14 +866,23 @@ export async function saveDeviceInspectionAction(
     'inspecting'
   );
   if (transitionedToInspecting) {
-    await supabase.from('buyback_requests').update({ status: 'inspecting' }).eq('id', req.id);
-    await supabase.from('buyback_status_history').insert({
+    const { error: statusErr } = await supabase
+      .from('buyback_requests')
+      .update({ status: 'inspecting' })
+      .eq('id', req.id);
+    if (statusErr) {
+      console.error('Buyback status update to inspecting failed:', statusErr.message);
+    }
+    const { error: histErr } = await supabase.from('buyback_status_history').insert({
       buyback_request_id: req.id,
       from_status: req.status,
       to_status: 'inspecting',
       note: 'Technical inspection logged by staff.',
       changed_by: staff.userId,
     });
+    if (histErr) {
+      console.error('Buyback status history insert (inspecting) failed:', histErr.message);
+    }
   }
 
   // Strictly omit restrictedDeviceIdentifier (IMEI/serial) and private notes from audit metadata
@@ -960,14 +978,23 @@ export async function createQuotationAction(
   });
   if (qErr) return { status: 'error', message: qErr.message };
 
-  await supabase.from('buyback_requests').update({ status: targetStatus }).eq('id', req.id);
-  await supabase.from('buyback_status_history').insert({
+  const { error: qStatusErr } = await supabase
+    .from('buyback_requests')
+    .update({ status: targetStatus })
+    .eq('id', req.id);
+  if (qStatusErr) {
+    return { status: 'error', message: qStatusErr.message };
+  }
+  const { error: qHistErr } = await supabase.from('buyback_status_history').insert({
     buyback_request_id: req.id,
     from_status: req.status,
     to_status: targetStatus,
     note: `${isRevision ? 'Revised ' : ''}${parsed.data.stage === 'initial' ? 'initial estimate' : 'final offer'} of BDT ${parsed.data.offeredAmountBdt} sent to customer.`,
     changed_by: staff.userId,
   });
+  if (qHistErr) {
+    console.error('Buyback status history insert (quotation) failed:', qHistErr.message);
+  }
 
   await writeAuditLog({
     actorId: staff.userId,
@@ -1049,14 +1076,23 @@ export async function createRecoveryRecordAction(
 
   const transitionedToRecovered = req.status === 'paid';
   if (transitionedToRecovered) {
-    await supabase.from('buyback_requests').update({ status: 'recovered' }).eq('id', req.id);
-    await supabase.from('buyback_status_history').insert({
+    const { error: recStatusErr } = await supabase
+      .from('buyback_requests')
+      .update({ status: 'recovered' })
+      .eq('id', req.id);
+    if (recStatusErr) {
+      console.error('Buyback status update to recovered failed:', recStatusErr.message);
+    }
+    const { error: recHistErr } = await supabase.from('buyback_status_history').insert({
       buyback_request_id: req.id,
       from_status: 'paid',
       to_status: 'recovered',
       note: 'Purchase verified; recovery batch opened.',
       changed_by: staff.userId,
     });
+    if (recHistErr) {
+      console.error('Buyback status history insert (recovered) failed:', recHistErr.message);
+    }
   }
 
   await writeAuditLog({

@@ -45,6 +45,12 @@ describe('Phase 8: payment & shipment customer notifications', () => {
     });
     mocks.writeAuditLog.mockResolvedValue(undefined);
     mocks.writeUserNotification.mockResolvedValue(undefined);
+    mocks.createAdminSupabaseClient.mockReturnValue({
+      from: () => ({
+        insert: vi.fn().mockResolvedValue({ error: null }),
+      }),
+      rpc: vi.fn().mockResolvedValue({ data: 0, error: null }),
+    });
   });
 
   it('notifies customer when payment transitions to paid and omits raw ref from audit log', async () => {

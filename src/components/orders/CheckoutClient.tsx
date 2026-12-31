@@ -20,6 +20,11 @@ import {
   revalidateCartAction,
   type OrderActionState,
 } from '@/lib/orders/actions';
+import { previewCouponAction } from '@/lib/coupons/actions';
+import {
+  calculateMaxRedeemablePoints,
+  LOYALTY_MIN_REDEEM_POINTS,
+} from '@/lib/loyalty/rules';
 import { BD_DIVISIONS } from '@/lib/domain/auth-validation';
 import { calculateDeliveryFeeBdt, formatBdt } from '@/lib/domain/pricing';
 import type { PaymentMethod, ShippingRules } from '@/types/domain';
@@ -37,9 +42,16 @@ interface CheckoutAddressOption {
 }
 
 interface Props {
-  profileDefaults: { fullName: string; phone: string; email: string };
+  profileDefaults: {
+    fullName: string;
+    phone: string;
+    email: string;
+    defaultDivision?: string;
+    defaultDistrict?: string;
+  };
   savedAddresses: CheckoutAddressOption[];
   shippingRules: ShippingRules;
+  loyaltyBalance?: number;
 }
 
 const INITIAL_STATE: OrderActionState = { status: 'idle' };
@@ -48,6 +60,7 @@ export function CheckoutClient({
   profileDefaults,
   savedAddresses,
   shippingRules,
+  loyaltyBalance = 0,
 }: Props) {
   const router = useRouter();
   const { items, clearCart, syncFromLiveCatalog } = useCart();
@@ -66,13 +79,26 @@ export function CheckoutClient({
     defaultAddr?.phone || profileDefaults.phone
   );
   const [customerEmail, setCustomerEmail] = useState(profileDefaults.email);
-  const [division, setDivision] = useState(defaultAddr?.division || 'Dhaka');
-  const [district, setDistrict] = useState(defaultAddr?.district || 'Dhaka');
+  const [division, setDivision] = useState(
+    defaultAddr?.division || profileDefaults.defaultDivision || 'Dhaka'
+  );
+  const [district, setDistrict] = useState(
+    defaultAddr?.district || profileDefaults.defaultDistrict || 'Dhaka'
+  );
   const [area, setArea] = useState(defaultAddr?.area || '');
   const [streetAddress, setStreetAddress] = useState(defaultAddr?.streetAddress || '');
   const [postalCode, setPostalCode] = useState(defaultAddr?.postalCode || '');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash_on_delivery');
   const [checkingLive, setCheckingLive] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountBdt: number;
+    message: string;
+  } | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [loyaltyPoints, setLoyaltyPoints] = useState(0);
 
   const productIdsKey = items.map((i) => i.productId).sort().join(',');
 
@@ -114,8 +140,45 @@ export function CheckoutClient({
   );
   const subtotalBdt =
     items.reduce((sum, i) => sum + Math.round(i.priceBdt * 100) * i.quantity, 0) / 100;
-  const deliveryFeeBdt = calculateDeliveryFeeBdt(subtotalBdt, district, shippingRules);
-  const totalBdt = Math.round((subtotalBdt + deliveryFeeBdt) * 100) / 100;
+  const couponDiscountBdt = appliedCoupon
+    ? Math.min(appliedCoupon.discountBdt, subtotalBdt)
+    : 0;
+  const postCouponSubtotalBdt = Math.max(0, Math.round((subtotalBdt - couponDiscountBdt) * 100) / 100);
+  const maxRedeemPoints = calculateMaxRedeemablePoints(loyaltyBalance, postCouponSubtotalBdt);
+  const effectiveLoyaltyPoints =
+    loyaltyPoints >= LOYALTY_MIN_REDEEM_POINTS
+      ? Math.min(loyaltyPoints, maxRedeemPoints)
+      : 0;
+  const netMerchandiseBdt = Math.max(
+    0,
+    Math.round((postCouponSubtotalBdt - effectiveLoyaltyPoints) * 100) / 100
+  );
+  const deliveryFeeBdt = calculateDeliveryFeeBdt(netMerchandiseBdt, district, shippingRules);
+  const totalBdt = Math.round((netMerchandiseBdt + deliveryFeeBdt) * 100) / 100;
+
+  async function handleApplyCoupon() {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) {
+      setCouponError('Enter a promo code first.');
+      return;
+    }
+    setCouponLoading(true);
+    setCouponError(null);
+    try {
+      const res = await previewCouponAction(code, subtotalBdt);
+      if (res.valid) {
+        setAppliedCoupon({ code: res.code, discountBdt: res.discountBdt, message: res.message });
+        setLoyaltyPoints(0);
+      } else {
+        setAppliedCoupon(null);
+        setCouponError(res.message);
+      }
+    } catch {
+      setCouponError('Could not validate promo code right now.');
+    } finally {
+      setCouponLoading(false);
+    }
+  }
   const fe = state.fieldErrors ?? {};
   const needsManualRef = ['manual_bkash', 'manual_nagad', 'manual_bank_transfer'].includes(
     paymentMethod
@@ -141,6 +204,8 @@ export function CheckoutClient({
   return (
     <form action={formAction} className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <input type="hidden" name="submissionToken" value={submissionToken} />
+      <input type="hidden" name="couponCode" value={appliedCoupon?.code ?? ''} />
+      <input type="hidden" name="loyaltyPointsToRedeem" value={String(effectiveLoyaltyPoints)} />
       <input
         type="hidden"
         name="itemsJson"
@@ -457,11 +522,89 @@ export function CheckoutClient({
             ))}
           </ul>
 
+          {/* Promo Code & Loyalty Points (server-revalidated atomically on submit) */}
+          <div className="mt-4 space-y-3 border-t border-[#E8E3DC] pt-4">
+            <div>
+              <label htmlFor="co-coupon" className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[#77736F]">
+                Promo Code (Optional)
+              </label>
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  id="co-coupon"
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  placeholder="Enter code"
+                  maxLength={32}
+                  className="min-w-0 flex-1 rounded-xl border border-[#E8E3DC] bg-white px-3 py-2 font-mono text-xs uppercase text-[#171717] focus:border-[#A83D42] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyCoupon}
+                  disabled={couponLoading}
+                  className="shrink-0 rounded-xl border border-[#171717] bg-white px-3.5 py-2 text-xs font-medium text-[#171717] transition-colors hover:bg-[#171717] hover:text-white disabled:opacity-50"
+                >
+                  {couponLoading ? '...' : 'Apply'}
+                </button>
+              </div>
+              {appliedCoupon && (
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[#2F4430]">
+                  <span>{appliedCoupon.message}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedCoupon(null);
+                      setCouponInput('');
+                    }}
+                    className="shrink-0 font-medium text-[#A83D42] hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+              {couponError && <p className="mt-1.5 text-[11px] text-[#A83D42]">{couponError}</p>}
+            </div>
+
+            {loyaltyBalance >= LOYALTY_MIN_REDEEM_POINTS && maxRedeemPoints >= LOYALTY_MIN_REDEEM_POINTS && (
+              <div className="rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/70 p-3">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-medium text-[#171717]">
+                    Use Loyalty Points ({loyaltyBalance} available)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLoyaltyPoints((cur) => (cur > 0 ? 0 : maxRedeemPoints))
+                    }
+                    className="font-medium text-[#A83D42] hover:underline"
+                  >
+                    {effectiveLoyaltyPoints > 0 ? 'Clear' : `Apply max (${maxRedeemPoints})`}
+                  </button>
+                </div>
+                <p className="mt-1 text-[10.5px] text-[#77736F]">
+                  1 pt = BDT 1, up to 25% of post-coupon subtotal. Revalidated atomically at submit.
+                </p>
+              </div>
+            )}
+          </div>
+
           <dl className="mt-4 space-y-2.5 border-t border-[#E8E3DC] pt-4 text-sm">
             <div className="flex justify-between">
               <dt className="text-[#77736F]">Subtotal</dt>
               <dd className="font-mono font-medium text-[#171717]">{formatBdt(subtotalBdt)}</dd>
             </div>
+            {couponDiscountBdt > 0 && (
+              <div className="flex justify-between text-[#2F4430]">
+                <dt>Promo ({appliedCoupon?.code})</dt>
+                <dd className="font-mono font-medium">−{formatBdt(couponDiscountBdt)}</dd>
+              </div>
+            )}
+            {effectiveLoyaltyPoints > 0 && (
+              <div className="flex justify-between text-[#2F4430]">
+                <dt>Loyalty ({effectiveLoyaltyPoints} pts)</dt>
+                <dd className="font-mono font-medium">−{formatBdt(effectiveLoyaltyPoints)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="flex items-center gap-1.5 text-[#77736F]">
                 <Truck className="h-3.5 w-3.5" />

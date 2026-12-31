@@ -31,10 +31,19 @@ export function formatNotificationEntityLink(
         return { href: `/orders/${entityId}`, label: 'View order' };
       }
       return null;
+    case 'repair_job':
+      if (entityId && UUID_PATTERN.test(entityId)) {
+        return { href: `/repairs/${entityId}`, label: 'View repair' };
+      }
+      return { href: '/dashboard?tab=repairs', label: 'View repairs' };
+    case 'seller_application':
+      return { href: '/seller', label: 'Open seller portal' };
     case 'buyback_request':
       return { href: '/track-request', label: 'Track buyback' };
     case 'partner_application':
       return { href: '/partners', label: 'View partnership' };
+    case 'account':
+      return { href: '/dashboard?tab=preferences', label: 'View account' };
     default:
       return null;
   }

@@ -101,7 +101,7 @@ describe('AdminSidebarNav active state', () => {
     expect(isAdminNavItemActive('cms', '/admin/buybacks')).toBe(false);
   });
 
-  it('renders all 14 live admin navigation items with unified dark pill active state', () => {
+  it('renders all 17 live admin navigation items with unified dark pill active state', () => {
     navMocks.pathname = '/admin/buybacks';
     render(<AdminSidebarNav />);
 
@@ -117,13 +117,16 @@ describe('AdminSidebarNav active state', () => {
       [/^Inventory/i, '/admin/inventory'],
       [/^Orders/i, '/admin/orders'],
       [/^Refunds/i, '/admin/refunds'],
+      [/^Disputes/i, '/admin/disputes'],
+      [/^Reviews/i, '/admin/reviews'],
+      [/^Coupons/i, '/admin/coupons'],
       [/^Messages/i, '/admin/messages'],
       [/^Part Requests/i, '/admin/part-requests'],
       [/^CMS & Audit/i, '/admin/cms'],
     ];
 
     const allLinks = screen.getAllByRole('link');
-    expect(allLinks).toHaveLength(14);
+    expect(allLinks).toHaveLength(17);
     for (const [labelRe, href] of expectedLinks) {
       const link = screen.getByRole('link', { name: labelRe });
       expect(link).toHaveAttribute('href', href);

@@ -14,6 +14,12 @@ import { getAiSupportConfigStatus } from '@/lib/ai-support/provider';
 import { getActivePublicAnnouncements } from '@/lib/cms/queries';
 import { getSiteBrandSettings } from '@/lib/data/repository';
 import { getServerAuthContext } from '@/lib/auth/session';
+import {
+  buildOrganizationJsonLd,
+  buildWebSiteJsonLd,
+  serializeJsonLd,
+} from '@/lib/seo/json-ld';
+import { resolvePublicSiteUrl } from '@/lib/seo/site-url';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -42,6 +48,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(resolvePublicSiteUrl()),
   title: {
     default: 'RePart BD — Old Electronics. Useful Parts. Less Waste.',
     template: '%s | RePart BD',
@@ -61,6 +68,12 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_BD',
     siteName: 'RePart BD',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'RePart BD — Electronics Recovery & Spare Parts Marketplace',
+    description:
+      'Buy graded spare parts, sell faulty electronics, and book hardware repairs across Bangladesh.',
   },
 };
 
@@ -82,6 +95,18 @@ export default async function RootLayout({
       className={`${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
     >
       <body className="flex min-h-screen flex-col bg-[#F8F6F2] text-[#171717] antialiased">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd(buildOrganizationJsonLd(brand)),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd(buildWebSiteJsonLd(brand)),
+          }}
+        />
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-[#171717] focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:text-[#F8F6F2] focus:shadow-lg"
@@ -90,7 +115,7 @@ export default async function RootLayout({
         </a>
         <MotionProvider>
           <CartProvider>
-            <WishlistProvider>
+            <WishlistProvider isAuthenticated={Boolean(auth.userId)}>
               <SiteHeader
                 brand={brand}
                 dataSource={source}

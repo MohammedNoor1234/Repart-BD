@@ -68,12 +68,11 @@ export function CustomerMessagesPanel({
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div>
-            <p className="font-semibold">Two-way messaging migration pending approval</p>
+            <p className="font-semibold">Support messaging is temporarily unavailable</p>
             <p className="mt-1">
-              The unapplied database draft{' '}
-              <code className="font-mono">supabase/migrations/0011_customer_messages.sql</code> must
-              be approved and applied before order/buyback reply threads become active. In the
-              meantime, use <code className="font-mono">/contact</code> or the Support assistant.
+              Two-way order and buyback reply threads are not active right now. In the meantime,
+              please reach our team via <code className="font-mono">/contact</code> or the Support
+              assistant.
             </p>
           </div>
         </div>

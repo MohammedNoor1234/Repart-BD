@@ -48,7 +48,44 @@ export default async function SellerDashboardPage() {
             </Link>
           </div>
         ) : (
-          <SellerDashboardClient data={data} />
+          <div className="space-y-6">
+            <section
+              aria-label="Seller sales performance"
+              className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+            >
+              {[
+                {
+                  label: 'Units Sold',
+                  value: String(data.salesPerformance.totalUnitsSold),
+                },
+                {
+                  label: 'Gross Sales',
+                  value: `BDT ${data.salesPerformance.grossMerchandiseBdt.toLocaleString('en-BD')}`,
+                },
+                {
+                  label: 'Delivered Units',
+                  value: String(data.salesPerformance.deliveredUnits),
+                },
+                {
+                  label: 'In-Progress Units',
+                  value: String(data.salesPerformance.pendingUnits),
+                },
+              ].map((kpi) => (
+                <div
+                  key={kpi.label}
+                  className="rounded-2xl border border-[#E8E3DC] bg-white p-4"
+                >
+                  <span className="block font-mono text-[10px] uppercase tracking-[0.06em] text-[#77736F]">
+                    {kpi.label}
+                  </span>
+                  <span className="mt-1 block font-mono text-xl font-semibold text-[#171717]">
+                    {kpi.value}
+                  </span>
+                </div>
+              ))}
+            </section>
+            <SellerDashboardClient data={data} />
+          </div>
         )}
       </div>
     </div>

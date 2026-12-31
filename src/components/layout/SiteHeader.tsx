@@ -223,6 +223,13 @@ export function SiteHeader({
               >
                 Request a Part
               </Link>
+              <Link
+                href="/seller/apply"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#171717] hover:bg-white"
+              >
+                Become a Seller
+              </Link>
             </nav>
             <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[#E8E3DC] pt-4">
               <Link

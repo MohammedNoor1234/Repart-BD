@@ -12,10 +12,11 @@ import {
 } from 'lucide-react';
 import { ConditionBadge } from '@/components/ui/ConditionBadge';
 import { ProductCard } from '@/components/marketplace/ProductCard';
-import {
-  ProductGallery,
-  ProductPurchaseControls,
-} from '@/components/marketplace/ProductDetailActions';
+import { ProductGallery, ProductPurchaseControls } from '@/components/marketplace/ProductDetailActions';
+import { ProductReviewsSection } from '@/components/reviews/ProductReviewsSection';
+import { getServerAuthContext } from '@/lib/auth/session';
+import { getApprovedProductReviews, getCustomerEligibleReviewOrders } from '@/lib/reviews/queries';
+import { buildProductJsonLd, serializeJsonLd } from '@/lib/seo/json-ld';
 import { getStockAvailability } from '@/lib/catalog/validation';
 import { getRelatedCompatibleProducts } from '@/lib/catalog/recommendations';
 import { getProductBySlug } from '@/lib/data/repository';
@@ -38,6 +39,11 @@ export async function generateMetadata({ params }: ProductDetailProps): Promise<
   return {
     title: product.name,
     description: product.shortDescription,
+    openGraph: {
+      title: `${product.name} | RePart BD`,
+      description: product.shortDescription,
+      images: product.primaryImageUrl ? [{ url: product.primaryImageUrl }] : undefined,
+    },
   };
 }
 
@@ -49,7 +55,15 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
     notFound();
   }
 
-  const relatedItems = await getRelatedCompatibleProducts(product, 4);
+  const [relatedItems, auth, reviewsSummary] = await Promise.all([
+    getRelatedCompatibleProducts(product, 4),
+    getServerAuthContext(),
+    getApprovedProductReviews(product.id),
+  ]);
+  const eligibleReviewOrders =
+    auth.userId && !reviewsSummary.migrationPending
+      ? await getCustomerEligibleReviewOrders(auth.userId, product.id)
+      : [];
 
   const gradeSpec = CONDITION_GRADES[product.conditionGrade];
   const availability = getStockAvailability(product.stockQty, product.minStockThreshold);
@@ -57,6 +71,17 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
 
   return (
     <div className="min-h-screen bg-[#F8F6F2] py-10">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(
+            buildProductJsonLd(product, {
+              averageRating: reviewsSummary.averageRating,
+              reviewCount: reviewsSummary.reviewCount,
+            })
+          ),
+        }}
+      />
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Breadcrumbs */}
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-[#77736F]">
@@ -219,6 +244,14 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
             </div>
           </div>
         </div>
+
+        {/* Verified Buyer Reviews (zero fake ratings; moderated) */}
+        <ProductReviewsSection
+          productId={product.id}
+          summary={reviewsSummary}
+          eligibleOrders={eligibleReviewOrders}
+          isAuthenticated={Boolean(auth.userId)}
+        />
 
         {/* Related & Compatible Spare Parts (real catalog & compatibility records only) */}
         {relatedItems.length > 0 && (

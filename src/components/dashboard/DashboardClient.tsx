@@ -14,16 +14,26 @@ import {
   PackageSearch,
   Plus,
   RotateCcw,
+  Settings,
   Smartphone,
   Trash2,
   User,
   Wrench,
 } from 'lucide-react';
 import { ChangePasswordForm } from '@/components/auth/ChangePasswordForm';
+import { CustomerPreferencesPanel } from '@/components/dashboard/CustomerPreferencesPanel';
 import {
   CustomerPartnerStatusSummary,
   CustomerPartRequestsPanel,
 } from '@/components/dashboard/DashboardExtraPanels';
+import type { CustomerDisputeRow } from '@/lib/disputes/queries';
+import { DISPUTE_CATEGORY_LABELS, DISPUTE_STATUS_LABELS } from '@/lib/disputes/validation';
+import type { CustomerLoyaltyData } from '@/lib/loyalty/queries';
+import type {
+  ExternalChannelStatus,
+  NotificationPreferences,
+} from '@/lib/notifications/preferences';
+import type { CustomerPreferencesLoadResult } from '@/lib/preferences/queries';
 import { CustomerRepairsPanel } from '@/components/repairs/CustomerRepairsPanel';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { StatusBanner } from '@/components/shared/StatusBanner';
@@ -116,11 +126,17 @@ interface DashboardClientProps {
   orders?: DashboardOrderSummary[];
   notifications?: DashboardNotification[];
   messagingResult?: MessagingLoadResult;
+  preferencesData?: CustomerPreferencesLoadResult;
+  notificationPrefsData?: { preferences: NotificationPreferences; migrationPending: boolean };
+  externalChannels?: ExternalChannelStatus[];
+  loyaltyData?: CustomerLoyaltyData;
+  disputes?: CustomerDisputeRow[];
 }
 
 type TabKey =
   | 'overview'
   | 'profile'
+  | 'preferences'
   | 'addresses'
   | 'buybacks'
   | 'orders'
@@ -138,6 +154,7 @@ const VALID_TABS: ReadonlySet<TabKey> = new Set([
   'messages',
   'addresses',
   'notifications',
+  'preferences',
   'profile',
 ]);
 
@@ -157,6 +174,7 @@ const TABS: { key: TabKey; label: string; icon: typeof User }[] = [
   { key: 'messages', label: 'Messages', icon: MessageSquare },
   { key: 'addresses', label: 'Addresses', icon: MapPin },
   { key: 'notifications', label: 'Notifications', icon: Bell },
+  { key: 'preferences', label: 'Preferences', icon: Settings },
   { key: 'profile', label: 'Profile', icon: User },
 ];
 
@@ -185,6 +203,11 @@ export function DashboardClient({
   orders = [],
   notifications = [],
   messagingResult = { configured: false, migrationPending: false, error: null, threads: [] },
+  preferencesData,
+  notificationPrefsData,
+  externalChannels = [],
+  loyaltyData,
+  disputes = [],
 }: DashboardClientProps) {
   const [activeTab, setActiveTabState] = useState<TabKey>(() =>
     normalizeDashboardTab(initialTab)
@@ -942,23 +965,62 @@ export function DashboardClient({
           )}
 
           {activeTab === 'messages' && (
-            <CustomerMessagesPanel
-              result={messagingResult}
-              orderOptions={orders.map((o) => ({
-                type: 'order',
-                id: o.id,
-                label: o.orderNumber,
-              }))}
-              buybackOptions={buybacks.map((b) => ({
-                type: 'buyback',
-                id: b.id,
-                label: `${b.referenceCode} (${b.brandName} ${b.modelName})`,
-              }))}
-            />
+            <div className="space-y-6">
+              <CustomerMessagesPanel
+                result={messagingResult}
+                orderOptions={orders.map((o) => ({
+                  type: 'order',
+                  id: o.id,
+                  label: o.orderNumber,
+                }))}
+                buybackOptions={buybacks.map((b) => ({
+                  type: 'buyback',
+                  id: b.id,
+                  label: `${b.referenceCode} (${b.brandName} ${b.modelName})`,
+                }))}
+              />
+              {disputes.length > 0 && (
+                <section className="rounded-3xl border border-[#E8E3DC] bg-white p-6">
+                  <h3 className="font-serif text-2xl text-[#171717]">Escalated Issues &amp; Disputes</h3>
+                  <ul className="mt-4 divide-y divide-[#E8E3DC] text-xs">
+                    {disputes.map((d) => (
+                      <li key={d.id} className="space-y-1 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono font-semibold text-[#171717]">
+                            {d.referenceCode || d.entityType} ·{' '}
+                            {DISPUTE_CATEGORY_LABELS[d.category as keyof typeof DISPUTE_CATEGORY_LABELS] ?? d.category}
+                          </span>
+                          <span className="rounded-full bg-[#F8F6F2] px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#242323]">
+                            {DISPUTE_STATUS_LABELS[d.status]}
+                          </span>
+                        </div>
+                        <p className="text-[#242323]">{d.summary}</p>
+                        {d.resolutionNote && (
+                          <p className="rounded-xl bg-[#849B83]/12 p-2.5 text-[#2F4430]">
+                            <strong>Resolution:</strong> {d.resolutionNote}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
           )}
 
           {activeTab === 'notifications' && (
             <NotificationList items={notifications} />
+          )}
+
+          {activeTab === 'preferences' && preferencesData && notificationPrefsData && loyaltyData && (
+            <CustomerPreferencesPanel
+              preferences={preferencesData.preferences}
+              preferencesMigrationPending={preferencesData.migrationPending}
+              notificationPreferences={notificationPrefsData.preferences}
+              notifMigrationPending={notificationPrefsData.migrationPending}
+              externalChannels={externalChannels}
+              loyaltyData={loyaltyData}
+            />
           )}
         </div>
       </div>

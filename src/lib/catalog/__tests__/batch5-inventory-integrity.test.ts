@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   getServerAuthContext: vi.fn(),
   getVerifiedStaffContext: vi.fn(),
   createServerSupabaseClient: vi.fn(),
+  createAdminSupabaseClient: vi.fn(),
   isSupabaseConfigured: vi.fn(() => true),
   isServiceRoleConfigured: vi.fn(() => true),
   writeAuditLog: vi.fn(async () => {}),
@@ -17,7 +18,9 @@ vi.mock('@/lib/auth/staff', () => ({ getVerifiedStaffContext: mocks.getVerifiedS
 vi.mock('@/lib/supabase/server', () => ({
   createServerSupabaseClient: mocks.createServerSupabaseClient,
 }));
-vi.mock('@/lib/supabase/admin', () => ({ createAdminSupabaseClient: vi.fn() }));
+vi.mock('@/lib/supabase/admin', () => ({
+  createAdminSupabaseClient: mocks.createAdminSupabaseClient,
+}));
 vi.mock('@/lib/supabase/config', () => ({
   isSupabaseConfigured: mocks.isSupabaseConfigured,
   isServiceRoleConfigured: mocks.isServiceRoleConfigured,
@@ -239,6 +242,9 @@ describe('Inventory management & stock integrity (Batch 5)', () => {
     mocks.getServerAuthContext.mockResolvedValue({
       userId: STAFF_ID,
       isStaff: false,
+    });
+    mocks.createAdminSupabaseClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
     });
     const rpc = vi
       .fn()

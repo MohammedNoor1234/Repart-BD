@@ -9,9 +9,14 @@ import {
 } from '@/components/dashboard/DashboardClient';
 import { requireAuthenticatedUser } from '@/lib/auth/session';
 import { getCustomerBuybacks, getCustomerNotifications } from '@/lib/buyback/queries';
+import { getCustomerDisputesList } from '@/lib/disputes/queries';
+import { getCustomerLoyaltyData } from '@/lib/loyalty/queries';
 import { getCustomerConversationThreads } from '@/lib/messages/queries';
+import { getExternalMessagingChannelStatuses } from '@/lib/notifications/preferences';
+import { getCustomerNotificationPreferences } from '@/lib/notifications/preferences-server';
 import { getCustomerOrders } from '@/lib/orders/queries';
 import { getCustomerPartnerApplications } from '@/lib/partners/queries';
+import { getCustomerPreferences } from '@/lib/preferences/queries';
 import { getCustomerRepairBookings } from '@/lib/repairs/queries';
 import { getCustomerPartRequests } from '@/lib/support/queries';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -98,6 +103,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     partnerApps,
     notificationsList,
     messagingResult,
+    preferencesResult,
+    notifPrefsResult,
+    loyaltyResult,
+    disputesResult,
   ] = await Promise.all([
     supabase
       .from('addresses')
@@ -115,6 +124,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     getCustomerPartnerApplications(userId),
     getCustomerNotifications(userId),
     getCustomerConversationThreads(userId),
+    getCustomerPreferences(userId, auth.profile?.preferredLocale === 'bn' ? 'bn' : 'en'),
+    getCustomerNotificationPreferences(userId),
+    getCustomerLoyaltyData(userId),
+    getCustomerDisputesList(userId),
   ]);
 
   const addresses: SavedAddress[] = (addressesRes.data ?? []).map((a) => ({
@@ -201,6 +214,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         createdAt: n.created_at,
       }))}
       messagingResult={messagingResult}
+      preferencesData={preferencesResult}
+      notificationPrefsData={notifPrefsResult}
+      externalChannels={getExternalMessagingChannelStatuses()}
+      loyaltyData={loyaltyResult}
+      disputes={disputesResult.rows}
     />
   );
 }

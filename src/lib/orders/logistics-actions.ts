@@ -11,6 +11,8 @@ import {
 import { canTransitionShipmentStatus } from '@/lib/domain/status';
 import { writeAuditLog } from '@/lib/server/audit';
 import { writeUserNotification } from '@/lib/server/notifications';
+import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+import { isServiceRoleConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export interface LogisticsActionState {
@@ -149,6 +151,25 @@ export async function dispatchOrderWithCourierAction(
     return { status: 'error', message: `Parcel booked (${booking.trackingCode}), but DB update failed: ${error.message}` };
   }
 
+  if (isServiceRoleConfigured()) {
+    try {
+      const admin = createAdminSupabaseClient();
+      await admin.from('shipment_events').insert({
+        shipment_id: shipRes.data.id,
+        order_id: orderRes.data.id,
+        from_status: shipRes.data.status,
+        to_status: 'dispatched',
+        courier_name: cfg.label,
+        tracking_number: booking.trackingCode,
+        note: `Booked parcel with ${cfg.label} (${cfg.mode}).`,
+        is_customer_visible: true,
+        recorded_by: staff.userId,
+      });
+    } catch (evErr) {
+      console.error('Shipment dispatch event insert failed:', evErr);
+    }
+  }
+
   await Promise.all([
     writeAuditLog({
       actorId: staff.userId,
@@ -267,6 +288,25 @@ export async function syncShipmentTrackingAction(
     .eq('order_id', orderRes.data.id);
 
   if (error) return { status: 'error', message: error.message };
+
+  if (isServiceRoleConfigured()) {
+    try {
+      const admin = createAdminSupabaseClient();
+      await admin.from('shipment_events').insert({
+        shipment_id: shipRes.data.id,
+        order_id: orderRes.data.id,
+        from_status: shipRes.data.status,
+        to_status: track.mappedStatus,
+        courier_name: shipRes.data.courier_name ?? '',
+        tracking_number: shipRes.data.tracking_number ?? '',
+        note: `Courier sync update: ${track.rawStatus ?? track.mappedStatus}.`,
+        is_customer_visible: true,
+        recorded_by: staff.userId,
+      });
+    } catch (evErr) {
+      console.error('Shipment sync event insert failed:', evErr);
+    }
+  }
 
   if (track.mappedStatus === 'dispatched' || track.mappedStatus === 'delivered') {
     await writeUserNotification({

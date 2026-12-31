@@ -27,6 +27,7 @@ interface Props {
   defaults: {
     name: string;
     phone: string;
+    serviceMethod?: 'dropoff' | 'pickup' | 'courier';
   };
 }
 
@@ -43,7 +44,9 @@ export function RepairBookingForm({ defaults }: Props) {
     INITIAL_STATE
   );
   const [submissionToken] = useState<string>(() => makeClientToken());
-  const [serviceMethod, setServiceMethod] = useState<'dropoff' | 'pickup' | 'courier'>('dropoff');
+  const [serviceMethod, setServiceMethod] = useState<'dropoff' | 'pickup' | 'courier'>(
+    defaults.serviceMethod ?? 'dropoff'
+  );
   const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
   const submittingRef = useRef(false);
 
@@ -312,7 +315,7 @@ export function RepairBookingForm({ defaults }: Props) {
             Attach Optional Device Photos (up to {REPAIR_PHOTO_MAX_COUNT})
           </span>
           <span className="mt-0.5 text-[11px] text-[#77736F]">
-            JPEG, PNG, or WebP · Max 5 MB each · Stored privately once migration 0012 bucket is active
+            JPEG, PNG, or WebP · Max 5 MB each · Stored privately for authorized staff review only
           </span>
           <input
             id="rp-photos"
