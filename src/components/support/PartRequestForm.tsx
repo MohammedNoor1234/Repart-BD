@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Loader2, PackageSearch } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { submitPartRequestAction, type SupportActionState } from '@/lib/support/actions';
 
@@ -82,19 +83,16 @@ export function PartRequestForm({
           <label htmlFor="pr-cat" className="block text-xs font-medium text-[#242323]">
             Category *
           </label>
-          <select
-            id="pr-cat"
-            name="categoryName"
-            required
-            defaultValue={PART_CATEGORIES[0]}
-            className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2.5 text-sm text-[#171717] focus:border-[#A83D42] focus:outline-none"
-          >
-            {PART_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+          <div className="mt-1.5">
+            <FilterSelect
+              id="pr-cat"
+              name="categoryName"
+              ariaLabel="Select part category"
+              variant="field"
+              defaultValue={PART_CATEGORIES[0]}
+              options={PART_CATEGORIES.map((cat) => ({ value: cat, label: cat }))}
+            />
+          </div>
           {fe.categoryName && <p className="mt-1 text-[11px] text-[#A83D42]">{fe.categoryName}</p>}
         </div>
       </div>

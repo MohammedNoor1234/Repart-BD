@@ -1,4 +1,6 @@
+import { unstable_cache } from 'next/cache';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { createPublicSupabaseClient } from '@/lib/supabase/public';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { sanitizePostgrestSearch } from '@/lib/supabase/search';
 import { buildPublicStorageUrl } from '@/lib/supabase/storage';
@@ -162,6 +164,31 @@ function getDevHomepageData(): HomepageDataResult {
   };
 }
 
+const fetchBrandSettingsCached = unstable_cache(
+  async (): Promise<BrandSettings> => {
+    try {
+      const supabase = createPublicSupabaseClient();
+      const { data, error } = await supabase
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'brand')
+        .maybeSingle();
+
+      if (error) {
+        console.error('Failed to load site brand settings from Supabase:', error);
+        return DEV_BRAND_SETTINGS;
+      }
+
+      return normalizeBrandSettings(data?.value as Record<string, unknown> | undefined);
+    } catch (err) {
+      console.error('Unexpected error loading site brand settings:', err);
+      return DEV_BRAND_SETTINGS;
+    }
+  },
+  ['public-brand-settings-v1'],
+  { revalidate: 60 }
+);
+
 export async function getSiteBrandSettings(): Promise<{
   source: 'supabase' | 'development_seed';
   brand: BrandSettings;
@@ -170,27 +197,10 @@ export async function getSiteBrandSettings(): Promise<{
     return { source: 'development_seed', brand: DEV_BRAND_SETTINGS };
   }
 
-  try {
-    const supabase = await createServerSupabaseClient();
-    const { data, error } = await supabase
-      .from('site_settings')
-      .select('value')
-      .eq('key', 'brand')
-      .maybeSingle();
-
-    if (error) {
-      console.error('Failed to load site brand settings from Supabase:', error);
-      return { source: 'supabase', brand: DEV_BRAND_SETTINGS };
-    }
-
-    return {
-      source: 'supabase',
-      brand: normalizeBrandSettings(data?.value as Record<string, unknown> | undefined),
-    };
-  } catch (err) {
-    console.error('Unexpected error loading site brand settings:', err);
-    return { source: 'supabase', brand: DEV_BRAND_SETTINGS };
-  }
+  return {
+    source: 'supabase',
+    brand: await fetchBrandSettingsCached(),
+  };
 }
 
 export async function getHomepageData(): Promise<HomepageDataResult> {

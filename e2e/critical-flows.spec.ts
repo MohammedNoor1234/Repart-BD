@@ -53,11 +53,19 @@ test.describe('Public critical flows & health', () => {
     await expect(page.getByRole('button', { name: /open support assistant/i })).toHaveCount(0);
   });
 
-  test('protected customer and admin routes redirect guests to login', async ({ page }) => {
-    for (const route of ['/dashboard', '/admin', '/admin/cms', '/admin/inspections']) {
+  test('protected customer routes redirect to /auth/login and admin routes redirect to isolated /admin/login', async ({ page }) => {
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/auth\/login\?next=/);
+
+    for (const route of ['/admin', '/admin/dashboard', '/admin/cms', '/admin/inspections']) {
       await page.goto(route);
-      await expect(page).toHaveURL(/\/auth\/login\?next=/);
+      await expect(page).toHaveURL(/\/admin\/login\?next=/);
     }
+
+    // Standalone /admin/login must not render customer header/footer/support widget
+    await page.goto('/admin/login');
+    await expect(page.getByRole('navigation', { name: /main navigation/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /open support assistant/i })).toHaveCount(0);
   });
 });
 
@@ -86,39 +94,40 @@ test.describe('Authenticated role-separated workflows', () => {
     await expect(page).toHaveURL(/\/auth\/unauthorized/);
   });
 
-  test('technician accesses operational /admin queues but is blocked from /admin/cms', async ({
+  test('technician accesses operational /admin queues with vertical sidebar and is blocked from /admin/cms', async ({
     page,
   }) => {
     test.skip(!techEmail || !techPass, 'E2E_TECH_* credentials not set');
-    await page.goto('/auth/login');
-    await page.getByLabel(/email/i).fill(techEmail!);
+    await page.goto('/admin/login');
+    await page.getByLabel(/username or staff email/i).fill(techEmail!);
     await page.getByRole('textbox', { name: /^password$/i }).fill(techPass!);
     await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL(/\/dashboard/);
+    await page.waitForURL(/\/admin\/dashboard/);
 
-    await page.goto('/admin');
     await expect(page.getByRole('navigation', { name: /admin console navigation/i })).toBeVisible();
-    await expect(page.locator('aside')).toHaveCount(0);
+    await expect(page.locator('aside').first()).toBeVisible();
+    await expect(page.getByRole('navigation', { name: /main navigation/i })).toHaveCount(0);
 
     await page.goto('/admin/cms');
     await expect(page.getByText('Administrator Privileges Required')).toBeVisible();
   });
 
-  test('admin is redirected from /dashboard to horizontal /admin console and opens /admin/cms', async ({
+  test('admin logs into isolated /admin/dashboard with independent sidebar and logs out to /admin/login', async ({
     page,
   }) => {
     test.skip(!admEmail || !admPass, 'E2E_ADMIN_* credentials not set');
-    await page.goto('/auth/login');
-    await page.getByLabel(/email/i).fill(admEmail!);
+    await page.goto('/admin/login');
+    await page.getByLabel(/username or staff email/i).fill(admEmail!);
     await page.getByRole('textbox', { name: /^password$/i }).fill(admPass!);
     await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL(/\/admin/);
+    await page.waitForURL(/\/admin\/dashboard/);
 
-    await expect(page.locator('aside')).toHaveCount(0);
+    await expect(page.locator('aside').first()).toBeVisible();
     await expect(page.getByRole('navigation', { name: /admin console navigation/i })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: /main navigation/i })).toHaveCount(0);
 
     await page.goto('/dashboard');
-    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page).toHaveURL(/\/admin\/dashboard$/);
 
     await page.goto('/admin/cms');
     await expect(page.getByRole('tab', { name: /faqs/i })).toBeVisible();

@@ -85,7 +85,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
           ),
         }}
       />
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1384px] px-5 sm:px-7 lg:px-10">
         {/* Breadcrumbs */}
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-[#77736F]">
           <Link href="/" className="transition-colors hover:text-[#171717]">

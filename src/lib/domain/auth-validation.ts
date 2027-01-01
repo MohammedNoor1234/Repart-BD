@@ -45,6 +45,12 @@ export const signUpSchema = z
       .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).')
       .optional()
       .or(z.literal('')),
+    whatsappNumber: z
+      .string()
+      .trim()
+      .regex(bdPhoneRegex, 'Enter a valid Bangladeshi WhatsApp number (11 digits starting with 013–019).')
+      .optional()
+      .or(z.literal('')),
     password: z
       .string()
       .min(8, 'Password must be at least 8 characters.')

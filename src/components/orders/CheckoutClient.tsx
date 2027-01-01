@@ -17,6 +17,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { useCart } from '@/components/cart/CartProvider';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import {
   placeOrderAction,
   revalidateCartAction,
@@ -327,20 +328,17 @@ export function CheckoutClient({
               <label htmlFor="co-div" className="block text-xs font-medium text-[#242323]">
                 Division *
               </label>
-              <select
-                id="co-div"
-                name="division"
-                required
-                value={division}
-                onChange={(e) => setDivision(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-white px-3 py-2.5 text-xs text-[#171717]"
-              >
-                {BD_DIVISIONS.map((div) => (
-                  <option key={div} value={div}>
-                    {div}
-                  </option>
-                ))}
-              </select>
+              <div className="mt-1">
+                <FilterSelect
+                  id="co-div"
+                  name="division"
+                  ariaLabel="Select division"
+                  variant="field"
+                  value={division}
+                  onChangeValue={setDivision}
+                  options={BD_DIVISIONS.map((div) => ({ value: div, label: div }))}
+                />
+              </div>
             </div>
 
             <div>

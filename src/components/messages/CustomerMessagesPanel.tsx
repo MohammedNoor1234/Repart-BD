@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { AlertCircle, Loader2, MessageSquare, Plus, Send } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import {
   createConversationThreadAction,
@@ -113,24 +114,27 @@ export function CustomerMessagesPanel({
                   <label htmlFor="msg-link" className="block font-medium text-[#242323]">
                     Link to Order / Buyback (Optional)
                   </label>
-                  <select
-                    id="msg-link"
-                    value={selectedEntity}
-                    onChange={(e) => setSelectedEntity(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-white px-3 py-2 text-xs text-[#171717]"
-                  >
-                    <option value="">General Inquiry</option>
-                    {orderOptions.map((o) => (
-                      <option key={o.id} value={`order|${o.id}`}>
-                        Order: {o.label}
-                      </option>
-                    ))}
-                    {buybackOptions.map((b) => (
-                      <option key={b.id} value={`buyback|${b.id}`}>
-                        Buyback: {b.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mt-1">
+                    <FilterSelect
+                      id="msg-link"
+                      name="linkedEntity"
+                      ariaLabel="Link to order or buyback"
+                      variant="field"
+                      value={selectedEntity}
+                      onChangeValue={setSelectedEntity}
+                      options={[
+                        { value: '', label: 'General Inquiry' },
+                        ...orderOptions.map((o) => ({
+                          value: `order|${o.id}`,
+                          label: `Order: ${o.label}`,
+                        })),
+                        ...buybackOptions.map((b) => ({
+                          value: `buyback|${b.id}`,
+                          label: `Buyback: ${b.label}`,
+                        })),
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
               <div>

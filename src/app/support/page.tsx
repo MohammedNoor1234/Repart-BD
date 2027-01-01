@@ -21,7 +21,7 @@ export default async function SupportPage() {
 
   return (
     <div className="min-h-[80vh] bg-[#F8F6F2] py-10 sm:py-14">
-      <div className="mx-auto max-w-4xl space-y-6 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1384px] space-y-6 px-5 sm:px-7 lg:px-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">

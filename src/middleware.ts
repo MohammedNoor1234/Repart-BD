@@ -16,12 +16,22 @@ export async function middleware(request: NextRequest) {
 
   const { pathname, search } = request.nextUrl;
 
+  const isAdminPath = pathname === '/admin' || pathname.startsWith('/admin/');
+  const loginPathname = isAdminPath ? '/admin/login' : '/auth/login';
+
   if (!isSupabaseConfigured()) {
     if (isProtectedRoutePath(pathname)) {
-      const loginUrl = new URL('/auth/login', request.url);
+      const loginUrl = new URL(loginPathname, request.url);
       loginUrl.searchParams.set('next', `${pathname}${search}`);
       return NextResponse.redirect(loginUrl);
     }
+    return response;
+  }
+
+  // Skip the remote auth round-trip for anonymous visitors on public routes.
+  const hasAuthCookie = request.cookies.getAll().some((c) => c.name.startsWith('sb-'));
+  const isProtected = isProtectedRoutePath(pathname);
+  if (!hasAuthCookie && !isProtected) {
     return response;
   }
 
@@ -54,7 +64,7 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user && isProtectedRoutePath(pathname)) {
-    const loginUrl = new URL('/auth/login', request.url);
+    const loginUrl = new URL(loginPathname, request.url);
     loginUrl.searchParams.set('next', `${pathname}${search}`);
     return NextResponse.redirect(loginUrl);
   }

@@ -39,9 +39,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   // For administrators only, the Admin Console is the home dashboard.
   // Customers and technicians retain access to the personal Customer Portal.
   if (auth.configured && auth.isAdmin) {
-    redirect('/admin');
+    redirect('/admin/dashboard');
   }
   const params = await searchParams;
+  if (params.tab === 'profile') {
+    redirect('/profile');
+  }
 
   if (!auth.configured) {
     return (

@@ -111,13 +111,358 @@
   box-shadow: 0 14px 34px rgba(23, 23, 23, 0.065);
 }
 
+/* Unified site-wide container matching the landing page & header/footer rails */
+.page-shell {
+  width: 100%;
+  max-width: 1384px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .page-shell {
+    padding-left: 1.75rem;
+    padding-right: 1.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page-shell {
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
+  }
+}
+
+/* Subtle tactile press and media hover polish (Scrolltide / Awwwards restraint) */
+.press-feedback {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease,
+    border-color 180ms ease, color 180ms ease;
+}
+
+.press-feedback:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.editorial-media {
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1), filter 320ms ease;
+}
+
+.group:hover .editorial-media {
+  transform: scale(1.03);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .editorial-card,
-  .editorial-card:hover {
+  .editorial-card:hover,
+  .press-feedback,
+  .press-feedback:active,
+  .editorial-media,
+  .group:hover .editorial-media {
     transition: none;
     transform: none;
   }
+}
+
+/* ============================================================================
+ * Site-wide Dark Theme (applied via html[data-site-theme='dark'] on public &
+ * customer routes only; /admin and /platform keep their own isolated themes).
+ * Excludes <header>, <footer>, [data-concept-theme], and #behind-repart-panel.
+ * ============================================================================ */
+
+html[data-site-theme='dark'] {
+  color-scheme: dark;
+  background-color: #111110;
+  color: #F4F1EC;
+}
+
+html[data-site-theme='dark'] body {
+  background-color: #111110;
+  color: #F4F1EC;
+}
+
+/* Blueprint grid texture on dark canvas */
+html[data-site-theme='dark'] .repart-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(244, 241, 236, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 241, 236, 0.045) 1px, transparent 1px);
+}
+
+/* Surfaces & glass cards */
+html[data-site-theme='dark'] .glass-panel {
+  background-color: rgba(27, 27, 25, 0.82);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.05) inset,
+    0 18px 40px rgba(0, 0, 0, 0.42);
+}
+
+html[data-site-theme='dark'] .glass-floating-card {
+  background-color: rgba(27, 27, 25, 0.88);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 18px 44px rgba(0, 0, 0, 0.5);
+}
+
+html[data-site-theme='dark'] .glass-pill {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-site-theme='dark'] .editorial-card {
+  background-color: #1A1A18;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+html[data-site-theme='dark'] .editorial-card:hover {
+  border-color: rgba(198, 91, 96, 0.45);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
+}
+
+/* Custom FilterSelect trigger & popover menu in dark mode */
+html[data-site-theme='dark'] .repart-select-trigger {
+  background-color: #151513;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #F4F1EC;
+}
+
+html[data-site-theme='dark'] .repart-select-trigger:hover {
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+html[data-site-theme='dark'] .repart-select-menu {
+  background-color: #1B1B19;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.72);
+}
+
+html[data-site-theme='dark'] .repart-select-option {
+  color: #E6E3DC;
+}
+
+html[data-site-theme='dark'] .repart-select-option:hover,
+html[data-site-theme='dark'] .repart-select-option[data-highlighted='true'] {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+}
+
+html[data-site-theme='dark'] .repart-select-option[data-selected='true'] {
+  background-color: #F4F1EC;
+  color: #141413;
+}
+
+html[data-site-theme='dark'] .repart-select-option[data-selected='true'] span {
+  color: #141413;
+}
+
+html[data-site-theme='dark'] .repart-select-option[data-selected='true'] svg {
+  color: #141413;
+}
+
+/* Primary light backgrounds mapped to layered charcoal surfaces (outside header/footer/concept/credits) */
+html[data-site-theme='dark'] main :is(.bg-\[\#F8F6F2\], .bg-\[\#F6F4EF\], .bg-\[\#F4F1EC\]),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] :is(.bg-\[\#FAF8F5\]) {
+  background-color: #111110;
+}
+
+html[data-site-theme='dark'] main :is(.bg-\[\#FAF8F5\], .bg-\[\#FCFBF9\], .bg-\[\#F8F6F2\]\/70, .bg-\[\#F8F6F2\]\/60, .bg-\[\#F8F6F2\]\/50, .bg-\[\#F8F6F2\]\/40) {
+  background-color: #161614;
+}
+
+html[data-site-theme='dark'] main :is(.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/85, .bg-white\/80, .bg-white\/70),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .bg-white {
+  background-color: #1B1B19;
+}
+
+html[data-site-theme='dark'] main :is(.bg-\[\#F3F0EA\], .bg-\[\#F2EFEA\], .bg-\[\#F1EDE6\], .bg-\[\#EFECE6\], .bg-\[\#F0ECE5\], .bg-\[\#EAE6DF\]),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .hover\:bg-\[\#EFECE6\]:hover {
+  background-color: #252522;
+}
+
+/* Pastel quick-action & icon tints tuned for dark surfaces */
+html[data-site-theme='dark'] main .bg-\[\#EDF3FA\] {
+  background-color: rgba(96, 152, 224, 0.14);
+}
+html[data-site-theme='dark'] main .hover\:bg-\[\#E3ECF7\]:hover {
+  background-color: rgba(96, 152, 224, 0.22);
+}
+html[data-site-theme='dark'] main .bg-\[\#FCF5E6\] {
+  background-color: rgba(230, 178, 76, 0.14);
+}
+html[data-site-theme='dark'] main .hover\:bg-\[\#F7ECD6\]:hover {
+  background-color: rgba(230, 178, 76, 0.22);
+}
+html[data-site-theme='dark'] main .bg-\[\#ECF6EE\] {
+  background-color: rgba(96, 180, 120, 0.14);
+}
+html[data-site-theme='dark'] main .hover\:bg-\[\#E0F0E3\]:hover {
+  background-color: rgba(96, 180, 120, 0.22);
+}
+html[data-site-theme='dark'] main .bg-\[\#F1EFFA\] {
+  background-color: rgba(150, 134, 228, 0.16);
+}
+html[data-site-theme='dark'] main .hover\:bg-\[\#E6E2F6\]:hover {
+  background-color: rgba(150, 134, 228, 0.24);
+}
+html[data-site-theme='dark'] main .bg-\[\#FDE9EA\] {
+  background-color: rgba(198, 91, 96, 0.2);
+}
+
+/* Light amber / emerald / slate alert & badge tints on dark surfaces */
+html[data-site-theme='dark'] main :is(.bg-amber-50, .bg-amber-100\/70) {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+html[data-site-theme='dark'] main .border-amber-200,
+html[data-site-theme='dark'] main .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+html[data-site-theme='dark'] main .text-amber-900 {
+  color: #FCD34D;
+}
+html[data-site-theme='dark'] main .bg-red-50 {
+  background-color: rgba(239, 68, 68, 0.14);
+}
+html[data-site-theme='dark'] main .text-red-900 {
+  color: #FCA5A5;
+}
+
+/* Dark-surface borders */
+html[data-site-theme='dark'] main :is(.border-\[\#E8E3DC\], .border-\[\#E8E3DC\]\/80, .border-\[\#E5E1D8\], .border-\[\#ECE7DF\], .border-\[\#EFEBE4\], .border-\[\#D6D0C7\], .border-\[\#D9D2C6\]),
+html[data-site-theme='dark'] main .divide-\[\#E8E3DC\] > :not(:first-child),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] :is(.border-\[\#E5E1D8\], .bg-\[\#E5E1D8\]) {
+  border-color: rgba(255, 255, 255, 0.11);
+}
+
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .h-px.bg-\[\#E5E1D8\] {
+  background-color: rgba(255, 255, 255, 0.11);
+}
+
+/* Crisp dark-mode typography (leaving elements with explicit light text inside dark pills untouched) */
+html[data-site-theme='dark'] main :is(.text-\[\#171717\], .text-\[\#20211F\]):not(.bg-\[\#F6F4EF\]):not(.bg-\[\#F4F1EC\]),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] :is(.text-\[\#171717\], .text-\[\#20211F\]):not(.bg-\[\#F6F4EF\]):not(.bg-\[\#F4F1EC\]) {
+  color: #F4F1EC;
+}
+
+html[data-site-theme='dark'] main :is(.text-\[\#242323\], .text-\[\#4A4945\]),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .text-\[\#242323\] {
+  color: #E2DFD7;
+}
+
+html[data-site-theme='dark'] main :is(.text-\[\#64635E\], .text-\[\#77736F\]),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .text-\[\#77736F\] {
+  color: #A4A097;
+}
+
+html[data-site-theme='dark'] main :is(.text-\[\#2F4430\], .text-\[\#2F5C38\]),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .text-\[\#5C725B\] {
+  color: #9AD0A8;
+}
+
+html[data-site-theme='dark'] main .text-\[\#2F5C8F\] {
+  color: #93C5FD;
+}
+
+html[data-site-theme='dark'] main .text-\[\#8F6518\] {
+  color: #F6C86E;
+}
+
+html[data-site-theme='dark'] main .text-\[\#8E2F34\] {
+  color: #F09A9E;
+}
+
+/* Invert solid charcoal buttons cleanly on dark surfaces */
+html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .bg-\[\#171717\] {
+  background-color: #F4F1EC;
+  color: #141413;
+}
+
+html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *):hover,
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .bg-\[\#171717\]:hover {
+  background-color: #A83D42;
+  color: #FFFFFF;
+}
+
+html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *) .text-\[\#F8F6F2\],
+html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *).text-\[\#F8F6F2\] {
+  color: #141413;
+}
+
+html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *):hover .text-\[\#F8F6F2\],
+html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *).text-\[\#F8F6F2\]:hover {
+  color: #FFFFFF;
+}
+
+/* Sliding active pill labels (white pill on dark surface gets charcoal text) */
+html[data-site-theme='dark'] main [data-sliding-pill='true'][data-active='true'][data-tone='dark'],
+html[data-site-theme='dark'] main [role='tab'][aria-selected='true'] {
+  color: #141413;
+}
+
+html[data-site-theme='dark'] main [role='tab'][aria-selected='true'] .bg-white\/20 {
+  background-color: rgba(20, 20, 19, 0.14);
+  color: #141413;
+}
+
+/* Cookie consent dialog dark surface */
+html[data-site-theme='dark'] [aria-label='Cookie preferences'] {
+  background-color: rgba(24, 24, 22, 0.96);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #F4F1EC;
+  box-shadow: 0 20px 52px -14px rgba(0, 0, 0, 0.72);
+}
+
+html[data-site-theme='dark'] [aria-label='Cookie preferences'] p {
+  color: #B4B0A7;
+}
+
+html[data-site-theme='dark'] [aria-label='Cookie preferences'] button[aria-label*='essential cookies'] {
+  color: #A4A097;
+}
+
+html[data-site-theme='dark'] [aria-label='Cookie preferences'] button[aria-label*='essential cookies']:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #F4F1EC;
+}
+
+html[data-site-theme='dark'] [aria-label='Cookie preferences'] .bg-\[\#F8F6F2\] {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #F4F1EC;
+}
+
+html[data-site-theme='dark'] [aria-label='Cookie preferences'] .bg-\[\#171717\] {
+  background-color: #F4F1EC;
+  color: #141413;
+}
+
+html[data-site-theme='dark'] [aria-label='Cookie preferences'] .bg-\[\#171717\]:hover {
+  background-color: #A83D42;
+  color: #FFFFFF;
+}
+
+/* Form controls inside main on dark surfaces */
+html[data-site-theme='dark'] main :is(input:not([type='checkbox']):not([type='radio']):not([type='hidden']), textarea, select):not(.bg-transparent):not(.concept-root *) {
+  background-color: #151513;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #F4F1EC;
+}
+
+html[data-site-theme='dark'] main :is(input, textarea):not(.concept-root *)::placeholder {
+  color: rgba(244, 241, 236, 0.42);
+}
+
+html[data-site-theme='dark'] main .hover\:bg-\[\#F3F0EA\]:hover,
+html[data-site-theme='dark'] main .hover\:bg-\[\#F8F6F2\]:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+html[data-site-theme='dark'] main .hover\:text-\[\#171717\]:hover {
+  color: #FFFFFF;
 }

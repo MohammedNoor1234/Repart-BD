@@ -97,6 +97,57 @@ export interface SupportConversationTurn {
   text: string;
 }
 
+/**
+ * Gemini's generateContent REST API requires `contents` to start with role "user"
+ * and strictly alternate user/model turns. Drops leading model messages and merges
+ * consecutive same-role entries so multi-turn chats never trigger HTTP 400.
+ */
+export function normalizeGeminiContents(
+  history: SupportConversationTurn[],
+  currentQuestion: string
+): { role: 'user' | 'model'; parts: { text: string }[] }[] {
+  const merged: { role: 'user' | 'model'; text: string }[] = [];
+
+  for (const turn of history) {
+    const text = turn.text.trim().slice(0, 600);
+    if (!text) continue;
+    const role: 'user' | 'model' = turn.role === 'assistant' ? 'model' : 'user';
+    if (merged.length === 0 && role === 'model') {
+      continue;
+    }
+    const prev = merged[merged.length - 1];
+    if (prev && prev.role === role) {
+      prev.text = `${prev.text}\n${text}`.slice(0, 1200);
+    } else {
+      merged.push({ role, text });
+    }
+  }
+
+  const question = currentQuestion.trim();
+  const last = merged[merged.length - 1];
+  if (last && last.role === 'user') {
+    last.text = `${last.text}\n${question}`.slice(0, 1200);
+  } else {
+    merged.push({ role: 'user', text: question });
+  }
+
+  return merged.map((m) => ({
+    role: m.role,
+    parts: [{ text: m.text }],
+  }));
+}
+
+function extractGeminiAnswerText(data: {
+  candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+}): string {
+  const parts = data.candidates?.[0]?.content?.parts ?? [];
+  return parts
+    .filter((p) => !p.thought && typeof p.text === 'string' && p.text.trim().length > 0)
+    .map((p) => p.text!.trim())
+    .join('\n')
+    .trim();
+}
+
 export async function generateSupportReply(params: {
   question: string;
   knowledge: ApprovedSupportKnowledge;
@@ -126,13 +177,16 @@ export async function generateSupportReply(params: {
 
   if (geminiKey) {
     const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-    const geminiContents = [
-      ...safeHistory.map((turn) => ({
-        role: turn.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: turn.text }],
-      })),
-      { role: 'user', parts: [{ text: params.question }] },
-    ];
+    const geminiContents = normalizeGeminiContents(safeHistory, params.question);
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0.2,
+      maxOutputTokens: 700,
+    };
+    // Gemini 2.5 Flash enables thinking by default; turn off hidden reasoning tokens so
+    // fast support replies don't truncate or return empty text parts.
+    if (/^gemini-2\.5/i.test(model)) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
     try {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
@@ -142,7 +196,7 @@ export async function generateSupportReply(params: {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents: geminiContents,
-            generationConfig: { temperature: 0.2, maxOutputTokens: 450 },
+            generationConfig,
           }),
           cache: 'no-store',
           signal: AbortSignal.timeout(AI_TIMEOUT_MS),
@@ -158,9 +212,9 @@ export async function generateSupportReply(params: {
         });
       } else {
         const data = (await res.json()) as {
-          candidates?: { content?: { parts?: { text?: string }[] } }[];
+          candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
         };
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        const text = extractGeminiAnswerText(data);
         if (text) {
           return {
             reply: text,
@@ -185,7 +239,10 @@ export async function generateSupportReply(params: {
         reason: isTimeout ? 'timeout' : 'network_or_runtime_error',
       });
     }
-  } else if (openaiKey) {
+  }
+
+  // Try OpenAI if Gemini is unconfigured or returned an error/empty response.
+  if (openaiKey) {
     const model = (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim();
     try {
       const res = await fetch('https://api.openai.com/v1/chat/completions', {

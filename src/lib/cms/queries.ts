@@ -1,6 +1,7 @@
-import { unstable_noStore as noStore } from 'next/cache';
+import { unstable_cache, unstable_noStore as noStore } from 'next/cache';
 import { getServerAuthContext } from '@/lib/auth/session';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { createPublicSupabaseClient } from '@/lib/supabase/public';
 import { sanitizePostgrestSearch } from '@/lib/supabase/search';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { sanitizeAuditJson } from './validation';
@@ -288,23 +289,31 @@ export async function getAdminCmsData(filters: {
   };
 }
 
+const fetchPublicAnnouncementsCached = unstable_cache(
+  async (): Promise<SiteAnnouncement[]> => {
+    try {
+      const supabase = createPublicSupabaseClient();
+      const { data } = await supabase
+        .from('site_settings')
+        .select('value')
+        .eq('key', 'announcements')
+        .maybeSingle();
+      if (!data?.value) return [];
+      return normalizeAnnouncementsSetting(data.value);
+    } catch {
+      return [];
+    }
+  },
+  ['public-announcements-v1'],
+  { revalidate: 60 }
+);
+
 /**
  * Public read helper used by RootLayout to display only active, published, date-valid announcements.
- * Returns [] cleanly when Supabase is unconfigured or no announcements are active.
+ * Uses a cookie-free anon client cached for 60s; date-window filtering runs on every read.
  */
 export async function getActivePublicAnnouncements(): Promise<SiteAnnouncement[]> {
   if (!isSupabaseConfigured()) return [];
-  try {
-    const supabase = await createServerSupabaseClient();
-    const { data } = await supabase
-      .from('site_settings')
-      .select('value')
-      .eq('key', 'announcements')
-      .maybeSingle();
-    if (!data?.value) return [];
-    const all = normalizeAnnouncementsSetting(data.value);
-    return filterActiveAnnouncements(all);
-  } catch {
-    return [];
-  }
+  const all = await fetchPublicAnnouncementsCached();
+  return filterActiveAnnouncements(all);
 }

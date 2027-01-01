@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/cache', () => ({
   revalidatePath: mocks.revalidatePath,
+  unstable_cache: (fn: unknown) => fn,
 }));
 
 vi.mock('@/lib/supabase/config', () => ({

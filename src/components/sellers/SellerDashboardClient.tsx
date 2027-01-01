@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { Archive, Loader2, PackagePlus, Pencil, ShieldCheck, X } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { getToneBadgeClasses } from '@/lib/domain/customer-guidance';
 import { formatBdt } from '@/lib/domain/pricing';
@@ -117,18 +118,16 @@ export function SellerDashboardClient({ data }: { data: SellerDashboardData }) {
               placeholder="SKU (e.g. SLR-RAM-01) *"
               className="rounded-lg border border-[#E8E3DC] px-3 py-2 font-mono uppercase"
             />
-            <select
+            <FilterSelect
               name="categoryId"
-              required
-              className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2"
-            >
-              <option value="">Category *</option>
-              {data.categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              ariaLabel="Product category"
+              variant="field"
+              defaultValue=""
+              options={[
+                { value: '', label: 'Category *' },
+                ...data.categories.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
             <input
               name="priceBdt"
               type="number"
@@ -145,27 +144,28 @@ export function SellerDashboardClient({ data }: { data: SellerDashboardData }) {
               placeholder="Stock qty *"
               className="rounded-lg border border-[#E8E3DC] px-3 py-2 font-mono"
             />
-            <select
+            <FilterSelect
               name="conditionGrade"
+              ariaLabel="Condition grade"
+              variant="field"
               defaultValue="B"
-              className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2"
-            >
-              {['A', 'B', 'C', 'D', 'E'].map((g) => (
-                <option key={g} value={g}>
-                  Grade {g}
-                </option>
-              ))}
-            </select>
-            <select
+              options={['A', 'B', 'C', 'D', 'E'].map((g) => ({
+                value: g,
+                label: `Grade ${g}`,
+              }))}
+            />
+            <FilterSelect
               name="testStatus"
+              ariaLabel="Test status"
+              variant="field"
               defaultValue="tested_working"
-              className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2"
-            >
-              <option value="tested_working">Tested Working</option>
-              <option value="partially_tested">Partially Tested</option>
-              <option value="untested">Untested</option>
-              <option value="failed_donor">Failed / Donor</option>
-            </select>
+              options={[
+                { value: 'tested_working', label: 'Tested Working' },
+                { value: 'partially_tested', label: 'Partially Tested' },
+                { value: 'untested', label: 'Untested' },
+                { value: 'failed_donor', label: 'Failed / Donor' },
+              ]}
+            />
             <input
               name="shortDescription"
               required
@@ -245,29 +245,28 @@ export function SellerDashboardClient({ data }: { data: SellerDashboardData }) {
                 aria-label="Stock quantity"
                 className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2 font-mono"
               />
-              <select
+              <FilterSelect
                 name="conditionGrade"
+                ariaLabel="Condition grade"
+                variant="field"
                 defaultValue={editingProduct.conditionGrade ?? 'B'}
-                aria-label="Condition grade"
-                className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2"
-              >
-                {['A', 'B', 'C', 'D', 'E'].map((g) => (
-                  <option key={g} value={g}>
-                    Grade {g}
-                  </option>
-                ))}
-              </select>
-              <select
+                options={['A', 'B', 'C', 'D', 'E'].map((g) => ({
+                  value: g,
+                  label: `Grade ${g}`,
+                }))}
+              />
+              <FilterSelect
                 name="testStatus"
+                ariaLabel="Test status"
+                variant="field"
                 defaultValue={editingProduct.testStatus ?? 'tested_working'}
-                aria-label="Test status"
-                className="rounded-lg border border-[#E8E3DC] bg-white px-3 py-2"
-              >
-                <option value="tested_working">Tested Working</option>
-                <option value="partially_tested">Partially Tested</option>
-                <option value="untested">Untested</option>
-                <option value="failed_donor">Failed / Donor</option>
-              </select>
+                options={[
+                  { value: 'tested_working', label: 'Tested Working' },
+                  { value: 'partially_tested', label: 'Partially Tested' },
+                  { value: 'untested', label: 'Untested' },
+                  { value: 'failed_donor', label: 'Failed / Donor' },
+                ]}
+              />
               <input
                 name="shortDescription"
                 required

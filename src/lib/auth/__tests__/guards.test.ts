@@ -37,15 +37,27 @@ describe('Fail-closed auth guards when Supabase is unconfigured (CI parity)', ()
     mocks.configured = false;
   });
 
-  it('redirects protected routes to /auth/login?next=... in middleware when Supabase env is missing', async () => {
-    for (const path of ['/dashboard', '/admin', '/admin/cms', '/admin/inspections', '/checkout']) {
+  it('redirects protected customer routes to /auth/login and admin routes to /admin/login when Supabase env is missing', async () => {
+    const dashReq = new NextRequest('http://127.0.0.1:3000/dashboard');
+    const dashRes = await middleware(dashReq);
+    expect(dashRes.status).toBe(307);
+    const dashTarget = new URL(dashRes.headers.get('location')!);
+    expect(dashTarget.pathname).toBe('/auth/login');
+    expect(dashTarget.searchParams.get('next')).toBe('/dashboard');
+
+    const checkoutReq = new NextRequest('http://127.0.0.1:3000/checkout');
+    const checkoutRes = await middleware(checkoutReq);
+    expect(checkoutRes.status).toBe(307);
+    expect(new URL(checkoutRes.headers.get('location')!).pathname).toBe('/auth/login');
+
+    for (const path of ['/admin', '/admin/dashboard', '/admin/cms', '/admin/inspections']) {
       const req = new NextRequest(`http://127.0.0.1:3000${path}`);
       const res = await middleware(req);
       expect(res.status).toBe(307);
       const location = res.headers.get('location');
       expect(location).not.toBeNull();
       const target = new URL(location!);
-      expect(target.pathname).toBe('/auth/login');
+      expect(target.pathname).toBe('/admin/login');
       expect(target.searchParams.get('next')).toBe(path);
     }
   });
@@ -63,11 +75,11 @@ describe('Fail-closed auth guards when Supabase is unconfigured (CI parity)', ()
     await expect(requireAuthenticatedUser('/dashboard')).rejects.toThrow(
       'NEXT_REDIRECT:/auth/login?next=%2Fdashboard'
     );
-    await expect(requireStaffUser('/admin')).rejects.toThrow(
-      'NEXT_REDIRECT:/auth/login?next=%2Fadmin'
+    await expect(requireStaffUser('/admin/dashboard')).rejects.toThrow(
+      'NEXT_REDIRECT:/admin/login?next=%2Fadmin%2Fdashboard'
     );
     await expect(requireAdminUser('/admin/cms')).rejects.toThrow(
-      'NEXT_REDIRECT:/auth/login?next=%2Fadmin%2Fcms'
+      'NEXT_REDIRECT:/admin/login?next=%2Fadmin%2Fcms'
     );
   });
 });

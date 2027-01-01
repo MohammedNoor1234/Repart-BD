@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
@@ -26,8 +26,8 @@ const TEST_BRAND: BrandSettings = {
   operatingHours: 'Sat-Thu 10am-7pm',
 };
 
-describe('SiteHeader role-aware Dashboard home routing', () => {
-  it('points Dashboard straight to /admin and hides duplicate Admin pill for admin users', () => {
+describe('SiteHeader strict customer/admin separation & clean layout', () => {
+  it('never exposes /admin links or top-bar Dashboard/Sell Device buttons, placing Dashboard inside the 3-bar menu', () => {
     render(
       <SiteHeader
         brand={TEST_BRAND}
@@ -38,27 +38,22 @@ describe('SiteHeader role-aware Dashboard home routing', () => {
       />
     );
 
+    // Top bar stays minimal: no Admin, Dashboard, or Sell Device buttons outside the drawer
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Dashboard' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Sell Device' })).toBeNull();
+
+    // Open the 3-bar menu drawer to verify Dashboard & Profile links
+    const menuToggles = screen.getAllByRole('button', { name: /open navigation menu/i });
+    fireEvent.click(menuToggles[0]);
+
     const dashboardLink = screen.getByRole('link', { name: 'Dashboard' });
-    expect(dashboardLink).toHaveAttribute('href', '/admin');
+    expect(dashboardLink).toHaveAttribute('href', '/dashboard');
+    expect(screen.getByRole('link', { name: 'My Profile' })).toHaveAttribute('href', '/profile');
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
   });
 
-  it('hides the public Admin pill for technicians while keeping Dashboard pointing to /dashboard', () => {
-    render(
-      <SiteHeader
-        brand={TEST_BRAND}
-        dataSource="supabase"
-        isAuthenticated
-        isStaff
-        isAdmin={false}
-      />
-    );
-
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
-    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
-  });
-
-  it('points Dashboard to /dashboard and hides Admin link for customers', () => {
+  it('hides Account Access and Open Dashboard in Services dropdown when authenticated', () => {
     render(
       <SiteHeader
         brand={TEST_BRAND}
@@ -69,7 +64,29 @@ describe('SiteHeader role-aware Dashboard home routing', () => {
       />
     );
 
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
-    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /services/i }));
+    expect(screen.queryByText('Account Access')).toBeNull();
+    expect(screen.queryByText('Create Free Account')).toBeNull();
+    expect(screen.queryByText('Open Dashboard')).toBeNull();
+    expect(screen.queryByText(/explore everything publicly/i)).toBeNull();
+    expect(screen.getByText('Sell Electronics')).toBeInTheDocument();
+  });
+
+  it('shows Account Access and Create Free Account CTA in Services dropdown when signed out', () => {
+    render(
+      <SiteHeader
+        brand={TEST_BRAND}
+        dataSource="supabase"
+        isAuthenticated={false}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /services/i }));
+    expect(screen.getByText('Account Access')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Create Free Account' })).toHaveAttribute(
+      'href',
+      '/auth/signup'
+    );
+    expect(screen.queryByText('Open Dashboard')).toBeNull();
   });
 });

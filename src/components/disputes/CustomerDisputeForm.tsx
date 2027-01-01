@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { submitDisputeAction, type DisputeActionState } from '@/lib/disputes/actions';
 import { DISPUTE_CATEGORY_LABELS } from '@/lib/disputes/validation';
 
@@ -60,17 +61,19 @@ export function CustomerDisputeForm({
             <label htmlFor={`dispute-cat-${entityId}`} className="block text-xs font-medium text-[#242323]">
               Issue Category
             </label>
-            <select
-              id={`dispute-cat-${entityId}`}
-              name="category"
-              className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-white px-3 py-2 text-xs text-[#171717]"
-            >
-              {allowedCategories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {DISPUTE_CATEGORY_LABELS[cat]}
-                </option>
-              ))}
-            </select>
+            <div className="mt-1">
+              <FilterSelect
+                id={`dispute-cat-${entityId}`}
+                name="category"
+                ariaLabel="Select issue category"
+                variant="field"
+                defaultValue={allowedCategories[0]}
+                options={allowedCategories.map((cat) => ({
+                  value: cat,
+                  label: DISPUTE_CATEGORY_LABELS[cat],
+                }))}
+              />
+            </div>
           </div>
 
           <div>

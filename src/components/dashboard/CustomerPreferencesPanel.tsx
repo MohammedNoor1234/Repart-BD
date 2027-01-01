@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { Award, Bell, Mail, Settings } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { BD_DIVISIONS } from '@/lib/domain/auth-validation';
 import {
   updateNotificationPreferencesAction,
@@ -118,32 +119,34 @@ export function CustomerPreferencesPanel({
             <label htmlFor="pref-locale" className="block text-xs font-medium text-[#242323]">
               Preferred Language
             </label>
-            <select
-              id="pref-locale"
-              name="preferredLocale"
-              defaultValue={preferences.preferredLocale}
-              className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-white px-3 py-2 text-xs"
-            >
-              <option value="en">English</option>
-              <option value="bn">বাংলা (Bangla)</option>
-            </select>
+            <div className="mt-1">
+              <FilterSelect
+                id="pref-locale"
+                name="preferredLocale"
+                ariaLabel="Preferred language"
+                variant="field"
+                defaultValue={preferences.preferredLocale}
+                options={[
+                  { value: 'en', label: 'English' },
+                  { value: 'bn', label: 'বাংলা (Bangla)' },
+                ]}
+              />
+            </div>
           </div>
           <div>
             <label htmlFor="pref-div" className="block text-xs font-medium text-[#242323]">
               Default Division
             </label>
-            <select
-              id="pref-div"
-              name="defaultDivision"
-              defaultValue={preferences.defaultDivision}
-              className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-white px-3 py-2 text-xs"
-            >
-              {BD_DIVISIONS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
+            <div className="mt-1">
+              <FilterSelect
+                id="pref-div"
+                name="defaultDivision"
+                ariaLabel="Default division"
+                variant="field"
+                defaultValue={preferences.defaultDivision}
+                options={BD_DIVISIONS.map((d) => ({ value: d, label: d }))}
+              />
+            </div>
           </div>
           <div>
             <label htmlFor="pref-dist" className="block text-xs font-medium text-[#242323]">
@@ -161,16 +164,20 @@ export function CustomerPreferencesPanel({
             <label htmlFor="pref-service" className="block text-xs font-medium text-[#242323]">
               Preferred Repair / Buyback Method
             </label>
-            <select
-              id="pref-service"
-              name="defaultServiceMethod"
-              defaultValue={preferences.defaultServiceMethod}
-              className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-white px-3 py-2 text-xs"
-            >
-              <option value="dropoff">Drop-off at Mirpur-10 Hub</option>
-              <option value="pickup">Pickup Request (Dhaka)</option>
-              <option value="courier">Nationwide Courier</option>
-            </select>
+            <div className="mt-1">
+              <FilterSelect
+                id="pref-service"
+                name="defaultServiceMethod"
+                ariaLabel="Preferred repair or buyback method"
+                variant="field"
+                defaultValue={preferences.defaultServiceMethod}
+                options={[
+                  { value: 'dropoff', label: 'Drop-off at Mirpur-10 Hub' },
+                  { value: 'pickup', label: 'Pickup Request (Dhaka)' },
+                  { value: 'courier', label: 'Nationwide Courier' },
+                ]}
+              />
+            </div>
           </div>
           <label className="flex items-center gap-2 text-xs text-[#242323] sm:col-span-2">
             <input

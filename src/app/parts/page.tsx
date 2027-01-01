@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertCircle, Search, SlidersHorizontal, X } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { ProductCard } from '@/components/marketplace/ProductCard';
+import { SlidingFilterPills } from '@/components/marketplace/SlidingFilterPills';
 import { getMarketplaceProducts } from '@/lib/data/repository';
 import { CONDITION_GRADES, TEST_STATUS_LABELS } from '@/lib/domain/grades';
 import type { ConditionGrade, TestStatus } from '@/types/domain';
@@ -132,7 +134,7 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
       <div className="repart-grid-bg border-b border-[#E8E3DC] bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+        <div className="mx-auto max-w-[1384px] px-5 py-10 sm:px-7 sm:py-12 lg:px-10">
           <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
             Marketplace · {isSample ? 'Sample Preview' : 'Verified Inventory'}
           </span>
@@ -151,46 +153,37 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
             .
           </p>
 
-          {/* One-click category navigation strip */}
+          {/* One-click sliding category navigation strip */}
           {categories.length > 0 && (
-            <nav
-              aria-label="Filter by category"
-              className="mt-6 flex flex-wrap items-center gap-2"
-            >
-              <Link
-                href={buildFilterUrl(params, { category: undefined })}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  !params.category
-                    ? 'border-[#171717] bg-[#171717] text-[#F8F6F2]'
-                    : 'border-[#E8E3DC] bg-white text-[#77736F] hover:border-[#171717]/40 hover:text-[#171717]'
-                }`}
-              >
-                All Categories
-              </Link>
-              {categories.map((cat) => {
-                const isActive = params.category === cat.slug;
-                return (
-                  <Link
-                    key={cat.id}
-                    href={buildFilterUrl(params, { category: cat.slug })}
-                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                      isActive
-                        ? 'border-[#A83D42] bg-[#A83D42] text-white'
-                        : 'border-[#E8E3DC] bg-white text-[#77736F] hover:border-[#A83D42]/45 hover:text-[#171717]'
-                    }`}
-                  >
-                    {cat.name}
-                  </Link>
-                );
-              })}
-            </nav>
+            <div className="mt-6">
+              <SlidingFilterPills
+                ariaLabel="Filter by category"
+                layoutId="parts-category-pill"
+                items={[
+                  {
+                    key: 'all',
+                    label: 'All Categories',
+                    href: buildFilterUrl(params, { category: undefined }),
+                    active: !params.category,
+                    tone: 'dark',
+                  },
+                  ...categories.map((cat) => ({
+                    key: cat.id,
+                    label: cat.name,
+                    href: buildFilterUrl(params, { category: cat.slug }),
+                    active: params.category === cat.slug,
+                    tone: 'red' as const,
+                  })),
+                ]}
+              />
+            </div>
           )}
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Liquid-glass GET Filter Form */}
-        <form method="GET" action="/parts" className="glass-panel rounded-3xl p-4 sm:p-5">
+      <div className="mx-auto max-w-[1384px] px-5 py-8 sm:px-7 lg:px-10">
+        {/* Liquid-glass GET Filter Form — elevated stacking context so popovers render above cards */}
+        <form method="GET" action="/parts" className="glass-panel relative z-30 rounded-3xl p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             <div className="relative sm:col-span-2 lg:col-span-4">
               <Search className="pointer-events-none absolute top-2.5 left-3.5 h-4 w-4 text-[#77736F]" />
@@ -219,19 +212,15 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
             </div>
 
             <div className="lg:col-span-2">
-              <select
+              <FilterSelect
                 name="category"
+                ariaLabel="Filter by category"
                 defaultValue={params.category ?? ''}
-                aria-label="Filter by category"
-                className="w-full rounded-full border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs font-medium text-[#171717] focus:border-[#A83D42] focus:outline-none"
-              >
-                <option value="">All Categories</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.slug}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: 'All Categories' },
+                  ...categories.map((c) => ({ value: c.slug, label: c.name })),
+                ]}
+              />
             </div>
 
             <div className="lg:col-span-2">
@@ -252,35 +241,45 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
             </div>
 
             <div className="lg:col-span-2">
-              <select
+              <FilterSelect
                 name="grade"
+                ariaLabel="Filter by condition grade"
                 defaultValue={params.grade ?? ''}
-                aria-label="Filter by condition grade"
-                className="w-full rounded-full border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs font-medium text-[#171717] focus:border-[#A83D42] focus:outline-none"
-              >
-                <option value="">All Grades (A–E)</option>
-                {grades.map((g) => (
-                  <option key={g} value={g}>
-                    {CONDITION_GRADES[g].shortLabel}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: 'All Grades (A–E)', description: 'Show every condition tier' },
+                  ...grades.map((g) => ({
+                    value: g,
+                    label: CONDITION_GRADES[g].shortLabel,
+                    description: CONDITION_GRADES[g].title.split('—')[1]?.trim() ?? CONDITION_GRADES[g].title,
+                    dotClass:
+                      g === 'A'
+                        ? 'bg-[#849B83]'
+                        : g === 'B'
+                          ? 'bg-[#5E8275]'
+                          : g === 'C'
+                            ? 'bg-amber-500'
+                            : g === 'D'
+                              ? 'bg-[#A83D42]'
+                              : 'bg-[#77736F]',
+                  })),
+                ]}
+              />
             </div>
 
             <div className="lg:col-span-2">
-              <select
+              <FilterSelect
                 name="testStatus"
+                ariaLabel="Filter by test status"
                 defaultValue={params.testStatus ?? ''}
-                aria-label="Filter by test status"
-                className="w-full rounded-full border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs font-medium text-[#171717] focus:border-[#A83D42] focus:outline-none"
-              >
-                <option value="">All Test States</option>
-                {testStatuses.map((ts) => (
-                  <option key={ts} value={ts}>
-                    {TEST_STATUS_LABELS[ts].label}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: 'All Test States' },
+                  ...testStatuses.map((ts) => ({
+                    value: ts,
+                    label: TEST_STATUS_LABELS[ts].label,
+                    dotClass: TEST_STATUS_LABELS[ts].dotClass,
+                  })),
+                ]}
+              />
             </div>
           </div>
 
@@ -321,19 +320,22 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
                 <span>In stock only</span>
               </label>
 
-              <label className="inline-flex items-center gap-2 text-xs text-[#77736F]">
+              <div className="inline-flex items-center gap-2 text-xs text-[#77736F]">
                 <span>Sort:</span>
-                <select
-                  name="sort"
-                  defaultValue={params.sort ?? 'newest'}
-                  aria-label="Sort products"
-                  className="rounded-full border border-[#E8E3DC] bg-white px-3 py-1.5 text-xs font-medium text-[#171717] focus:border-[#A83D42] focus:outline-none"
-                >
-                  <option value="newest">Newest first</option>
-                  <option value="price_asc">Price: Low to High</option>
-                  <option value="price_desc">Price: High to Low</option>
-                </select>
-              </label>
+                <div className="w-[175px]">
+                  <FilterSelect
+                    name="sort"
+                    ariaLabel="Sort products"
+                    compact
+                    defaultValue={params.sort ?? 'newest'}
+                    options={[
+                      { value: 'newest', label: 'Newest first' },
+                      { value: 'price_asc', label: 'Price: Low to High' },
+                      { value: 'price_desc', label: 'Price: High to Low' },
+                    ]}
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="flex items-center gap-2">
@@ -442,7 +444,7 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
           </div>
         ) : (
           <>
-            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="relative z-0 mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {products.map((product) => (
                 <ProductCard key={product.id} product={product} isSampleData={isSample} />
               ))}

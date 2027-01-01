@@ -52,7 +52,7 @@ export default async function PartnersPage() {
     <div className="min-h-screen bg-[#F8F6F2]">
       {/* Editorial Hero */}
       <section className="repart-grid-bg border-b border-[#E8E3DC] bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8 lg:py-18">
+        <div className="mx-auto max-w-[1384px] px-5 py-14 sm:px-7 lg:px-10 lg:py-18">
           <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
             B2B Repair Network · Bangladesh
           </span>
@@ -65,7 +65,7 @@ export default async function PartnersPage() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1384px] px-5 py-12 sm:px-7 lg:px-10">
         {/* Benefits Grid */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {BENEFITS.map((b) => {

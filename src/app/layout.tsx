@@ -1,19 +1,21 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Instrument_Serif, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
+import '@/styles/concept/concept.css';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
+import { LazyGlobalOverlays } from '@/components/layout/LazyGlobalOverlays';
 import { CartProvider } from '@/components/cart/CartProvider';
-import { CartDrawer } from '@/components/cart/CartDrawer';
 import { WishlistProvider } from '@/components/wishlist/WishlistProvider';
-import { WishlistDrawer } from '@/components/wishlist/WishlistDrawer';
-import { FloatingSupportWidget } from '@/components/support/FloatingSupportWidget';
 import { MotionProvider } from '@/components/motion/MotionPrimitives';
 import { AnnouncementBanner } from '@/components/shared/AnnouncementBanner';
+import { ConceptChromeGate } from '@/components/concept/ConceptChromeGate';
+import { SiteThemeStateProvider } from '@/components/concept/ConceptThemeProvider';
 import { getAiSupportConfigStatus } from '@/lib/ai-support/provider';
 import { getActivePublicAnnouncements } from '@/lib/cms/queries';
 import { getSiteBrandSettings } from '@/lib/data/repository';
 import { getServerAuthContext } from '@/lib/auth/session';
+import { getHeaderNotificationPreview } from '@/lib/notifications/header-preview';
 import {
   buildOrganizationJsonLd,
   buildWebSiteJsonLd,
@@ -87,6 +89,9 @@ export default async function RootLayout({
     getServerAuthContext(),
     getActivePublicAnnouncements(),
   ]);
+  const headerNotif = auth.userId
+    ? await getHeaderNotificationPreview(auth.userId)
+    : { items: [], unreadCount: 0 };
   const aiStatus = getAiSupportConfigStatus();
 
   return (
@@ -114,29 +119,35 @@ export default async function RootLayout({
           Skip to main content
         </a>
         <MotionProvider>
-          <CartProvider>
-            <WishlistProvider isAuthenticated={Boolean(auth.userId)}>
-              <SiteHeader
-                brand={brand}
-                dataSource={source}
-                isAuthenticated={Boolean(auth.userId)}
-                isStaff={auth.isStaff}
-                isAdmin={auth.isAdmin}
-              />
-              <AnnouncementBanner announcements={announcements} />
-              <main id="main-content" className="flex-1">
-                {children}
-              </main>
-              <SiteFooter brand={brand} />
-              <CartDrawer />
-              <WishlistDrawer />
-              <FloatingSupportWidget
-                configuredProvider={aiStatus.provider}
-                userEmail={auth.email ?? undefined}
-                userName={auth.profile?.fullName ?? undefined}
-              />
-            </WishlistProvider>
-          </CartProvider>
+          <SiteThemeStateProvider>
+            <CartProvider>
+              <WishlistProvider isAuthenticated={Boolean(auth.userId)}>
+                <ConceptChromeGate>
+                  <SiteHeader
+                    brand={brand}
+                    dataSource={source}
+                    isAuthenticated={Boolean(auth.userId)}
+                    isStaff={auth.isStaff}
+                    isAdmin={auth.isAdmin}
+                    notifications={headerNotif.items}
+                    unreadNotificationCount={headerNotif.unreadCount}
+                  />
+                  <AnnouncementBanner announcements={announcements} />
+                </ConceptChromeGate>
+                <main id="main-content" className="flex-1">
+                  {children}
+                </main>
+                <ConceptChromeGate>
+                  <SiteFooter brand={brand} />
+                  <LazyGlobalOverlays
+                    configuredProvider={aiStatus.provider}
+                    userEmail={auth.email ?? undefined}
+                    userName={auth.profile?.fullName ?? undefined}
+                  />
+                </ConceptChromeGate>
+              </WishlistProvider>
+            </CartProvider>
+          </SiteThemeStateProvider>
         </MotionProvider>
       </body>
     </html>

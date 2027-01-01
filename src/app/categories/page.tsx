@@ -22,7 +22,7 @@ export default async function CategoriesIndexPage() {
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
       <div className="repart-grid-bg border-b border-[#E8E3DC] bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+        <div className="mx-auto max-w-[1384px] px-5 py-10 sm:px-7 sm:py-12 lg:px-10">
           <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-[#77736F]">
             <Link href="/" className="hover:text-[#171717]">
               Home
@@ -32,7 +32,7 @@ export default async function CategoriesIndexPage() {
           </nav>
 
           <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
-            Hardware Taxonomy · {isSample ? 'Sample Development Seed' : 'Live Database'}
+            Hardware Taxonomy · {isSample ? 'Sample Development Seed' : 'Verified Inventory'}
           </span>
           <h1 className="mt-2 font-serif text-4xl tracking-[-0.025em] text-[#171717] sm:text-5xl">
             Browse by <span className="italic">category</span>
@@ -44,7 +44,7 @@ export default async function CategoriesIndexPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1384px] px-5 py-10 sm:px-7 lg:px-10">
         {loadError && (
           <div
             role="alert"

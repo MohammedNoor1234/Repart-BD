@@ -2,27 +2,32 @@
 
 import { useActionState, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowRight,
+  ArrowUpRight,
   Bell,
   ClipboardList,
-  LogOut,
+  Compass,
   MapPin,
+  Menu,
   MessageSquare,
   Package,
   PackageSearch,
   Plus,
-  RotateCcw,
+  Search,
   Settings,
+  ShoppingBag,
   Smartphone,
   Store,
   Trash2,
   User,
   Wrench,
+  X,
 } from 'lucide-react';
-import { ChangePasswordForm } from '@/components/auth/ChangePasswordForm';
 import { CustomerPreferencesPanel } from '@/components/dashboard/CustomerPreferencesPanel';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import {
   CustomerPartnerStatusSummary,
   CustomerPartRequestsPanel,
@@ -36,7 +41,6 @@ import type {
 } from '@/lib/notifications/preferences';
 import type { CustomerPreferencesLoadResult } from '@/lib/preferences/queries';
 import { CustomerRepairsPanel } from '@/components/repairs/CustomerRepairsPanel';
-import { MetricCard } from '@/components/shared/MetricCard';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { NotificationList } from '@/components/notifications/NotificationList';
@@ -46,8 +50,6 @@ import {
   createAddressAction,
   deleteAddressAction,
   setDefaultAddressAction,
-  signOutAction,
-  updateProfileAction,
   type AuthActionState,
 } from '@/lib/auth/actions';
 import { BD_DIVISIONS } from '@/lib/domain/auth-validation';
@@ -136,7 +138,6 @@ interface DashboardClientProps {
 
 type TabKey =
   | 'overview'
-  | 'profile'
   | 'preferences'
   | 'addresses'
   | 'buybacks'
@@ -156,7 +157,6 @@ const VALID_TABS: ReadonlySet<TabKey> = new Set([
   'addresses',
   'notifications',
   'preferences',
-  'profile',
 ]);
 
 function normalizeDashboardTab(raw?: string): TabKey {
@@ -176,7 +176,6 @@ const TABS: { key: TabKey; label: string; icon: typeof User }[] = [
   { key: 'addresses', label: 'Addresses', icon: MapPin },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'preferences', label: 'Preferences', icon: Settings },
-  { key: 'profile', label: 'Profile', icon: User },
 ];
 
 function formatOrderStatus(status: string): string {
@@ -213,19 +212,18 @@ export function DashboardClient({
   const [activeTab, setActiveTabState] = useState<TabKey>(() =>
     normalizeDashboardTab(initialTab)
   );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [chartMode, setChartMode] = useState<'all' | 'open'>('all');
   const [showAddressForm, setShowAddressForm] = useState(false);
 
   function setActiveTab(tab: TabKey) {
     setActiveTabState(tab);
+    setMobileMenuOpen(false);
     if (typeof window !== 'undefined') {
       const nextUrl = tab === 'overview' ? '/dashboard' : `/dashboard?tab=${tab}`;
       window.history.replaceState(null, '', nextUrl);
     }
   }
-  const [profileState, profileAction, profilePending] = useActionState(
-    updateProfileAction,
-    INITIAL_STATE
-  );
   const [addressState, addressAction, addressPending] = useActionState(
     createAddressAction,
     INITIAL_STATE
@@ -234,417 +232,646 @@ export function DashboardClient({
 
   const recentOrders = orders.slice(0, 3);
   const recentBuybacks = buybacks.slice(0, 3);
+  const recentAlerts = notifications.slice(0, 3);
 
-  return (
-    <div className="min-h-[78vh] bg-[#F8F6F2] py-8 sm:py-10">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* Compact functional header */}
-        <div className="flex flex-col justify-between gap-4 border-b border-[#E8E3DC] pb-6 sm:flex-row sm:items-end">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#77736F]">
-              <span>Customer Portal</span>
-              {roles.map((role) => (
-                <span
-                  key={role}
-                  className={`rounded-full px-2 py-0.5 text-[10px] ${
-                    role === 'admin' || role === 'technician'
-                      ? 'bg-[#A83D42]/12 text-[#A83D42]'
-                      : 'bg-[#E8E3DC] text-[#242323]'
-                  }`}
-                >
-                  {role}
-                </span>
-              ))}
-            </div>
-            <h1 className="mt-1.5 font-serif text-3xl tracking-[-0.02em] text-[#171717] sm:text-4xl">
-              {profile.fullName || 'Welcome'}
-            </h1>
-            <p className="text-xs text-[#77736F]">{profile.email}</p>
-          </div>
+  const initials = (profile.fullName || profile.email || 'RP')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || 'RP';
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/seller"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E8E3DC] bg-white px-4 py-2 text-xs font-medium text-[#171717] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
-            >
-              <Store className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Seller Portal</span>
-            </Link>
-            <Link
-              href="/sell-electronics"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#A83D42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#8E2F34]"
-            >
-              <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Sell Device</span>
-            </Link>
-            <form action={signOutAction}>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E8E3DC] bg-white px-4 py-2 text-xs font-medium text-[#242323] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Sign Out</span>
-              </button>
-            </form>
-          </div>
+  const openOrdersCount = orders.filter(
+    (o) => !['delivered', 'cancelled', 'refunded'].includes(o.status)
+  ).length;
+  const openBuybacksCount = buybacks.filter(
+    (b) => !['paid', 'rejected', 'returned', 'cancelled', 'closed'].includes(b.status)
+  ).length;
+  const openRepairsCount = repairs.filter(
+    (r) => !['completed', 'rejected', 'cancelled'].includes(r.status)
+  ).length;
+  const openPartRequestsCount = partRequests.filter(
+    (r) => !['fulfilled', 'closed', 'cancelled', 'rejected'].includes(String(r.status ?? ''))
+  ).length;
+
+  const totalTracked = orders.length + buybacks.length + repairs.length;
+  const completedTracked =
+    orders.filter((o) => o.status === 'delivered').length +
+    buybacks.filter((b) => ['paid', 'closed', 'recovered'].includes(b.status)).length +
+    repairs.filter((r) => r.status === 'completed').length;
+  const completionPct = totalTracked > 0 ? Math.round((completedTracked / totalTracked) * 100) : 0;
+
+  const chartBars =
+    chartMode === 'all'
+      ? [
+          { label: 'Orders', value: counts.orders },
+          { label: 'Buybacks', value: counts.buybacks },
+          { label: 'Repairs', value: counts.repairs ?? 0 },
+          { label: 'Requests', value: counts.partRequests ?? 0 },
+          { label: 'Refunds', value: counts.refunds ?? 0 },
+          { label: 'Alerts', value: counts.unreadNotifications },
+        ]
+      : [
+          { label: 'Orders', value: openOrdersCount },
+          { label: 'Buybacks', value: openBuybacksCount },
+          { label: 'Repairs', value: openRepairsCount },
+          { label: 'Requests', value: openPartRequestsCount },
+          { label: 'Alerts', value: counts.unreadNotifications },
+        ];
+  const maxBar = Math.max(1, ...chartBars.map((b) => b.value));
+
+  const renderSidebarContent = () => (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between px-4 pb-5 pt-2">
+        <div>
+          <span className="block text-[16px] font-semibold tracking-[-0.02em] text-[#171717]">
+            RePart BD
+          </span>
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#77736F]">
+            Customer Portal
+          </span>
         </div>
-
-        {/* Non-fatal section load warning */}
-        {loadWarning && (
-          <div
-            role="alert"
-            className="mt-5 flex items-start gap-2 rounded-2xl border border-[#A83D42]/35 bg-[#A83D42]/[0.06] p-3.5 text-xs text-[#8E2F34]"
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{loadWarning}</span>
-          </div>
-        )}
-
-        {/* Clean wrapping pill bar on tablet/desktop; swipeable single row on small phones */}
-        <div
-          role="tablist"
-          aria-label="Dashboard sections"
-          className="mt-6 flex flex-nowrap gap-1.5 overflow-x-auto border-b border-[#E8E3DC] pb-3 sm:flex-wrap sm:overflow-visible"
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-label="Close dashboard menu"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#77736F] hover:bg-[#F2EFEA] lg:hidden"
         >
-          {TABS.map((t) => {
-            const Icon = t.icon;
-            const active = activeTab === t.key;
-            const badge =
-              t.key === 'notifications' && counts.unreadNotifications > 0
-                ? counts.unreadNotifications
-                : t.key === 'buybacks' && counts.buybacks > 0
-                  ? counts.buybacks
-                  : t.key === 'orders' && counts.orders > 0
-                    ? counts.orders
-                    : t.key === 'repairs' && (counts.repairs ?? 0) > 0
-                      ? (counts.repairs ?? null)
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div
+        role="tablist"
+        aria-label="Dashboard sections"
+        className="flex-1 space-y-1 overflow-y-auto px-2"
+      >
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.key;
+          const badge =
+            t.key === 'notifications' && counts.unreadNotifications > 0
+              ? counts.unreadNotifications
+              : t.key === 'buybacks' && counts.buybacks > 0
+                ? counts.buybacks
+                : t.key === 'orders' && counts.orders > 0
+                  ? counts.orders
+                  : t.key === 'repairs' && (counts.repairs ?? 0) > 0
+                    ? (counts.repairs ?? null)
                     : t.key === 'requests' && (counts.partRequests ?? 0) > 0
                       ? counts.partRequests
                       : null;
 
-            return (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(t.key)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-[#171717] text-[#F8F6F2]'
-                    : 'text-[#77736F] hover:bg-white hover:text-[#171717]'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.label}</span>
-                {badge !== null && (
-                  <span
-                    className={`ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[9.5px] font-semibold ${
-                      active
-                        ? 'bg-[#F8F6F2]/20 text-[#F8F6F2]'
-                        : t.key === 'notifications'
-                          ? 'bg-[#A83D42] text-white'
-                          : 'bg-[#E8E3DC] text-[#242323]'
-                    }`}
-                  >
-                    {badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(t.key)}
+              className={`press-feedback relative flex w-full items-center justify-between gap-2 rounded-full px-3.5 py-2.5 text-left text-[12.5px] font-medium transition-colors ${
+                active
+                  ? 'text-[#F8F6F2]'
+                  : 'text-[#64635E] hover:bg-[#F3F0EA] hover:text-[#171717]'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="dashboard-sidebar-pill"
+                  transition={{ type: 'spring', stiffness: 330, damping: 30, mass: 0.8 }}
+                  className="absolute inset-0 z-0 rounded-full bg-[#171717] shadow-sm"
+                />
+              )}
+              <span className="relative z-10 flex min-w-0 items-center gap-2.5">
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t.label}</span>
+              </span>
+              {badge !== null && (
+                <span
+                  className={`relative z-10 inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-semibold ${
+                    active
+                      ? 'bg-white/20 text-white'
+                      : t.key === 'notifications'
+                        ? 'bg-[#FDE9EA] text-[#A83D42]'
+                        : 'bg-[#F0ECE5] text-[#4A4945]'
+                  }`}
+                >
+                  {badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+
+        <div className="my-3 border-t border-[#ECE7DF] pt-3">
+          <Link
+            href="/cart"
+            className="flex items-center gap-2.5 rounded-full px-3.5 py-2 text-[12.5px] font-medium text-[#64635E] transition-colors hover:bg-[#F3F0EA] hover:text-[#171717]"
+          >
+            <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>My Cart</span>
+          </Link>
+          <Link
+            href="/seller"
+            className="flex items-center gap-2.5 rounded-full px-3.5 py-2 text-[12.5px] font-medium text-[#64635E] transition-colors hover:bg-[#F3F0EA] hover:text-[#171717]"
+          >
+            <Store className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Seller Portal</span>
+          </Link>
         </div>
+      </div>
+    </div>
+  );
 
-        {/* Content Panels */}
-        <div className="mt-6">
-          {activeTab === 'overview' && (
-            <div className="space-y-6">
-              {/* Interactive Summary Cards (shared MetricCard matching /admin) */}
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-                <MetricCard
-                  label="Orders Placed"
-                  value={counts.orders}
-                  hint={
-                    counts.refunds === null
-                      ? 'Refund count unavailable'
-                      : counts.refunds > 0
-                        ? `${counts.refunds} refund claim(s)`
-                        : 'View history'
-                  }
-                  onClick={() => setActiveTab('orders')}
-                />
-                <MetricCard
-                  label="Buyback Requests"
-                  value={counts.buybacks}
-                  hint={
-                    buybacks.some((b) => b.status === 'final_offered')
-                      ? 'Offer needs action'
-                      : 'Track quotes'
-                  }
-                  highlight={buybacks.some((b) => b.status === 'final_offered')}
-                  onClick={() => setActiveTab('buybacks')}
-                />
-                <MetricCard
-                  label="Part Requests"
-                  value={counts.partRequests}
-                  hint={counts.partRequests === null ? 'Unavailable' : 'Sourcing tracker'}
-                  hasError={counts.partRequests === null}
-                  onClick={() => setActiveTab('requests')}
-                />
-                <MetricCard
-                  label="Refund Claims"
-                  value={counts.refunds}
-                  hint={counts.refunds === null ? 'Unavailable' : 'Linked to orders'}
-                  hasError={counts.refunds === null}
-                  onClick={() => setActiveTab('orders')}
-                />
-                <MetricCard
-                  label="Unread Alerts"
-                  value={counts.unreadNotifications}
-                  hint="Status updates"
-                  highlight={counts.unreadNotifications > 0}
-                  onClick={() => setActiveTab('notifications')}
-                />
-              </div>
+  return (
+    <div className="min-h-[82vh] bg-[#F4F1EC] py-5 sm:py-7 lg:py-8">
+      <div className="mx-auto max-w-[1384px] px-4 sm:px-7 lg:px-10">
+        {/* Airy rounded workspace shell inspired by modern minimal SaaS dashboards */}
+        <div className="flex min-h-[720px] overflow-hidden rounded-[26px] border border-[#E5E1D8] bg-[#FAF8F5] shadow-[0_24px_64px_-28px_rgba(23,23,23,0.14)]">
+          {/* Desktop persistent left sidebar */}
+          <aside className="hidden w-[240px] shrink-0 border-r border-[#ECE7DF] bg-white/85 px-2.5 py-4 lg:block">
+            {renderSidebarContent()}
+          </aside>
 
-              {/* Recent Activity Split */}
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                {/* Recent Orders */}
-                <section className="rounded-2xl border border-[#E8E3DC] bg-white p-5 sm:p-6">
-                  <div className="flex items-center justify-between border-b border-[#E8E3DC] pb-3.5">
-                    <div>
-                      <h2 className="font-serif text-2xl text-[#171717]">Recent Orders</h2>
-                      <p className="text-[11px] text-[#77736F]">Latest spare-part purchases</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('orders')}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#A83D42] hover:underline"
-                    >
-                      <span>View all</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  {recentOrders.length === 0 ? (
-                    <div className="py-8 text-center">
-                      <p className="text-xs text-[#77736F]">No orders placed yet.</p>
-                      <Link
-                        href="/parts"
-                        className="mt-3 inline-flex items-center gap-1 rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-4 py-1.5 text-xs font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
-                      >
-                        Browse Spare Parts
-                      </Link>
-                    </div>
-                  ) : (
-                    <div className="mt-3 divide-y divide-[#E8E3DC]/80">
-                      {recentOrders.map((o) => (
-                        <div
-                          key={o.id}
-                          className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-[10.5px] font-semibold text-[#A83D42]">
-                                {o.orderNumber}
-                              </span>
-                              <span
-                                className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${getToneBadgeClasses(
-                                  getOrderBadgeTone(o.status)
-                                )}`}
-                              >
-                                {formatOrderStatus(o.status)}
-                              </span>
-                            </div>
-                            <p className="mt-1 text-[11px] text-[#77736F]">
-                              {o.itemCount} unit(s) · {formatBdt(o.totalBdt)} · Payment:{' '}
-                              {formatPaymentStatus(o.paymentStatus)}
-                            </p>
-                          </div>
-                          <Link
-                            href={`/orders/${o.id}`}
-                            className="shrink-0 rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-3 py-1 font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
-                          >
-                            Details
-                          </Link>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-
-                {/* Recent Buybacks */}
-                <section className="rounded-2xl border border-[#E8E3DC] bg-white p-5 sm:p-6">
-                  <div className="flex items-center justify-between border-b border-[#E8E3DC] pb-3.5">
-                    <div>
-                      <h2 className="font-serif text-2xl text-[#171717]">Recent Buybacks</h2>
-                      <p className="text-[11px] text-[#77736F]">Device submissions &amp; quotes</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('buybacks')}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#A83D42] hover:underline"
-                    >
-                      <span>View all</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  {recentBuybacks.length === 0 ? (
-                    <div className="py-8 text-center">
-                      <p className="text-xs text-[#77736F]">No buyback submissions yet.</p>
-                      <Link
-                        href="/sell-electronics"
-                        className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#A83D42] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#8E2F34]"
-                      >
-                        Start Buyback
-                      </Link>
-                    </div>
-                  ) : (
-                    <div className="mt-3 divide-y divide-[#E8E3DC]/80">
-                      {recentBuybacks.map((b) => (
-                        <div
-                          key={b.id}
-                          className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-[10.5px] font-semibold text-[#A83D42]">
-                                {b.referenceCode}
-                              </span>
-                              <span
-                                className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${getToneBadgeClasses(
-                                  getBuybackBadgeTone(b.status)
-                                )}`}
-                              >
-                                {BUYBACK_STATUS_LABELS[b.status] ?? b.status}
-                              </span>
-                            </div>
-                            <p className="mt-1 truncate font-medium text-[#171717]">
-                              {b.brandName} {b.modelName}
-                              {b.latestOfferBdt !== null && (
-                                <span className="ml-1.5 font-mono text-[11px] font-normal text-[#77736F]">
-                                  · {formatBdt(b.latestOfferBdt)}
-                                </span>
-                              )}
-                            </p>
-                          </div>
-                          <Link
-                            href={`/track-request?ref=${encodeURIComponent(b.referenceCode)}`}
-                            className="shrink-0 rounded-full border border-[#E8E3DC] bg-[#F8F6F2] px-3 py-1 font-medium text-[#171717] hover:border-[#A83D42] hover:text-[#A83D42]"
-                          >
-                            {b.status === 'final_offered' ? 'Decide' : 'Track'}
-                          </Link>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </div>
-
-              {/* Account Quick Actions */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <QuickActionCard
-                  title="Sell a Damaged Device"
-                  body="Submit hardware faults, photos, and ownership confirmation for a preliminary estimate."
-                  href="/sell-electronics"
-                  cta="Start Buyback"
-                  icon={Smartphone}
-                />
-                <QuickActionCard
-                  title="Browse Spare Parts"
-                  body="Filter graded RAM, SSDs, panels, and donor boards with transparent test notes."
-                  href="/parts"
-                  cta="Explore Marketplace"
-                  icon={Package}
-                />
-                <QuickActionCard
-                  title="Request Unavailable Part"
-                  body="Share specifications and BDT budget for our Dhaka recovery lab to source."
-                  href="/request-part"
-                  cta="Request a Part"
-                  icon={RotateCcw}
-                />
-                <QuickActionCard
-                  title="Become a Seller"
-                  body="Any customer can apply to list spare parts for verification and track payouts."
-                  href="/seller/apply"
-                  cta="Apply as Seller"
-                  icon={Store}
-                />
-              </div>
-
-              <CustomerPartnerStatusSummary applications={partnerApplications} />
+          {/* Mobile slide-over drawer */}
+          {mobileMenuOpen && (
+            <div className="fixed inset-0 z-50 flex lg:hidden">
+              <div
+                className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-hidden="true"
+              />
+              <aside className="relative z-10 h-full w-[268px] max-w-[85vw] bg-white p-3 shadow-2xl">
+                {renderSidebarContent()}
+              </aside>
             </div>
           )}
 
-          {activeTab === 'profile' && (
-            <div className="max-w-xl space-y-6">
-              <div className="rounded-2xl border border-[#E8E3DC] bg-white p-6">
-                <h2 className="font-serif text-2xl text-[#171717]">Profile Details</h2>
-                <p className="mt-1 text-xs text-[#77736F]">
-                  Changes save directly to your account profile.
-                </p>
+          {/* Main Workspace Area */}
+          <div className="flex min-w-0 flex-1 flex-col">
+            {/* Compact Workspace Header Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECE7DF] bg-white/70 px-4 py-3.5 sm:px-7">
+              <div className="flex min-w-0 items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Open dashboard menu"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E5E1D8] bg-white text-[#171717] lg:hidden"
+                >
+                  <Menu className="h-4 w-4" aria-hidden="true" />
+                </button>
 
-                <form action={profileAction} className="mt-5 space-y-4">
-                  <StatusBanner state={profileState} radius="xl" />
-
-                  <div>
-                    <label htmlFor="prof-name" className="block text-xs font-medium text-[#242323]">
-                      Full Name
-                    </label>
-                    <input
-                      id="prof-name"
-                      name="fullName"
-                      type="text"
-                      required
-                      defaultValue={profile.fullName}
-                      className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="prof-phone" className="block text-xs font-medium text-[#242323]">
-                      Mobile Number (BD)
-                    </label>
-                    <input
-                      id="prof-phone"
-                      name="phone"
-                      type="tel"
-                      defaultValue={profile.phone}
-                      placeholder="013–019XXXXXXXX"
-                      className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="prof-locale" className="block text-xs font-medium text-[#242323]">
-                      Preferred Language
-                    </label>
-                    <select
-                      id="prof-locale"
-                      name="preferredLocale"
-                      defaultValue={profile.preferredLocale}
-                      className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:outline-none"
-                    >
-                      <option value="en">English (Primary)</option>
-                      <option value="bn">বাংলা (Scaffold)</option>
-                    </select>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={profilePending}
-                    className="rounded-full bg-[#171717] px-5 py-2.5 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42] disabled:opacity-50"
-                  >
-                    {profilePending ? 'Saving...' : 'Save Profile'}
-                  </button>
+                <form
+                  action="/parts"
+                  method="GET"
+                  role="search"
+                  className="flex w-full items-center gap-2 rounded-full border border-[#ECE7DF] bg-[#F8F6F2] px-3.5 py-2 focus-within:border-[#171717]/35 sm:w-[270px] md:w-[320px]"
+                >
+                  <Search className="h-3.5 w-3.5 shrink-0 text-[#77736F]" aria-hidden="true" />
+                  <input
+                    type="search"
+                    name="q"
+                    placeholder="Search spare parts, brands..."
+                    aria-label="Search spare parts"
+                    className="min-w-0 flex-1 bg-transparent text-[12.5px] text-[#171717] placeholder:text-[#77736F] focus:outline-none focus-visible:outline-none"
+                  />
                 </form>
               </div>
 
-              <ChangePasswordForm />
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('notifications')}
+                  aria-label={`Open notifications (${counts.unreadNotifications} unread)`}
+                  className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#ECE7DF] bg-white text-[#171717] transition-colors hover:border-[#171717]/40"
+                >
+                  <Bell className="h-4 w-4" aria-hidden="true" />
+                  {counts.unreadNotifications > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[9.5px] font-bold text-[#171717]">
+                      {counts.unreadNotifications}
+                    </span>
+                  )}
+                </button>
+
+                <Link
+                  href="/profile"
+                  title="Open Profile & Security"
+                  className="flex items-center gap-2.5 rounded-full py-1 pr-2 pl-1 text-left transition-colors hover:bg-[#F3F0EA]"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#171717] font-mono text-[11px] font-semibold text-[#F8F6F2]">
+                    {initials}
+                  </span>
+                  <span className="hidden leading-tight sm:block">
+                    <span className="block max-w-[140px] truncate text-[12.5px] font-semibold text-[#171717]">
+                      {profile.fullName || 'Customer'}
+                    </span>
+                    <span className="block font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#77736F]">
+                      {roles[0] ?? 'customer'}
+                    </span>
+                  </span>
+                </Link>
+              </div>
             </div>
-          )}
+
+            {/* Inner Padded Canvas */}
+            <div className="flex-1 p-4 sm:p-6 lg:p-8">
+              {/* Non-fatal section load warning */}
+              {loadWarning && (
+                <div
+                  role="alert"
+                  className="mb-5 flex items-start gap-2 rounded-2xl border border-[#A83D42]/35 bg-[#A83D42]/[0.06] p-3.5 text-xs text-[#8E2F34]"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{loadWarning}</span>
+                </div>
+              )}
+
+              {/* Content Panels */}
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {activeTab === 'overview' && (
+                  <div className="space-y-6">
+                    {/* Overview Title Row */}
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                      <div>
+                        <h1 className="text-[28px] font-semibold tracking-[-0.025em] text-[#171717] sm:text-[32px]">
+                          Dashboard
+                        </h1>
+                        <p className="mt-0.5 text-[13px] text-[#77736F]">
+                          Welcome back! Here&apos;s what&apos;s happening with your account today.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <Link
+                          href="/sell-electronics"
+                          className="press-feedback inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-[#E5E1D8] bg-white px-5 py-2.5 text-xs font-medium text-[#171717] transition-colors hover:border-[#A83D42] hover:text-[#A83D42]"
+                        >
+                          <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Sell Parts</span>
+                        </Link>
+                        <Link
+                          href="/request-part"
+                          className="press-feedback inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full bg-[#171717] px-5 py-2.5 text-xs font-medium text-[#F8F6F2] transition-colors hover:bg-[#A83D42]"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Request Part</span>
+                        </Link>
+                      </div>
+                    </div>
+
+                    {/* 4 Pastel Quick-Action Tiles (inspired by reference) */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                      {[
+                        {
+                          title: 'Browse Spare Parts',
+                          body: 'Explore graded RAM, SSDs & displays',
+                          href: '/parts',
+                          bg: 'bg-[#EDF3FA] hover:bg-[#E3ECF7]',
+                          icon: Package,
+                        },
+                        {
+                          title: 'Track Requests',
+                          body: 'Check RPO, RPB & RPR status',
+                          href: '/track-request',
+                          bg: 'bg-[#FCF5E6] hover:bg-[#F7ECD6]',
+                          icon: Compass,
+                        },
+                        {
+                          title: 'Book a Repair',
+                          body: 'Track phone, laptop or panel work',
+                          href: '/repairs',
+                          bg: 'bg-[#ECF6EE] hover:bg-[#E0F0E3]',
+                          icon: Wrench,
+                        },
+                        {
+                          title: 'Open My Cart',
+                          body: 'Review saved parts & checkout',
+                          href: '/cart',
+                          bg: 'bg-[#F1EFFA] hover:bg-[#E6E2F6]',
+                          icon: ShoppingBag,
+                        },
+                      ].map((tile) => (
+                        <Link
+                          key={tile.href}
+                          href={tile.href}
+                          className={`group flex items-start justify-between gap-2 rounded-2xl p-4 transition-colors ${tile.bg}`}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-semibold tracking-[-0.01em] text-[#171717]">
+                              {tile.title}
+                            </p>
+                            <p className="mt-1 truncate text-[11px] text-[#64635E]">{tile.body}</p>
+                          </div>
+                          <ArrowUpRight
+                            className="h-4 w-4 shrink-0 text-[#4A4945] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      ))}
+                    </div>
+
+                    {/* Asymmetric 8/4 Split Grid */}
+                    <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+                      {/* LEFT: 2×3 Crisp Metric Cards + Real Activity Bar Chart */}
+                      <div className="space-y-5 xl:col-span-8">
+                        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+                          {[
+                            {
+                              label: 'Orders Placed',
+                              value: String(counts.orders),
+                              hint: `${openOrdersCount} open`,
+                              tab: 'orders' as TabKey,
+                              tone: 'text-[#2F4430]',
+                            },
+                            {
+                              label: 'Buybacks',
+                              value: String(counts.buybacks),
+                              hint: buybacks.some((b) => b.status === 'final_offered')
+                                ? 'Offer awaiting decision'
+                                : `${openBuybacksCount} active`,
+                              tab: 'buybacks' as TabKey,
+                              tone: buybacks.some((b) => b.status === 'final_offered')
+                                ? 'text-[#A83D42]'
+                                : 'text-[#2F4430]',
+                            },
+                            {
+                              label: 'Part Requests',
+                              value: counts.partRequests === null ? '—' : String(counts.partRequests),
+                              hint: counts.partRequests === null ? 'Unavailable' : `${openPartRequestsCount} open`,
+                              tab: 'requests' as TabKey,
+                              tone: 'text-[#64635E]',
+                            },
+                            {
+                              label: 'Repairs',
+                              value: counts.repairs === null || counts.repairs === undefined ? '—' : String(counts.repairs),
+                              hint: counts.repairs === null ? 'Unavailable' : `${openRepairsCount} active`,
+                              tab: 'repairs' as TabKey,
+                              tone: 'text-[#64635E]',
+                            },
+                            {
+                              label: 'Refund Claims',
+                              value: counts.refunds === null ? '—' : String(counts.refunds),
+                              hint: counts.refunds === null ? 'Unavailable' : 'Linked to orders',
+                              tab: 'orders' as TabKey,
+                              tone: 'text-[#64635E]',
+                            },
+                            {
+                              label: 'Unread Alerts',
+                              value: String(counts.unreadNotifications),
+                              hint: counts.unreadNotifications > 0 ? 'Needs review' : 'All caught up',
+                              tab: 'notifications' as TabKey,
+                              tone: counts.unreadNotifications > 0 ? 'text-[#A83D42]' : 'text-[#2F4430]',
+                            },
+                          ].map((m) => (
+                            <button
+                              key={m.label}
+                              type="button"
+                              onClick={() => setActiveTab(m.tab)}
+                              className="flex flex-col justify-between rounded-2xl border border-[#EFEBE4] bg-white p-5 text-left transition-all duration-150 hover:border-[#D9D2C6] hover:shadow-[0_10px_28px_-14px_rgba(23,23,23,0.12)]"
+                            >
+                              <span className="text-[12px] font-medium text-[#64635E]">
+                                {m.label}
+                              </span>
+                              <span className="mt-3 font-mono text-[30px] font-semibold leading-none tracking-[-0.03em] text-[#171717] sm:text-[34px]">
+                                {m.value}
+                              </span>
+                              <span className={`mt-3 text-[11px] font-medium ${m.tone}`}>
+                                {m.hint}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Pure-CSS Real Activity Overview Bar Chart */}
+                        <section className="rounded-2xl border border-[#EFEBE4] bg-white p-5 sm:p-6">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#171717]">
+                                Activity Summary
+                              </h2>
+                              <p className="text-[11.5px] text-[#77736F]">
+                                Live counts from your RePart BD account records
+                              </p>
+                            </div>
+                            <div className="inline-flex items-center gap-1 rounded-full border border-[#ECE7DF] bg-[#F8F6F2] p-1">
+                              {(['all', 'open'] as const).map((mode) => (
+                                <button
+                                  key={mode}
+                                  type="button"
+                                  onClick={() => setChartMode(mode)}
+                                  className={`relative rounded-full px-3.5 py-1 text-[11.5px] font-medium capitalize transition-colors ${
+                                    chartMode === mode
+                                      ? 'text-[#F8F6F2]'
+                                      : 'text-[#64635E] hover:text-[#171717]'
+                                  }`}
+                                >
+                                  {chartMode === mode && (
+                                    <motion.span
+                                      layoutId="dashboard-chart-toggle"
+                                      transition={{ type: 'spring', stiffness: 330, damping: 28 }}
+                                      className="absolute inset-0 z-0 rounded-full bg-[#171717]"
+                                    />
+                                  )}
+                                  <span className="relative z-10">
+                                    {mode === 'all' ? 'All Records' : 'Active Only'}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="mt-6 grid h-[190px] grid-cols-6 items-end gap-3 border-b border-[#EFEBE4] pb-3 sm:gap-5">
+                            {chartBars.map((bar) => {
+                              const heightPct =
+                                bar.value > 0 ? Math.max(14, Math.round((bar.value / maxBar) * 100)) : 6;
+                              return (
+                                <div key={bar.label} className="flex h-full flex-col items-center justify-end gap-1.5">
+                                  <span className="font-mono text-[11px] font-semibold text-[#171717]">
+                                    {bar.value}
+                                  </span>
+                                  <div
+                                    className="w-full max-w-[48px] rounded-t-xl transition-all duration-300"
+                                    style={{
+                                      height: `${heightPct}%`,
+                                      background:
+                                        bar.value > 0
+                                          ? 'linear-gradient(180deg, #F5C76A 0%, #FCE9B8 100%)'
+                                          : '#F1EDE6',
+                                    }}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <div className="mt-2.5 grid grid-cols-6 gap-3 text-center text-[11px] text-[#77736F] sm:gap-5">
+                            {chartBars.map((bar) => (
+                              <span key={bar.label} className="truncate">
+                                {bar.label}
+                              </span>
+                            ))}
+                          </div>
+                        </section>
+                      </div>
+
+                      {/* RIGHT: Account Insights + Completion Bar + Recent Alerts */}
+                      <div className="space-y-5 xl:col-span-4">
+                        <section className="rounded-2xl border border-[#EFEBE4] bg-white p-5">
+                          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#171717]">
+                            Account Insights
+                          </h2>
+
+                          <div className="mt-4 space-y-2.5">
+                            {[
+                              { label: 'Saved Addresses', sub: 'Delivery profiles', val: addresses.length, icon: MapPin, bg: 'bg-[#EDF3FA] text-[#2F5C8F]' },
+                              { label: 'Recent Orders', sub: 'Total placed', val: counts.orders, icon: Package, bg: 'bg-[#FCF5E6] text-[#8F6518]' },
+                              { label: 'Buyback Submissions', sub: 'Devices sent', val: counts.buybacks, icon: Smartphone, bg: 'bg-[#ECF6EE] text-[#2F5C38]' },
+                            ].map((row) => {
+                              const RowIcon = row.icon;
+                              return (
+                                <div key={row.label} className="flex items-center justify-between gap-3">
+                                  <div className="flex items-center gap-2.5">
+                                    <span className={`flex h-9 w-9 items-center justify-center rounded-full ${row.bg}`}>
+                                      <RowIcon className="h-4 w-4" aria-hidden="true" />
+                                    </span>
+                                    <div className="leading-tight">
+                                      <p className="text-[12.5px] font-medium text-[#171717]">{row.label}</p>
+                                      <p className="text-[10.5px] text-[#77736F]">{row.sub}</p>
+                                    </div>
+                                  </div>
+                                  <span className="font-mono text-[14px] font-semibold text-[#171717]">
+                                    {row.val}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* Recent Orders / Buybacks */}
+                          <div className="mt-5 border-t border-[#EFEBE4] pt-4">
+                            <div className="flex items-center justify-between">
+                              <h3 className="text-[12.5px] font-semibold text-[#171717]">Recent Activity</h3>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab('orders')}
+                                className="text-[11px] font-medium text-[#A83D42] hover:underline"
+                              >
+                                View all
+                              </button>
+                            </div>
+                            {recentOrders.length === 0 && recentBuybacks.length === 0 ? (
+                              <p className="mt-2.5 text-[11.5px] text-[#77736F]">
+                                No orders or buyback requests yet.
+                              </p>
+                            ) : (
+                              <div className="mt-2.5 space-y-2.5">
+                                {recentOrders.slice(0, 2).map((o) => (
+                                  <Link
+                                    key={o.id}
+                                    href={`/orders/${o.id}`}
+                                    className="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-xs hover:bg-[#F8F6F2]"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="truncate font-medium text-[#171717]">{o.orderNumber}</p>
+                                      <p className="text-[10.5px] text-[#77736F]">{formatOrderStatus(o.status)}</p>
+                                    </div>
+                                    <span className="shrink-0 font-mono font-semibold text-[#2F4430]">
+                                      {formatBdt(o.totalBdt)}
+                                    </span>
+                                  </Link>
+                                ))}
+                                {recentBuybacks.slice(0, 2).map((b) => (
+                                  <Link
+                                    key={b.id}
+                                    href={`/track-request?ref=${encodeURIComponent(b.referenceCode)}`}
+                                    className="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-xs hover:bg-[#F8F6F2]"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="truncate font-medium text-[#171717]">
+                                        {b.brandName} {b.modelName}
+                                      </p>
+                                      <p className="text-[10.5px] text-[#77736F]">
+                                        {BUYBACK_STATUS_LABELS[b.status] ?? b.status}
+                                      </p>
+                                    </div>
+                                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#77736F]" aria-hidden="true" />
+                                  </Link>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Honest Completion Bar */}
+                          <div className="mt-5 border-t border-[#EFEBE4] pt-4">
+                            <div className="flex items-center justify-between text-[12px]">
+                              <span className="font-medium text-[#171717]">Completion Rate</span>
+                              <span className="font-mono font-semibold text-[#2F5C38]">
+                                {totalTracked > 0 ? `${completionPct}%` : '—'}
+                              </span>
+                            </div>
+                            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F1EDE6]">
+                              <div
+                                className="h-full rounded-full bg-[#5EA876] transition-all duration-300"
+                                style={{ width: `${totalTracked > 0 ? completionPct : 0}%` }}
+                              />
+                            </div>
+                            <p className="mt-1.5 text-[10.5px] text-[#77736F]">
+                              {totalTracked > 0
+                                ? `${completedTracked} of ${totalTracked} tracked orders, buybacks & repairs completed.`
+                                : 'Place an order or submit a request to track completion.'}
+                            </p>
+                          </div>
+                        </section>
+
+                        {/* Recent Alerts Card */}
+                        <section className="rounded-2xl border border-[#EFEBE4] bg-white p-5">
+                          <div className="flex items-center justify-between">
+                            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#171717]">
+                              Latest Alerts
+                            </h2>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('notifications')}
+                              className="text-[11px] font-medium text-[#A83D42] hover:underline"
+                            >
+                              Inbox →
+                            </button>
+                          </div>
+                          {recentAlerts.length === 0 ? (
+                            <p className="mt-3 text-[12px] text-[#77736F]">
+                              You are all caught up — no notifications right now.
+                            </p>
+                          ) : (
+                            <ul className="mt-3 space-y-2.5">
+                              {recentAlerts.map((n) => (
+                                <li key={n.id} className="flex items-start justify-between gap-2 text-xs">
+                                  <div className="min-w-0">
+                                    <p className="truncate font-medium text-[#171717]">{n.title}</p>
+                                    <p className="line-clamp-1 text-[10.5px] text-[#77736F]">{n.body}</p>
+                                  </div>
+                                  <span
+                                    className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[9.5px] font-medium ${
+                                      n.isRead
+                                        ? 'bg-[#F1EDE6] text-[#64635E]'
+                                        : 'bg-[#ECF6EE] text-[#2F5C38]'
+                                    }`}
+                                  >
+                                    {n.isRead ? 'Read' : 'New'}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </section>
+                      </div>
+                    </div>
+
+                    <CustomerPartnerStatusSummary applications={partnerApplications} />
+                  </div>
+                )}
 
           {activeTab === 'addresses' && (
             <div className="space-y-5">
@@ -683,18 +910,16 @@ export function DashboardClient({
                       <label htmlFor="addr-division" className="block text-xs font-medium text-[#242323]">
                         Division
                       </label>
-                      <select
-                        id="addr-division"
-                        name="division"
-                        required
-                        className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-white px-3 py-2 text-xs text-[#171717]"
-                      >
-                        {BD_DIVISIONS.map((div) => (
-                          <option key={div} value={div}>
-                            {div}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="mt-1">
+                        <FilterSelect
+                          id="addr-division"
+                          name="division"
+                          ariaLabel="Select division"
+                          variant="field"
+                          defaultValue={BD_DIVISIONS[0]}
+                          options={BD_DIVISIONS.map((div) => ({ value: div, label: div }))}
+                        />
+                      </div>
                     </div>
                     <Field label="District" name="district" placeholder="Dhaka" required />
                     <Field label="Area / Thana" name="area" placeholder="Mirpur-10" required />
@@ -1037,39 +1262,11 @@ export function DashboardClient({
               loyaltyData={loyaltyData}
             />
           )}
+              </motion.div>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function QuickActionCard({
-  title,
-  body,
-  href,
-  cta,
-  icon: Icon,
-}: {
-  title: string;
-  body: string;
-  href: string;
-  cta: string;
-  icon: typeof User;
-}) {
-  return (
-    <div className="flex flex-col justify-between rounded-2xl border border-[#E8E3DC] bg-white p-5 transition-colors hover:border-[#A83D42]/35">
-      <div>
-        <Icon className="h-5 w-5 text-[#A83D42]" aria-hidden="true" />
-        <h3 className="mt-3 text-sm font-semibold text-[#171717]">{title}</h3>
-        <p className="mt-1 text-xs leading-relaxed text-[#77736F]">{body}</p>
-      </div>
-      <Link
-        href={href}
-        className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#A83D42] hover:underline"
-      >
-        <span>{cta}</span>
-        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-      </Link>
     </div>
   );
 }

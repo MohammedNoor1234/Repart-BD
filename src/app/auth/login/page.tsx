@@ -23,6 +23,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const auth = await getServerAuthContext();
 
   if (auth.configured && auth.userId) {
+    if (auth.isAdmin) {
+      redirect('/admin/dashboard');
+    }
     redirect(nextPath);
   }
 

@@ -21,7 +21,7 @@ import {
   buildKnowledgeBaseAnswer,
   detectSensitiveAutonomousAction,
 } from '../knowledge';
-import { generateSupportReply } from '../provider';
+import { generateSupportReply, normalizeGeminiContents } from '../provider';
 import { escalateSupportChatAction } from '../actions';
 import { resetRateLimitMemoryStoreForTests } from '@/lib/server/rate-limit';
 
@@ -159,6 +159,96 @@ describe('Phase 9 — AI customer support guardrails & KB retrieval', () => {
     expect(logged).toContain('404');
     expect(logged).not.toContain('super-secret-gemini-key-xyz');
     expect(logged).not.toContain('PRIVATE_USER_QUESTION_TOKEN');
+    warnSpy.mockRestore();
+  });
+
+  it('normalizes multi-turn Gemini contents so chats start with user and alternate roles cleanly', () => {
+    const contents = normalizeGeminiContents(
+      [
+        { role: 'assistant', text: 'Leading model greeting should be dropped.' },
+        { role: 'user', text: 'First question' },
+        { role: 'user', text: 'Follow-up before reply' },
+        { role: 'assistant', text: 'Here is an answer.' },
+        { role: 'user', text: 'Previous unanswered turn' },
+      ],
+      'Current question'
+    );
+
+    expect(contents[0].role).toBe('user');
+    expect(contents[0].parts[0].text).toContain('First question');
+    expect(contents[0].parts[0].text).toContain('Follow-up before reply');
+    expect(contents[1].role).toBe('model');
+    expect(contents[2].role).toBe('user');
+    expect(contents[2].parts[0].text).toContain('Current question');
+  });
+
+  it('disables Gemini 2.5 thinking budget and ignores thought-only parts when extracting replies', async () => {
+    process.env.GEMINI_API_KEY = 'dummy-test-key';
+    process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                { thought: true, text: 'Internal reasoning should not be shown.' },
+                { text: 'Shipping inside Dhaka is BDT 70.' },
+              ],
+            },
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await generateSupportReply({
+      question: 'Dhaka fee?',
+      knowledge: {
+        faqs: [],
+        policies: [],
+        shippingText: 'Dhaka BDT 70',
+        brandText: 'RePart BD',
+        matchingProducts: [],
+        ownOrderSummary: null,
+      },
+    });
+
+    const sentBody = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+    expect(sentBody.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    expect(res.mode).toBe('gemini');
+    expect(res.reply).toBe('Shipping inside Dhaka is BDT 70.');
+  });
+
+  it('falls back to OpenAI when Gemini fails and both keys are configured', async () => {
+    process.env.GEMINI_API_KEY = 'dummy-gemini';
+    process.env.OPENAI_API_KEY = 'dummy-openai';
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 429 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { content: 'Fallback OpenAI reply: Dhaka is BDT 70.' } }],
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await generateSupportReply({
+      question: 'Dhaka shipping?',
+      knowledge: {
+        faqs: [],
+        policies: [],
+        shippingText: 'Dhaka BDT 70',
+        brandText: 'RePart BD',
+        matchingProducts: [],
+        ownOrderSummary: null,
+      },
+    });
+
+    expect(res.mode).toBe('openai');
+    expect(res.reply).toContain('Dhaka is BDT 70');
     warnSpy.mockRestore();
   });
 

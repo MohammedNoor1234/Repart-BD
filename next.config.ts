@@ -2,10 +2,10 @@ import type { NextConfig } from 'next';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
-function buildCsp(): string {
+function buildEnforcedCsp(): string {
   const scriptSrc = isDev
-    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-    : "script-src 'self' 'unsafe-inline'";
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com"
+    : "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com";
 
   const directives = [
     "default-src 'self'",
@@ -29,7 +29,28 @@ function buildCsp(): string {
   return directives.join('; ');
 }
 
+/**
+ * Stricter Report-Only policy to surface any unexpected inline scripts or third-party
+ * origins during QA without breaking Next.js App Router inline hydration scripts.
+ */
+function buildReportOnlyCsp(): string {
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "script-src 'self' https://challenges.cloudflare.com",
+    "style-src 'self' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https://*.supabase.co",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com",
+    "frame-src https://challenges.cloudflare.com",
+  ].join('; ');
+}
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   images: {
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
@@ -47,7 +68,11 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: 'Content-Security-Policy',
-            value: buildCsp(),
+            value: buildEnforcedCsp(),
+          },
+          {
+            key: 'Content-Security-Policy-Report-Only',
+            value: buildReportOnlyCsp(),
           },
           {
             key: 'Strict-Transport-Security',
@@ -60,6 +85,18 @@ const nextConfig: NextConfig = {
           {
             key: 'X-Frame-Options',
             value: 'DENY',
+          },
+          {
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin',
+          },
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'same-site',
+          },
+          {
+            key: 'X-DNS-Prefetch-Control',
+            value: 'off',
           },
           {
             key: 'Referrer-Policy',

@@ -1,153 +1,133 @@
 import Link from 'next/link';
-import { Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
-import { BrandLogo } from '@/components/ui/BrandLogo';
+import { ConceptLogoMark } from '@/components/concept/ui/ConceptLogo';
+import { CookieSettingsButton } from '@/components/shared/CookieSettingsButton';
 import type { BrandSettings } from '@/types/domain';
 
 interface SiteFooterProps {
   brand: BrandSettings;
 }
 
+const FOOTER_COLUMNS: {
+  heading: string;
+  links: { label: string; href: string; prefetch?: boolean }[];
+}[] = [
+  {
+    heading: 'Marketplace',
+    links: [
+      { label: 'Explore Spare Parts', href: '/parts' },
+      { label: 'Browse Categories', href: '/categories' },
+      { label: 'Request a Part', href: '/request-part' },
+      { label: 'Cart', href: '/cart' },
+    ],
+  },
+  {
+    heading: 'Buyback & Lab',
+    links: [
+      { label: 'Sell Electronics', href: '/sell-electronics' },
+      { label: 'Track Request', href: '/track-request' },
+      { label: 'Book a Repair', href: '/repairs' },
+      { label: 'How It Works', href: '/how-it-works' },
+    ],
+  },
+  {
+    heading: 'Partners',
+    links: [
+      { label: 'Repair Shop Partnership', href: '/partners' },
+      { label: 'Become a Seller', href: '/seller/apply' },
+      { label: 'Seller Portal', href: '/seller', prefetch: false },
+      { label: 'About RePart BD', href: '/about' },
+    ],
+  },
+  {
+    heading: 'Support',
+    links: [
+      { label: 'Help & FAQ', href: '/faq' },
+      { label: 'Support Assistant', href: '/support' },
+      { label: 'Contact Hub', href: '/contact' },
+      { label: 'Create Account', href: '/auth/signup' },
+    ],
+  },
+  {
+    heading: 'Legal',
+    links: [
+      { label: 'Privacy Policy', href: '/privacy-policy' },
+      { label: 'Cookie Policy', href: '/cookie-policy' },
+      { label: 'Shipping Policy', href: '/shipping-policy' },
+      { label: 'Return & Refund Policy', href: '/return-refund-policy' },
+      { label: 'Terms of Service', href: '/terms' },
+    ],
+  },
+];
+
 export function SiteFooter({ brand }: SiteFooterProps) {
   return (
-    <footer className="border-t border-[#242323] bg-[#171717] text-[#F8F6F2]">
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-12 md:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-4">
-            <BrandLogo inverted />
-            <p className="font-serif text-xl italic text-[#F8F6F2]">{brand.tagline}</p>
-            <p className="max-w-xs text-xs leading-relaxed text-[#F8F6F2]/65">
-              {brand.supportingMessage}
-            </p>
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#849B83]/35 bg-[#849B83]/12 px-3 py-1.5 font-mono text-[10.5px] text-[#F8F6F2]/90">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#849B83]" aria-hidden="true" />
-              <span>Honest Condition &amp; Test Disclosure</span>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#F8F6F2]/65">
-              Platform
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-[#F8F6F2]/80">
-              <li>
-                <Link href="/categories" className="transition-colors hover:text-[#C65B60]">
-                  Browse Categories
-                </Link>
-              </li>
-              <li>
-                <Link href="/parts" className="transition-colors hover:text-[#C65B60]">
-                  Explore Spare Parts
-                </Link>
-              </li>
-              <li>
-                <Link href="/sell-electronics" className="transition-colors hover:text-[#C65B60]">
-                  Sell Your Electronics
-                </Link>
-              </li>
-              <li>
-                <Link href="/track-request" className="transition-colors hover:text-[#C65B60]">
-                  Track Buyback Request
-                </Link>
-              </li>
-              <li>
-                <Link href="/repairs" className="transition-colors hover:text-[#C65B60]">
-                  Book a Repair
-                </Link>
-              </li>
-              <li>
-                <Link href="/request-part" className="transition-colors hover:text-[#C65B60]">
-                  Request Unavailable Part
-                </Link>
-              </li>
-              <li>
-                <Link href="/partners" className="transition-colors hover:text-[#C65B60]">
-                  Repair Shop Partnership
-                </Link>
-              </li>
-              <li>
-                <Link href="/seller/apply" className="transition-colors hover:text-[#C65B60]">
-                  Become a Seller
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#F8F6F2]/65">
-              Policies &amp; Info
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-[#F8F6F2]/80">
-              <li>
-                <Link href="/about" className="transition-colors hover:text-[#C65B60]">
-                  About RePart BD
-                </Link>
-              </li>
-              <li>
-                <Link href="/how-it-works" className="transition-colors hover:text-[#C65B60]">
-                  How It Works
-                </Link>
-              </li>
-              <li>
-                <Link href="/faq" className="transition-colors hover:text-[#C65B60]">
-                  FAQ
-                </Link>
-              </li>
-              <li>
-                <Link href="/privacy-policy" className="transition-colors hover:text-[#C65B60]">
-                  Privacy &amp; Data Wipe Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/shipping-policy" className="transition-colors hover:text-[#C65B60]">
-                  Shipping Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/return-refund-policy" className="transition-colors hover:text-[#C65B60]">
-                  Return &amp; Refund Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className="transition-colors hover:text-[#C65B60]">
-                  Terms of Service
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#F8F6F2]/65">
-              Dhaka Recovery Hub
-            </h3>
-            <ul className="mt-4 space-y-3 text-xs leading-relaxed text-[#F8F6F2]/75">
-              <li className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#C65B60]" aria-hidden="true" />
-                <span>{brand.hubAddress}</span>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Phone className="h-4 w-4 shrink-0 text-[#C65B60]" aria-hidden="true" />
-                <span>{brand.supportPhone}</span>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Mail className="h-4 w-4 shrink-0 text-[#C65B60]" aria-hidden="true" />
-                <span>{brand.supportEmail}</span>
-              </li>
-            </ul>
+    <footer className="border-t border-white/[0.08] bg-[#111210] text-[#F6F4EF]">
+      <div className="concept-shell px-5 pb-12 pt-16 sm:px-7 lg:px-10 lg:pt-20">
+        <div className="grid grid-cols-2 gap-x-8 gap-y-11 md:grid-cols-3 lg:grid-cols-6">
+          <div className="col-span-2 md:col-span-3 lg:col-span-1">
             <Link
-              href="/contact"
-              className="mt-5 inline-flex items-center rounded-full border border-[#F8F6F2]/20 px-4 py-2 text-xs font-medium text-[#F8F6F2] transition-colors hover:border-[#C65B60] hover:text-[#C65B60]"
+              href="/"
+              aria-label="RePart BD Home"
+              className="flex h-6 items-center gap-2 text-[14px] font-semibold tracking-[-0.02em] text-[#F6F4EF]"
             >
-              Contact Support
+              <ConceptLogoMark className="h-5 w-5 shrink-0" inverted />
+              <span>{brand.name}</span>
             </Link>
+            <p className="mt-4 max-w-[200px] text-[12.5px] leading-relaxed text-[#F6F4EF]/56">
+              {brand.tagline}
+            </p>
+            <p className="mt-3 max-w-[200px] text-[11.5px] leading-relaxed text-[#F6F4EF]/42">
+              {brand.hubAddress}
+              <br />
+              {brand.supportPhone}
+              <br />
+              {brand.supportEmail}
+            </p>
           </div>
+
+          {FOOTER_COLUMNS.map((col) => (
+            <div key={col.heading}>
+              <h3 className="flex h-6 items-center text-[12.5px] font-medium tracking-[-0.01em] text-[#F6F4EF]">
+                {col.heading}
+              </h3>
+              <ul className="mt-4 space-y-2.5">
+                {col.links.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      prefetch={link.prefetch}
+                      className="text-[12.5px] text-[#F6F4EF]/54 transition-colors duration-150 hover:text-[#F6F4EF]"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
 
-        <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-[#F8F6F2]/10 pt-6 text-xs text-[#F8F6F2]/60 sm:flex-row sm:items-center">
-          <p>
-            &copy; {new Date().getFullYear()} {brand.name}. Software Development 3 (SD3) Project.
-          </p>
+        <div className="mt-16 flex flex-col items-start justify-between gap-4 border-t border-white/[0.08] pt-6 text-[12px] text-[#F6F4EF]/48 sm:flex-row sm:items-center lg:pr-28">
+          <div className="flex flex-wrap items-center gap-5">
+            <Link href="/privacy-policy" className="hover:text-[#F6F4EF]">
+              Privacy
+            </Link>
+            <Link href="/cookie-policy" className="hover:text-[#F6F4EF]">
+              Cookies
+            </Link>
+            <CookieSettingsButton />
+            <Link href="/terms" className="hover:text-[#F6F4EF]">
+              Terms
+            </Link>
+            <Link href="/return-refund-policy" className="hover:text-[#F6F4EF]">
+              Returns
+            </Link>
+            <Link href="/contact" className="text-[#A5B49D] hover:text-[#F6F4EF]">
+              Contact Support →
+            </Link>
+          </div>
           <p className="font-mono text-[10.5px]">
-            Manual quotes · Verified MFS/COD workflows · Honest component grading
+            &copy; {new Date().getFullYear()} {brand.name}. Honest grading · Verified MFS/COD workflows.
           </p>
         </div>
       </div>

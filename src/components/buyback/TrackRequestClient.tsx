@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { StatusProgressBar } from '@/components/shared/StatusProgressBar';
 import {
@@ -198,16 +199,20 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
                     >
                       Collection Method *
                     </label>
-                    <select
-                      id={`edit-method-${tracking.id}`}
-                      name="pickupPreference"
-                      defaultValue={tracking.pickupPreference}
-                      className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-white px-3 py-2 text-xs text-[#171717]"
-                    >
-                      <option value="pickup">Pickup (Dhaka)</option>
-                      <option value="dropoff">Hub Drop-off</option>
-                      <option value="courier">Courier</option>
-                    </select>
+                    <div className="mt-1">
+                      <FilterSelect
+                        id={`edit-method-${tracking.id}`}
+                        name="pickupPreference"
+                        ariaLabel="Select collection method"
+                        variant="field"
+                        defaultValue={tracking.pickupPreference}
+                        options={[
+                          { value: 'pickup', label: 'Pickup (Dhaka)' },
+                          { value: 'dropoff', label: 'Hub Drop-off' },
+                          { value: 'courier', label: 'Courier' },
+                        ]}
+                      />
+                    </div>
                   </div>
                 </div>
                 <div>

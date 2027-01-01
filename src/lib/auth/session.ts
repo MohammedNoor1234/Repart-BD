@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -20,8 +21,9 @@ export interface ServerAuthContext {
 /**
  * Verifies the authenticated user on the server using supabase.auth.getUser()
  * (never trusts client-side cookies/metadata alone) and loads roles from public.user_roles.
+ * Memoized per request with React `cache()` so RootLayout + pages share one lookup.
  */
-export async function getServerAuthContext(): Promise<ServerAuthContext> {
+export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> => {
   if (!isSupabaseConfigured()) {
     return {
       configured: false,
@@ -97,13 +99,16 @@ export async function getServerAuthContext(): Promise<ServerAuthContext> {
       isAdmin: false,
     };
   }
-}
+});
 
-export async function requireAuthenticatedUser(nextPath: string): Promise<ServerAuthContext> {
+export async function requireAuthenticatedUser(
+  nextPath: string,
+  loginPath = '/auth/login'
+): Promise<ServerAuthContext> {
   const ctx = await getServerAuthContext();
   // Fail closed: always redirect unauthenticated callers to login, even when Supabase env is unset.
   if (!ctx.configured || !ctx.userId) {
-    redirect(`/auth/login?next=${encodeURIComponent(nextPath)}`);
+    redirect(`${loginPath}?next=${encodeURIComponent(nextPath)}`);
   }
   if (ctx.profile?.accountStatus === 'suspended') {
     redirect('/auth/unauthorized?reason=suspended');
@@ -111,16 +116,16 @@ export async function requireAuthenticatedUser(nextPath: string): Promise<Server
   return ctx;
 }
 
-export async function requireStaffUser(nextPath = '/admin'): Promise<ServerAuthContext> {
-  const ctx = await requireAuthenticatedUser(nextPath);
+export async function requireStaffUser(nextPath = '/admin/dashboard'): Promise<ServerAuthContext> {
+  const ctx = await requireAuthenticatedUser(nextPath, '/admin/login');
   if (!ctx.isStaff) {
     redirect('/auth/unauthorized?reason=role');
   }
   return ctx;
 }
 
-export async function requireAdminUser(nextPath = '/admin'): Promise<ServerAuthContext> {
-  const ctx = await requireAuthenticatedUser(nextPath);
+export async function requireAdminUser(nextPath = '/admin/dashboard'): Promise<ServerAuthContext> {
+  const ctx = await requireAuthenticatedUser(nextPath, '/admin/login');
   if (!ctx.isAdmin) {
     redirect('/auth/unauthorized?reason=admin_only');
   }

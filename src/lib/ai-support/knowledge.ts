@@ -47,13 +47,23 @@ export function detectSensitiveAutonomousAction(message: string): {
   return { blocked: false };
 }
 
+const QUERY_STOPWORDS = new Set([
+  'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'her', 'was', 'one',
+  'our', 'out', 'has', 'have', 'had', 'how', 'does', 'did', 'will', 'what', 'when',
+  'where', 'who', 'why', 'with', 'from', 'that', 'this', 'your', 'any', 'about',
+  'need', 'want', 'find', 'show', 'give', 'tell', 'get', 'buy', 'sell', 'price',
+  'cost', 'much', 'many', 'available', 'stock', 'please', 'help', 'repart', 'part',
+  'parts', 'spare',
+]);
+
 function tokenizeQuery(query: string): string[] {
-  return query
+  const words = query
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 3)
-    .slice(0, 6);
+    .filter((w) => w.length >= 3);
+  const meaningful = words.filter((w) => !QUERY_STOPWORDS.has(w));
+  return (meaningful.length > 0 ? meaningful : words).slice(0, 6);
 }
 
 /**

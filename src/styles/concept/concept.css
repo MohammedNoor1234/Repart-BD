@@ -1,0 +1,176 @@
+/* Strictly scoped styles for the isolated /concept redesign experiment.
+ * Supports smooth Dark (default, matching the approved dark grid hero) and Light (warm ivory) themes.
+ * Never alters /, /parts, /dashboard, /admin, or any existing route.
+ */
+.concept-root,
+.concept-root[data-concept-theme='dark'] {
+  --c-bg: #141413;
+  --c-bg-alt: #1a1a18;
+  --c-surface: #1e1f1c;
+  --c-surface-elevated: #232420;
+  --c-surface-soft: rgba(255, 255, 255, 0.035);
+  --c-ink: #f6f4ef;
+  --c-ink-secondary: rgba(246, 244, 239, 0.72);
+  --c-muted: rgba(246, 244, 239, 0.56);
+  --c-quote-inactive: rgba(246, 244, 239, 0.2);
+  --c-border: rgba(246, 244, 239, 0.11);
+  --c-border-strong: rgba(246, 244, 239, 0.22);
+  --c-rail: rgba(246, 244, 239, 0.09);
+  --c-grid-line: rgba(246, 244, 239, 0.042);
+  --c-nav-bg: rgba(20, 20, 19, 0.88);
+  --c-pill-bg: rgba(255, 255, 255, 0.045);
+  --c-accent-sage: #a5b49d;
+  --c-accent-sage-ink: #c1cfb9;
+  --c-accent-sage-soft: rgba(165, 180, 157, 0.14);
+  --c-accent-red: #d0666b;
+  --c-brand-red: #a83d42;
+  --c-cta-bg: #f6f4ef;
+  --c-cta-ink: #171717;
+  --c-dropdown-bg: #111210;
+  --c-dropdown-ink: #f6f4ef;
+  --c-dropdown-muted: rgba(246, 244, 239, 0.58);
+  --c-dropdown-border: rgba(246, 244, 239, 0.11);
+  --c-sust-bg: #171c16;
+  --c-sust-border: rgba(165, 180, 157, 0.22);
+  --c-photo-mat: #ebe7de;
+  --c-shadow-float:
+    0 1px 3px rgba(0, 0, 0, 0.28),
+    0 14px 36px -10px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(246, 244, 239, 0.08);
+  --c-glow-red: radial-gradient(
+    ellipse 58% 60% at 50% 100%,
+    rgba(168, 61, 66, 0.26),
+    transparent 74%
+  );
+  --c-hero-top-glow: radial-gradient(
+    ellipse 58% 46% at 50% 0%,
+    rgba(168, 61, 66, 0.13),
+    transparent 72%
+  );
+}
+
+.concept-root[data-concept-theme='light'] {
+  --c-bg: #f6f4ef;
+  --c-bg-alt: #ffffff;
+  --c-surface: #ffffff;
+  --c-surface-elevated: #faf9f6;
+  --c-surface-soft: rgba(32, 33, 31, 0.03);
+  --c-ink: #20211f;
+  --c-ink-secondary: #4a4945;
+  --c-muted: #64635e;
+  --c-quote-inactive: rgba(32, 33, 31, 0.22);
+  --c-border: #e5e1d8;
+  --c-border-strong: rgba(32, 33, 31, 0.24);
+  --c-rail: #e2ddd3;
+  --c-grid-line: rgba(32, 33, 31, 0.038);
+  --c-nav-bg: rgba(246, 244, 239, 0.9);
+  --c-pill-bg: rgba(255, 255, 255, 0.85);
+  --c-accent-sage: #a5b49d;
+  --c-accent-sage-ink: #344430;
+  --c-accent-sage-soft: rgba(165, 180, 157, 0.22);
+  --c-accent-red: #a83d42;
+  --c-brand-red: #a83d42;
+  --c-cta-bg: #20211f;
+  --c-cta-ink: #f6f4ef;
+  --c-dropdown-bg: #151614;
+  --c-dropdown-ink: #f6f4ef;
+  --c-dropdown-muted: rgba(246, 244, 239, 0.6);
+  --c-dropdown-border: rgba(246, 244, 239, 0.1);
+  --c-sust-bg: #eef2eb;
+  --c-sust-border: #cfd7c9;
+  --c-photo-mat: #efeae0;
+  --c-shadow-float:
+    0 1px 3px rgba(32, 33, 31, 0.04),
+    0 16px 36px -12px rgba(32, 33, 31, 0.14),
+    0 0 0 1px rgba(32, 33, 31, 0.06);
+  --c-glow-red: radial-gradient(
+    ellipse 56% 52% at 50% 100%,
+    rgba(168, 61, 66, 0.09),
+    transparent 74%
+  );
+  --c-hero-top-glow: radial-gradient(
+    ellipse 62% 48% at 50% 0%,
+    rgba(255, 255, 255, 0.9),
+    transparent 72%
+  );
+}
+
+.concept-root {
+  font-family: var(--font-concept-sans, var(--font-inter)), ui-sans-serif, system-ui, sans-serif;
+  background-color: var(--c-bg);
+  color: var(--c-ink);
+  min-height: 100vh;
+  overflow-x: clip;
+  transition: background-color 260ms cubic-bezier(0.4, 0, 0.2, 1),
+    color 260ms cubic-bezier(0.4, 0, 0.2, 1);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.concept-root .font-c-serif {
+  font-family: var(--font-concept-serif, var(--font-instrument-serif)), Georgia, serif;
+}
+
+.concept-root .font-c-mono {
+  font-family: var(--font-concept-mono, var(--font-jetbrains-mono)), ui-monospace, monospace;
+}
+
+.concept-root :focus-visible {
+  outline: 2px solid var(--c-brand-red);
+  outline-offset: 2px;
+}
+
+.concept-root ::selection {
+  background-color: var(--c-brand-red);
+  color: #ffffff;
+}
+
+/* Full-bleed Attio-calibrated shell matching green edge rails (~24–32px outer gutters on 1440px) */
+.concept-shell {
+  width: 100%;
+  max-width: 1384px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Architectural grid canvas matching the approved dark grid hero */
+.concept-arch-grid {
+  background-image:
+    linear-gradient(to right, var(--c-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--c-grid-line) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Gentle gliding scroll feel strictly inside /concept */
+html:has(.concept-root) {
+  scroll-behavior: smooth;
+}
+/* Soft skeleton shimmer */
+@keyframes concept-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.concept-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--c-surface-soft) 25%,
+    var(--c-surface) 50%,
+    var(--c-surface-soft) 75%
+  );
+  background-size: 200% 100%;
+  animation: concept-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .concept-root {
+    transition: none;
+  }
+  .concept-skeleton {
+    animation: none;
+  }
+}

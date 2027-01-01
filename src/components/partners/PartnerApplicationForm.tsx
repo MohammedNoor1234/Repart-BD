@@ -3,6 +3,7 @@
 import { useActionState, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import {
   submitPartnerApplicationAction,
   type PartnerActionState,
@@ -179,18 +180,22 @@ export function PartnerApplicationForm({
           <label htmlFor="pa-type" className="block text-xs font-medium text-[#242323]">
             Business Type
           </label>
-          <select
-            id="pa-type"
-            name="businessType"
-            defaultValue="Independent Repair Shop"
-            className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2.5 text-sm text-[#171717] focus:border-[#A83D42] focus:outline-none"
-          >
-            <option>Independent Repair Shop</option>
-            <option>Micro-Soldering Lab</option>
-            <option>Refurbishment / Reseller</option>
-            <option>Corporate IT Maintenance</option>
-            <option>University / Electronics Lab</option>
-          </select>
+          <div className="mt-1.5">
+            <FilterSelect
+              id="pa-type"
+              name="businessType"
+              ariaLabel="Select business type"
+              variant="field"
+              defaultValue="Independent Repair Shop"
+              options={[
+                { value: 'Independent Repair Shop', label: 'Independent Repair Shop' },
+                { value: 'Micro-Soldering Lab', label: 'Micro-Soldering Lab' },
+                { value: 'Refurbishment / Reseller', label: 'Refurbishment / Reseller' },
+                { value: 'Corporate IT Maintenance', label: 'Corporate IT Maintenance' },
+                { value: 'University / Electronics Lab', label: 'University / Electronics Lab' },
+              ]}
+            />
+          </div>
         </div>
 
         <div>

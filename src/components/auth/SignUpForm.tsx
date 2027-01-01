@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 import { PasswordInput } from '@/components/auth/PasswordInput';
@@ -14,6 +14,21 @@ const INITIAL_STATE: AuthActionState = { status: 'idle' };
 
 export function SignUpForm({ configured }: SignUpFormProps) {
   const [state, formAction, pending] = useActionState(signUpAction, INITIAL_STATE);
+  const [phone, setPhone] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [whatsappEdited, setWhatsappEdited] = useState(false);
+
+  const handlePhoneChange = (value: string) => {
+    setPhone(value);
+    if (!whatsappEdited) {
+      setWhatsapp(value);
+    }
+  };
+
+  const handleWhatsappChange = (value: string) => {
+    setWhatsappEdited(true);
+    setWhatsapp(value);
+  };
 
   return (
     <form action={formAction} className="space-y-4">
@@ -76,21 +91,50 @@ export function SignUpForm({ configured }: SignUpFormProps) {
         )}
       </div>
 
-      <div>
-        <label htmlFor="signup-phone" className="block text-xs font-medium text-[#242323]">
-          Mobile Number <span className="font-normal text-[#77736F]">(Optional · Bangladesh)</span>
-        </label>
-        <input
-          id="signup-phone"
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          placeholder="013–019XXXXXXXX"
-          className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-4 py-2.5 text-sm text-[#171717] placeholder:text-[#77736F]/65 focus:border-[#A83D42] focus:outline-none"
-        />
-        {state.fieldErrors?.phone && (
-          <p className="mt-1 text-[11px] text-[#A83D42]">{state.fieldErrors.phone}</p>
-        )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="signup-phone" className="block text-xs font-medium text-[#242323]">
+            Mobile Number
+          </label>
+          <input
+            id="signup-phone"
+            name="phone"
+            type="tel"
+            required
+            autoComplete="tel"
+            value={phone}
+            onChange={(e) => handlePhoneChange(e.target.value)}
+            placeholder="017XXXXXXXX"
+            className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-4 py-2.5 text-sm text-[#171717] placeholder:text-[#77736F]/65 focus:border-[#A83D42] focus:outline-none"
+          />
+          {state.fieldErrors?.phone && (
+            <p className="mt-1 text-[11px] text-[#A83D42]">{state.fieldErrors.phone}</p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="signup-whatsapp" className="block text-xs font-medium text-[#242323]">
+            WhatsApp Number{' '}
+            <span className="font-normal text-[#77736F]">(Editable)</span>
+          </label>
+          <input
+            id="signup-whatsapp"
+            name="whatsappNumber"
+            type="tel"
+            value={whatsapp}
+            onChange={(e) => handleWhatsappChange(e.target.value)}
+            placeholder="Same as mobile or different"
+            className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-4 py-2.5 text-sm text-[#171717] placeholder:text-[#77736F]/65 focus:border-[#A83D42] focus:outline-none"
+          />
+          {!whatsappEdited && phone && (
+            <p className="mt-1 text-[10.5px] text-[#77736F]">
+              Suggested from mobile — edit freely if different.
+            </p>
+          )}
+          {state.fieldErrors?.whatsappNumber && (
+            <p className="mt-1 text-[11px] text-[#A83D42]">{state.fieldErrors.whatsappNumber}</p>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -132,6 +176,31 @@ export function SignUpForm({ configured }: SignUpFormProps) {
           )}
         </div>
       </div>
+
+      <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/75 px-3 py-2.5 text-[11.5px] leading-relaxed text-[#242323]">
+        <input
+          type="checkbox"
+          name="privacyConsent"
+          required
+          className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#E8E3DC] accent-[#A83D42]"
+        />
+        <span>
+          I confirm I am at least <strong>18 years old</strong> (or have parent/guardian consent)
+          and agree to the{' '}
+          <Link href="/privacy-policy" className="font-medium text-[#A83D42] underline underline-offset-2">
+            Privacy Policy
+          </Link>
+          ,{' '}
+          <Link href="/terms" className="font-medium text-[#A83D42] underline underline-offset-2">
+            Terms of Service
+          </Link>
+          , and{' '}
+          <Link href="/cookie-policy" className="font-medium text-[#A83D42] underline underline-offset-2">
+            Cookie Policy
+          </Link>
+          .
+        </span>
+      </label>
 
       <button
         type="submit"

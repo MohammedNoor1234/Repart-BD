@@ -18,7 +18,7 @@ export default async function SellerDashboardPage() {
 
   return (
     <div className="min-h-[80vh] bg-[#F8F6F2] py-10">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1384px] px-5 sm:px-7 lg:px-10">
         {data.migrationPending ? (
           <div className="rounded-3xl border border-amber-200 bg-white p-8 text-center">
             <Store className="mx-auto h-9 w-9 text-[#A83D42]" />

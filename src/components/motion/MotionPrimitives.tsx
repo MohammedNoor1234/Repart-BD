@@ -68,6 +68,24 @@ export function TextReveal({ children, className, delay = 0 }: Omit<RevealProps,
   );
 }
 
+/**
+ * Masked clip-path reveal inspired by modern editorial motion sites
+ * (Scrolltide / Scrollhaus / Awwwards): smooth, short, GPU-only, once per view.
+ */
+export function MaskReveal({ children, className, delay = 0 }: Omit<RevealProps, 'y'>) {
+  return (
+    <motion.div
+      className={className}
+      initial={{ clipPath: 'inset(0% 0% 100% 0%)', opacity: 0, y: 12 }}
+      whileInView={{ clipPath: 'inset(0% 0% 0% 0%)', opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 'some' }}
+      transition={{ duration: 0.5, delay, ease: EDITORIAL_EASE }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 export function StaggerContainer({
   children,
   className,

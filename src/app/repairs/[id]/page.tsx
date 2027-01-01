@@ -42,7 +42,7 @@ export default async function CustomerRepairDetailPage({ params }: Props) {
 
   return (
     <div className="min-h-[80vh] bg-[#F8F6F2] py-10">
-      <div className="mx-auto max-w-4xl space-y-6 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1384px] space-y-6 px-5 sm:px-7 lg:px-10">
         <Link
           href="/dashboard?tab=repairs"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[#77736F] hover:text-[#171717]"

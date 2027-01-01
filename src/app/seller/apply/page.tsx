@@ -16,7 +16,7 @@ export default async function SellerApplyPage() {
 
   return (
     <div className="min-h-[80vh] bg-[#F8F6F2] py-10 sm:py-14">
-      <div className="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1384px] space-y-6 px-5 sm:px-7 lg:px-10">
         <div>
           <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
             <Store className="h-3.5 w-3.5" /> Seller Marketplace

@@ -60,7 +60,7 @@ export async function signInAction(
 
   const nextPath = sanitizeNextPath(String(formData.get('next') ?? '/dashboard'));
   const supabase = await createServerSupabaseClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
   });
@@ -70,6 +70,19 @@ export async function signInAction(
       status: 'error',
       message: error.message || 'Invalid email or password.',
     };
+  }
+
+  // Keep administrators out of the customer dashboard even if they use the standard login form.
+  if (data.user) {
+    const { data: roleRows } = await supabase
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', data.user.id);
+    const roles = (roleRows ?? []).map((r) => String(r.role));
+    if (roles.includes('admin')) {
+      revalidatePath('/', 'layout');
+      redirect('/admin/dashboard');
+    }
   }
 
   revalidatePath('/', 'layout');
@@ -125,9 +138,15 @@ export async function adminSignInAction(
     resolvedEmail = configuredEmail;
   }
 
-  const nextCandidate = sanitizeNextPath(String(formData.get('next') ?? '/admin'), '/admin');
+  const nextCandidate = sanitizeNextPath(
+    String(formData.get('next') ?? '/admin/dashboard'),
+    '/admin/dashboard'
+  );
   const nextPath =
-    nextCandidate === '/admin' || nextCandidate.startsWith('/admin/') ? nextCandidate : '/admin';
+    nextCandidate === '/admin/dashboard' ||
+    (nextCandidate.startsWith('/admin/') && nextCandidate !== '/admin/login')
+      ? nextCandidate
+      : '/admin/dashboard';
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.auth.signInWithPassword({
@@ -162,9 +181,7 @@ export async function adminSignInAction(
   const target =
     data.user.user_metadata?.must_change_password === true
       ? '/admin/settings?passwordChangeRequired=1'
-      : nextPath === '/admin/login'
-        ? '/admin'
-        : nextPath;
+      : nextPath;
   redirect(target);
 }
 
@@ -183,6 +200,7 @@ export async function signUpAction(
     fullName: formData.get('fullName'),
     email: formData.get('email'),
     phone: formData.get('phone') ?? '',
+    whatsappNumber: formData.get('whatsappNumber') ?? '',
     password: formData.get('password'),
     confirmPassword: formData.get('confirmPassword'),
   });
@@ -215,6 +233,8 @@ export async function signUpAction(
       emailRedirectTo: `${siteUrl}/auth/callback?next=/dashboard`,
       data: {
         full_name: parsed.data.fullName,
+        ...(parsed.data.phone ? { phone: parsed.data.phone } : {}),
+        ...(parsed.data.whatsappNumber ? { whatsapp_number: parsed.data.whatsappNumber } : {}),
       },
     },
   });
@@ -253,6 +273,18 @@ export async function signOutAction(): Promise<void> {
   }
   revalidatePath('/', 'layout');
   redirect('/');
+}
+
+/**
+ * Dedicated Admin Portal logout action — strictly returns administrators to /admin/login.
+ */
+export async function adminSignOutAction(): Promise<void> {
+  if (isSupabaseConfigured()) {
+    const supabase = await createServerSupabaseClient();
+    await supabase.auth.signOut();
+  }
+  revalidatePath('/', 'layout');
+  redirect('/admin/login');
 }
 
 export async function resendConfirmationAction(

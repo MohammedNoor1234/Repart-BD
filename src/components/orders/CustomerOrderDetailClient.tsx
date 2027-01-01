@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { isOrderInvoiceEligible } from '@/lib/domain/invoices';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { StatusProgressBar } from '@/components/shared/StatusProgressBar';
 import { OnlinePaymentPanel } from '@/components/orders/OnlinePaymentPanel';
@@ -371,18 +372,13 @@ export function CustomerOrderDetailClient({
           <form action={refundAction} className="space-y-3 rounded-2xl bg-[#F8F6F2] p-4 text-xs">
             <input type="hidden" name="orderId" value={order.id} />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <select
+              <FilterSelect
                 name="reasonCategory"
-                required
-                aria-label="Refund reason category"
-                className="rounded-xl border border-[#E8E3DC] bg-white px-3 py-2 text-xs"
-              >
-                {REFUND_REASON_OPTIONS.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Refund reason category"
+                variant="field"
+                defaultValue={REFUND_REASON_OPTIONS[0]}
+                options={REFUND_REASON_OPTIONS.map((r) => ({ value: r, label: r }))}
+              />
               <input
                 name="requestedAmountBdt"
                 type="number"

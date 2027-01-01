@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { ProductCard } from '@/components/marketplace/ProductCard';
+import { SlidingFilterPills } from '@/components/marketplace/SlidingFilterPills';
 import {
   CATEGORY_TAXONOMY,
   filterProductsByTaxonomy,
@@ -98,7 +100,7 @@ export function CategoryCatalogShell({
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
       <div className="repart-grid-bg border-b border-[#E8E3DC] bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+        <div className="mx-auto max-w-[1384px] px-5 py-10 sm:px-7 sm:py-12 lg:px-10">
           <nav
             aria-label="Breadcrumb"
             className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-[#77736F]"
@@ -134,48 +136,40 @@ export function CategoryCatalogShell({
             {subcategory ? subcategory.description : category.description}
           </p>
 
-          {/* Subcategory chips */}
-          <nav
-            aria-label={`${category.name} subcategories`}
-            className="mt-6 flex flex-wrap gap-2"
-          >
-            <Link
-              href={`/categories/${category.slug}`}
-              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                !subcategory
-                  ? 'border-[#171717] bg-[#171717] text-[#F8F6F2]'
-                  : 'border-[#E8E3DC] bg-white text-[#77736F] hover:border-[#A83D42] hover:text-[#171717]'
-              }`}
-            >
-              All {category.name}
-            </Link>
-            {category.subcategories.map((sub) => {
-              const active = subcategory?.slug === sub.slug;
-              const count = loadError
-                ? null
-                : filterProductsByTaxonomy(allProducts, category, sub).length;
-              return (
-                <Link
-                  key={sub.slug}
-                  href={`/categories/${category.slug}/${sub.slug}`}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? 'border-[#A83D42] bg-[#A83D42] text-white'
-                      : 'border-[#E8E3DC] bg-white text-[#77736F] hover:border-[#A83D42] hover:text-[#171717]'
-                  }`}
-                >
-                  {sub.name}
-                  {count !== null ? ` (${count})` : ''}
-                </Link>
-              );
-            })}
-          </nav>
+          {/* Subcategory sliding pill strip */}
+          <div className="mt-6">
+            <SlidingFilterPills
+              ariaLabel={`${category.name} subcategories`}
+              layoutId={`cat-sub-pill-${category.slug}`}
+              items={[
+                {
+                  key: 'all',
+                  label: `All ${category.name}`,
+                  href: `/categories/${category.slug}`,
+                  active: !subcategory,
+                  tone: 'dark',
+                },
+                ...category.subcategories.map((sub) => {
+                  const count = loadError
+                    ? null
+                    : filterProductsByTaxonomy(allProducts, category, sub).length;
+                  return {
+                    key: sub.slug,
+                    label: `${sub.name}${count !== null ? ` (${count})` : ''}`,
+                    href: `/categories/${category.slug}/${sub.slug}`,
+                    active: subcategory?.slug === sub.slug,
+                    tone: 'red' as const,
+                  };
+                }),
+              ]}
+            />
+          </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Shareable GET filter bar */}
-        <form method="GET" action={basePath} className="glass-panel rounded-3xl p-4 sm:p-5">
+      <div className="mx-auto max-w-[1384px] px-5 py-8 sm:px-7 lg:px-10">
+        {/* Shareable GET filter bar — elevated stacking context so popovers render above cards */}
+        <form method="GET" action={basePath} className="glass-panel relative z-30 rounded-3xl p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <input
               type="search"
@@ -201,42 +195,52 @@ export function CategoryCatalogShell({
                 ))}
               </datalist>
             </div>
-            <select
+            <FilterSelect
               name="grade"
+              ariaLabel="Filter by grade"
               defaultValue={query.grade ?? ''}
-              aria-label="Filter by grade"
-              className="rounded-full border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs text-[#171717]"
-            >
-              <option value="">All Grades</option>
-              {grades.map((g) => (
-                <option key={g} value={g}>
-                  {CONDITION_GRADES[g].shortLabel}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: '', label: 'All Grades (A–E)' },
+                ...grades.map((g) => ({
+                  value: g,
+                  label: CONDITION_GRADES[g].shortLabel,
+                  description: CONDITION_GRADES[g].title.split('—')[1]?.trim() ?? CONDITION_GRADES[g].title,
+                  dotClass:
+                    g === 'A'
+                      ? 'bg-[#849B83]'
+                      : g === 'B'
+                        ? 'bg-[#5E8275]'
+                        : g === 'C'
+                          ? 'bg-amber-500'
+                          : g === 'D'
+                            ? 'bg-[#A83D42]'
+                            : 'bg-[#77736F]',
+                })),
+              ]}
+            />
+            <FilterSelect
               name="testStatus"
+              ariaLabel="Filter by test status"
               defaultValue={query.testStatus ?? ''}
-              aria-label="Filter by test status"
-              className="rounded-full border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs text-[#171717]"
-            >
-              <option value="">All Test States</option>
-              {testStatuses.map((ts) => (
-                <option key={ts} value={ts}>
-                  {TEST_STATUS_LABELS[ts].label}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: '', label: 'All Test States' },
+                ...testStatuses.map((ts) => ({
+                  value: ts,
+                  label: TEST_STATUS_LABELS[ts].label,
+                  dotClass: TEST_STATUS_LABELS[ts].dotClass,
+                })),
+              ]}
+            />
+            <FilterSelect
               name="sort"
+              ariaLabel="Sort products"
               defaultValue={query.sort ?? 'newest'}
-              aria-label="Sort products"
-              className="rounded-full border border-[#E8E3DC] bg-white px-3.5 py-2 text-xs text-[#171717]"
-            >
-              <option value="newest">Newest first</option>
-              <option value="price_asc">Price: Low to High</option>
-              <option value="price_desc">Price: High to Low</option>
-            </select>
+              options={[
+                { value: 'newest', label: 'Newest first' },
+                { value: 'price_asc', label: 'Price: Low to High' },
+                { value: 'price_desc', label: 'Price: High to Low' },
+              ]}
+            />
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#E8E3DC]/80 pt-3 text-xs">
             <div className="flex flex-wrap items-center gap-3">
@@ -338,7 +342,7 @@ export function CategoryCatalogShell({
             </div>
           </div>
         ) : (
-          <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="relative z-0 mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((product) => (
               <ProductCard key={product.id} product={product} isSampleData={isSample} />
             ))}

@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Loader2, Store } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { submitSellerApplicationAction, type SellerActionState } from '@/lib/sellers/actions';
 import { SELLER_BUSINESS_TYPES } from '@/lib/sellers/validation';
@@ -99,18 +100,16 @@ export function SellerApplicationForm({
           <label htmlFor="sl-type" className="block text-xs font-medium text-[#242323]">
             Business Type *
           </label>
-          <select
-            id="sl-type"
-            name="businessType"
-            defaultValue="retail_shop"
-            className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2.5 text-xs"
-          >
-            {SELLER_BUSINESS_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+          <div className="mt-1">
+            <FilterSelect
+              id="sl-type"
+              name="businessType"
+              ariaLabel="Select seller business type"
+              variant="field"
+              defaultValue="retail_shop"
+              options={SELLER_BUSINESS_TYPES.map((t) => ({ value: t.value, label: t.label }))}
+            />
+          </div>
         </div>
 
         <div className="sm:col-span-2">

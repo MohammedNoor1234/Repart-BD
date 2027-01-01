@@ -51,6 +51,8 @@ describe('Protected Route Matcher', () => {
   it('protects dashboard, admin, checkout, and orders while keeping public browsing open', () => {
     expect(isProtectedRoutePath('/dashboard')).toBe(true);
     expect(isProtectedRoutePath('/dashboard/orders')).toBe(true);
+    expect(isProtectedRoutePath('/profile')).toBe(true);
+    expect(isProtectedRoutePath('/profile/security')).toBe(true);
     expect(isProtectedRoutePath('/admin')).toBe(true);
     expect(isProtectedRoutePath('/admin/products')).toBe(true);
     expect(isProtectedRoutePath('/checkout')).toBe(true);

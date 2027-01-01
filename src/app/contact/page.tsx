@@ -22,7 +22,7 @@ export default async function ContactPage() {
 
   return (
     <div className="min-h-[78vh] bg-[#F8F6F2] py-12 sm:py-16">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1384px] px-5 sm:px-7 lg:px-10">
         <div className="max-w-2xl">
           <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">
             Customer Support

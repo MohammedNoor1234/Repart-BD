@@ -79,7 +79,8 @@ const FLOATING_SPECS: {
   },
 ];
 
-export function ExplodedDeviceHero() {
+export function ExplodedDeviceHero({ theme = 'light' }: { theme?: 'light' | 'dark' } = {}) {
+  const isDark = theme === 'dark';
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeLayer, setActiveLayer] = useState<LayerId | null>(null);
   const shouldReduceMotion = useHydratedReducedMotion();
@@ -115,7 +116,9 @@ export function ExplodedDeviceHero() {
       <div className="relative flex h-[370px] items-center justify-center sm:h-[430px]">
         {/* Architectural orbit rings */}
         <div
-          className="pointer-events-none absolute h-[296px] w-[296px] rounded-full border border-[#E8E3DC] sm:h-[348px] sm:w-[348px]"
+          className={`pointer-events-none absolute h-[296px] w-[296px] rounded-full border sm:h-[348px] sm:w-[348px] ${
+            isDark ? 'border-white/[0.12]' : 'border-[#E8E3DC]'
+          }`}
           aria-hidden="true"
         />
         <motion.div
@@ -125,7 +128,9 @@ export function ExplodedDeviceHero() {
               ? { duration: 0 }
               : { duration: 60, repeat: Infinity, ease: 'linear' }
           }
-          className="pointer-events-none absolute h-[226px] w-[226px] rounded-full border border-dashed border-[#A83D42]/24 sm:h-[268px] sm:w-[268px]"
+          className={`pointer-events-none absolute h-[226px] w-[226px] rounded-full border border-dashed sm:h-[268px] sm:w-[268px] ${
+            isDark ? 'border-[#D0666B]/35' : 'border-[#A83D42]/24'
+          }`}
           aria-hidden="true"
         />
 
@@ -380,25 +385,48 @@ export function ExplodedDeviceHero() {
                       },
                     }
               }
-              className={`glass-floating-card absolute z-10 hidden w-[166px] cursor-pointer rounded-2xl p-2.5 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-[#A83D42] sm:block xl:w-[184px] xl:p-3 ${card.position} ${
-                isFocused ? 'border-[#A83D42]/60 ring-1 ring-[#A83D42]/25' : ''
+              className={`absolute z-10 hidden w-[166px] cursor-pointer rounded-2xl border p-2.5 text-left backdrop-blur-md transition-colors focus:outline-none focus:ring-2 focus:ring-[#A83D42] sm:block xl:w-[184px] xl:p-3 ${
+                isDark
+                  ? 'border-white/[0.12] bg-[#1E1F1C]/88 shadow-[0_14px_34px_rgba(0,0,0,0.45)]'
+                  : 'glass-floating-card'
+              } ${card.position} ${
+                isFocused ? 'border-[#A83D42]/70 ring-1 ring-[#A83D42]/30' : ''
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#77736F]">
-                  <Icon className="h-3 w-3 text-[#A83D42]" aria-hidden="true" />
+                <span
+                  className={`inline-flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.06em] ${
+                    isDark ? 'text-[#F6F4EF]/62' : 'text-[#77736F]'
+                  }`}
+                >
+                  <Icon
+                    className={`h-3 w-3 ${isDark ? 'text-[#D0666B]' : 'text-[#A83D42]'}`}
+                    aria-hidden="true"
+                  />
                   {card.label}
                 </span>
                 <span className={`h-1.5 w-1.5 rounded-full ${card.dot}`} aria-hidden="true" />
               </div>
-              <p className="mt-1.5 text-[12px] font-semibold leading-snug text-[#171717]">
+              <p
+                className={`mt-1.5 text-[12px] font-semibold leading-snug ${
+                  isDark ? 'text-[#F6F4EF]' : 'text-[#171717]'
+                }`}
+              >
                 {card.title}
               </p>
-              <div className="mt-2 flex items-center justify-between border-t border-[#E8E3DC]/80 pt-1.5">
-                <span className="text-[10px] text-[#77736F]">
+              <div
+                className={`mt-2 flex items-center justify-between border-t pt-1.5 ${
+                  isDark ? 'border-white/[0.1]' : 'border-[#E8E3DC]/80'
+                }`}
+              >
+                <span className={`text-[10px] ${isDark ? 'text-[#F6F4EF]/58' : 'text-[#77736F]'}`}>
                   {card.index} · {card.meta}
                 </span>
-                <span className="font-mono text-[11px] font-semibold text-[#171717]">
+                <span
+                  className={`font-mono text-[11px] font-semibold ${
+                    isDark ? 'text-[#F6F4EF]' : 'text-[#171717]'
+                  }`}
+                >
                   {card.price}
                 </span>
               </div>
@@ -417,21 +445,34 @@ export function ExplodedDeviceHero() {
               key={card.id}
               onClick={() => setActiveLayer((prev) => (prev === card.id ? null : card.id))}
               aria-pressed={isFocused}
-              className={`glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] text-[#171717] transition-colors ${
-                isFocused ? 'border-[#A83D42] bg-white' : ''
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] transition-colors ${
+                isDark
+                  ? 'border-white/[0.14] bg-[#1E1F1C]/90 text-[#F6F4EF]'
+                  : 'glass-pill text-[#171717]'
+              } ${isFocused ? 'border-[#A83D42]' : ''}`}
             >
               <span className={`h-1.5 w-1.5 rounded-full ${card.dot}`} aria-hidden="true" />
               <span className="font-medium">{card.label}</span>
-              <span className="font-mono text-[10px] text-[#77736F]">{card.price}</span>
+              <span className={`font-mono text-[10px] ${isDark ? 'text-[#F6F4EF]/60' : 'text-[#77736F]'}`}>
+                {card.price}
+              </span>
             </button>
           );
         })}
       </div>
 
       <div className="mt-3 flex justify-center">
-        <div className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#77736F]">
-          <Layers className="h-3 w-3 text-[#A83D42]" aria-hidden="true" />
+        <div
+          className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] ${
+            isDark
+              ? 'border-white/[0.12] bg-[#1E1F1C]/85 text-[#F6F4EF]/68'
+              : 'glass-pill text-[#77736F]'
+          }`}
+        >
+          <Layers
+            className={`h-3 w-3 ${isDark ? 'text-[#D0666B]' : 'text-[#A83D42]'}`}
+            aria-hidden="true"
+          />
           <span>Interactive exploded diagram · Sample demo labels</span>
         </div>
       </div>

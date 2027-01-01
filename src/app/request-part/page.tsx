@@ -19,7 +19,7 @@ export default async function RequestPartPage() {
 
   return (
     <div className="min-h-[78vh] bg-[#F8F6F2] py-12 sm:py-16">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1384px] px-5 sm:px-7 lg:px-10">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A83D42]">

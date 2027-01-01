@@ -50,6 +50,7 @@ export async function markNotificationReadAction(
   }
 
   revalidatePath('/dashboard');
+  revalidatePath('/');
   return {
     status: 'success',
     updatedCount: data?.length ?? 0,
@@ -85,6 +86,7 @@ export async function markAllNotificationsReadAction(): Promise<NotificationActi
 
   const count = data?.length ?? 0;
   revalidatePath('/dashboard');
+  revalidatePath('/');
   return {
     status: 'success',
     updatedCount: count,

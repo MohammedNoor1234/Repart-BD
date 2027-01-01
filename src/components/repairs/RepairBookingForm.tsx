@@ -10,6 +10,7 @@ import {
   Upload,
   Wrench,
 } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import {
   submitRepairBookingAction,
@@ -123,19 +124,16 @@ export function RepairBookingForm({ defaults }: Props) {
           <label htmlFor="rp-cat" className="block text-xs font-medium text-[#242323]">
             Device Category *
           </label>
-          <select
-            id="rp-cat"
-            name="deviceCategory"
-            aria-required="true"
-            defaultValue="Smartphone"
-            className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2.5 text-xs text-[#171717] focus:border-[#A83D42] focus:outline-none"
-          >
-            {REPAIR_DEVICE_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+          <div className="mt-1">
+            <FilterSelect
+              id="rp-cat"
+              name="deviceCategory"
+              ariaLabel="Select device category"
+              variant="field"
+              defaultValue="Smartphone"
+              options={REPAIR_DEVICE_CATEGORIES.map((cat) => ({ value: cat, label: cat }))}
+            />
+          </div>
           {fe.deviceCategory && <p className="mt-1 text-[11px] text-[#A83D42]">{fe.deviceCategory}</p>}
         </div>
 

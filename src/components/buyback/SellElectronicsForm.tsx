@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { submitBuybackAction, type BuybackActionState } from '@/lib/buyback/actions';
 import { formatBdt } from '@/lib/domain/pricing';
 import { bdPhoneRegex } from '@/lib/domain/validation';
@@ -358,45 +359,41 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
               <label htmlFor="bb-category" className="block text-xs font-medium text-[#242323]">
                 Device Category *
               </label>
-              <select
-                id="bb-category"
-                name="categoryId"
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                aria-required="true"
-                className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2.5 text-sm text-[#171717] focus:border-[#A83D42] focus:outline-none"
-              >
-                {options.categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              <div className="mt-1.5">
+                <FilterSelect
+                  id="bb-category"
+                  name="categoryId"
+                  ariaLabel="Select device category"
+                  variant="field"
+                  value={categoryId}
+                  onChangeValue={setCategoryId}
+                  options={options.categories.map((c) => ({ value: c.id, label: c.name }))}
+                />
+              </div>
             </div>
 
             <div>
               <label htmlFor="bb-brand-select" className="block text-xs font-medium text-[#242323]">
                 Select Brand (or type below)
               </label>
-              <select
-                id="bb-brand-select"
-                name="brandId"
-                value={brandId}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  setBrandId(id);
-                  const found = options.brands.find((b) => b.id === id);
-                  if (found) setBrandName(found.name);
-                }}
-                className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-3.5 py-2.5 text-sm text-[#171717] focus:border-[#A83D42] focus:outline-none"
-              >
-                <option value="">Other / Custom Brand</option>
-                {options.brands.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
+              <div className="mt-1.5">
+                <FilterSelect
+                  id="bb-brand-select"
+                  name="brandId"
+                  ariaLabel="Select device brand"
+                  variant="field"
+                  value={brandId}
+                  onChangeValue={(id) => {
+                    setBrandId(id);
+                    const found = options.brands.find((b) => b.id === id);
+                    if (found) setBrandName(found.name);
+                  }}
+                  options={[
+                    { value: '', label: 'Other / Custom Brand' },
+                    ...options.brands.map((b) => ({ value: b.id, label: b.name })),
+                  ]}
+                />
+              </div>
             </div>
           </div>
 

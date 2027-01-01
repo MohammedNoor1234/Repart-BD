@@ -3,6 +3,7 @@
 import { useActionState, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, MessageSquare, ShieldCheck, Star } from 'lucide-react';
+import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { submitProductReviewAction, type ReviewActionState } from '@/lib/reviews/actions';
 import type { EligibleReviewOrderItem, ProductReviewsSummary } from '@/lib/reviews/queries';
 
@@ -138,17 +139,19 @@ export function ProductReviewsSection({
                     <label htmlFor="rev-order" className="block text-xs font-medium text-[#242323]">
                       Delivered Order
                     </label>
-                    <select
-                      id="rev-order"
-                      name="orderId"
-                      className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/50 px-3 py-2 text-xs text-[#171717]"
-                    >
-                      {unreviewed.map((o) => (
-                        <option key={o.orderId} value={o.orderId}>
-                          {o.orderNumber}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="mt-1">
+                      <FilterSelect
+                        id="rev-order"
+                        name="orderId"
+                        ariaLabel="Select delivered order"
+                        variant="field"
+                        defaultValue={unreviewed[0]?.orderId ?? ''}
+                        options={unreviewed.map((o) => ({
+                          value: o.orderId,
+                          label: o.orderNumber,
+                        }))}
+                      />
+                    </div>
                   </div>
 
                   <div>

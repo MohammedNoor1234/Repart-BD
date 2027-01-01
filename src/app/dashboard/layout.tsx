@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const auth = await requireAuthenticatedUser('/dashboard');
   if (auth.configured && auth.isAdmin) {
-    redirect('/admin');
+    redirect('/admin/dashboard');
   }
 
   return <>{children}</>;
