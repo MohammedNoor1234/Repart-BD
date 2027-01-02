@@ -2,7 +2,7 @@ import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { sanitizePostgrestSearch } from '@/lib/supabase/search';
 import { buildPublicStorageUrl } from '@/lib/supabase/storage';
-import { getServerAuthContext } from '@/lib/auth/session';
+import { getAdminServerAuthContext } from '@/lib/auth/session';
 import type {
   BuybackStatus,
   ConditionGrade,
@@ -95,8 +95,14 @@ export interface AdminProductDetail {
   shortDescription: string;
   description: string;
   shippingInfo: string;
+  modelName?: string;
+  productType?: string;
+  features?: string;
+  additionalNotes?: string;
   status: ProductStatus;
   isFeatured: boolean;
+  isRecentDrop?: boolean;
+  publishedAt?: string | null;
   sourceBuybackId: string | null;
   sourceBuybackRef: string | null;
   createdAt: string;
@@ -129,7 +135,7 @@ export interface RecoverableComponentRow {
 
 async function ensureStaffSession(): Promise<boolean> {
   if (!isSupabaseConfigured()) return false;
-  const auth = await getServerAuthContext();
+  const auth = await getAdminServerAuthContext();
   return Boolean(auth.userId && auth.isStaff);
 }
 
@@ -309,8 +315,14 @@ export async function getAdminProductById(id: string): Promise<AdminProductDetai
     shortDescription: p.short_description ?? '',
     description: p.description ?? '',
     shippingInfo: p.shipping_info ?? '',
+    modelName: typeof p.model_name === 'string' ? p.model_name : '',
+    productType: typeof p.product_type === 'string' ? p.product_type : '',
+    features: typeof p.features === 'string' ? p.features : '',
+    additionalNotes: typeof p.additional_notes === 'string' ? p.additional_notes : '',
     status: p.status as ProductStatus,
     isFeatured: Boolean(p.is_featured),
+    isRecentDrop: Boolean(p.is_recent_drop),
+    publishedAt: typeof p.published_at === 'string' ? p.published_at : null,
     sourceBuybackId: p.source_buyback_id,
     sourceBuybackRef,
     createdAt: p.created_at,

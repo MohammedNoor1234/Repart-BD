@@ -44,6 +44,7 @@ describe('Buyback Submission & File Validation', () => {
       pickupPreference: 'pickup' as const,
       contactName: 'Rafiq Ahmed',
       contactPhone: '01712345678',
+      contactEmail: 'rafiq@example.com',
       collectionAddress: 'House 10, Road 5, Mirpur-10, Dhaka',
       ownershipConfirmed: true,
       policyAccepted: true,
@@ -51,6 +52,7 @@ describe('Buyback Submission & File Validation', () => {
     };
 
     expect(submitBuybackSchema.safeParse(base).success).toBe(true);
+    expect(submitBuybackSchema.safeParse({ ...base, contactEmail: '' }).success).toBe(false);
     expect(submitBuybackSchema.safeParse({ ...base, ownershipConfirmed: false }).success).toBe(false);
     expect(submitBuybackSchema.safeParse({ ...base, policyAccepted: false }).success).toBe(false);
     expect(submitBuybackSchema.safeParse({ ...base, dataWipeAcknowledged: false }).success).toBe(false);

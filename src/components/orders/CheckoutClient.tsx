@@ -29,6 +29,12 @@ import {
   LOYALTY_MIN_REDEEM_POINTS,
 } from '@/lib/loyalty/rules';
 import { BD_DIVISIONS } from '@/lib/domain/auth-validation';
+import {
+  BD_PHONE_ERROR_MESSAGE,
+  BD_PHONE_PATTERN,
+  BD_PHONE_PLACEHOLDER,
+  sanitizeBdPhoneInput,
+} from '@/lib/domain/validation';
 import { calculateDeliveryFeeBdt, formatBdt } from '@/lib/domain/pricing';
 import type { ManualMfsConfig } from '@/lib/payments/manual-mfs';
 import type { PaymentMethod, ShippingRules } from '@/types/domain';
@@ -299,10 +305,15 @@ export function CheckoutClient({
               <input
                 id="co-phone"
                 name="customerPhone"
+                type="tel"
+                inputMode="tel"
                 required
-                placeholder="013–019XXXXXXXX"
+                maxLength={14}
+                pattern={BD_PHONE_PATTERN}
+                title={BD_PHONE_ERROR_MESSAGE}
+                placeholder={BD_PHONE_PLACEHOLDER}
                 value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
+                onChange={(e) => setCustomerPhone(sanitizeBdPhoneInput(e.target.value))}
                 className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2.5 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
               />
               {fe.customerPhone && (
@@ -312,16 +323,22 @@ export function CheckoutClient({
 
             <div className="sm:col-span-2">
               <label htmlFor="co-email" className="block text-xs font-medium text-[#242323]">
-                Email (Optional)
+                Email Address *
               </label>
               <input
                 id="co-email"
                 name="customerEmail"
                 type="email"
+                required
+                autoComplete="email"
+                placeholder="you@example.com"
                 value={customerEmail}
                 onChange={(e) => setCustomerEmail(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2.5 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
               />
+              {fe.customerEmail && (
+                <p className="mt-1 text-[11px] text-[#A83D42]">{fe.customerEmail}</p>
+              )}
             </div>
 
             <div>

@@ -179,8 +179,13 @@ const baseProductSchema = z.object({
   shortDescription: z.string().trim().min(5, 'Short description is required.').max(300),
   description: z.string().trim().max(4000).optional().or(z.literal('')),
   shippingInfo: z.string().trim().max(400).optional().or(z.literal('')),
+  modelName: z.string().trim().max(120).optional().or(z.literal('')),
+  productType: z.string().trim().max(80).optional().or(z.literal('')),
+  features: z.string().trim().max(2000).optional().or(z.literal('')),
+  additionalNotes: z.string().trim().max(1500).optional().or(z.literal('')),
   status: z.enum(['draft', 'published', 'archived']),
   isFeatured: z.boolean(),
+  isRecentDrop: z.boolean().optional().default(false),
 });
 
 export const createProductSchema = baseProductSchema.extend({

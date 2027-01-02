@@ -23,7 +23,8 @@ const BUYBACK_TRANSITIONS: Record<BuybackStatus, BuybackStatus[]> = {
 const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   pending_confirmation: ['confirmed', 'cancelled'],
   confirmed: ['processing', 'cancelled'],
-  processing: ['shipped', 'cancelled'],
+  processing: ['ready_for_delivery', 'shipped', 'cancelled'],
+  ready_for_delivery: ['shipped', 'cancelled'],
   shipped: ['delivered', 'return_requested'],
   delivered: ['return_requested'],
   cancelled: [],

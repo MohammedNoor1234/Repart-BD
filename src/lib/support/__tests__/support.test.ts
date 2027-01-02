@@ -122,9 +122,22 @@ describe('Support validation schemas', () => {
         maxBudgetBdt: 4500,
         contactName: 'Tariq Hasan',
         contactPhone: '01812345678',
-        contactEmail: '',
+        contactEmail: 'tariq@example.com',
       }).success
     ).toBe(true);
+
+    expect(
+      submitPartRequestSchema.safeParse({
+        partName: '14-inch FHD IPS Panel',
+        categoryName: 'Displays',
+        brandModel: 'Dell Latitude 5400',
+        quantity: 2,
+        maxBudgetBdt: 4500,
+        contactName: 'Tariq Hasan',
+        contactPhone: '01812345678',
+        contactEmail: '',
+      }).success
+    ).toBe(false);
   });
 });
 
@@ -183,6 +196,7 @@ describe('Support server actions & queries', () => {
         maxBudgetBdt: '3000',
         contactName: 'Guest Buyer',
         contactPhone: '01911223344',
+        contactEmail: 'guestbuyer@example.com',
         userId: 'forged-user-id',
         status: 'fulfilled',
         adminNotes: 'Forged internal note',
@@ -212,6 +226,7 @@ describe('Support server actions & queries', () => {
         maxBudgetBdt: '',
         contactName: 'Customer One',
         contactPhone: '01711223344',
+        contactEmail: 'customer1@example.com',
         userId: 'other-customer-id',
         status: 'fulfilled',
         adminNotes: 'Forged note',

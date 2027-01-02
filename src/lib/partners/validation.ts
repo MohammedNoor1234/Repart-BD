@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { bdPhoneRegex } from '@/lib/domain/validation';
+import { BD_PHONE_ERROR_MESSAGE, bdPhoneRegex } from '@/lib/domain/validation';
 
 export const PARTNER_SERVICE_OPTIONS = [
   'Laptop & Notebook Repair',
@@ -25,8 +25,12 @@ export const submitPartnerApplicationSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'),
-  email: z.string().trim().email('Enter a valid email address.').optional().or(z.literal('')),
+    .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE),
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Business email address is required.')
+    .email('Enter a valid email address.'),
   location: z.string().trim().min(5, 'Provide business address or city/area.').max(200),
   businessType: z.string().trim().max(80).optional().or(z.literal('')),
   repairCategories: z

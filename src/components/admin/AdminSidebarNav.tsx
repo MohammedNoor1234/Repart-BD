@@ -7,9 +7,12 @@ import {
   BarChart3,
   ChevronDown,
   ClipboardCheck,
+  CreditCard,
   FileText,
+  FolderTree,
   Handshake,
   LayoutDashboard,
+  LayoutTemplate,
   LogOut,
   Mail,
   Menu,
@@ -26,12 +29,18 @@ import {
   Store,
   Tag,
   Trash2,
+  Truck,
   Users,
   Warehouse,
   Wrench,
   X,
 } from 'lucide-react';
+import { AdminNotificationsBell } from '@/components/admin/AdminNotificationsBell';
 import { ConceptLogoMark } from '@/components/concept/ui/ConceptLogo';
+import type {
+  AdminNotificationCounts,
+  AdminNotificationsSnapshot,
+} from '@/lib/admin/notifications';
 import { adminSignOutAction } from '@/lib/auth/actions';
 
 interface AdminNavItem {
@@ -53,10 +62,13 @@ export type AdminNavKey =
   | 'analytics'
   | 'products'
   | 'add-product'
+  | 'categories'
   | 'inventory'
   | 'sellers'
   | 'reviews'
   | 'orders'
+  | 'payments'
+  | 'delivery'
   | 'refunds'
   | 'coupons'
   | 'buybacks'
@@ -66,6 +78,7 @@ export type AdminNavKey =
   | 'partners'
   | 'disputes'
   | 'messages'
+  | 'homepage'
   | 'cms'
   | 'trash'
   | 'settings';
@@ -92,6 +105,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [
       { key: 'products', label: 'All Products', href: '/admin/products', icon: Package },
       { key: 'add-product', label: 'Add New Product', href: '/admin/products/new', icon: PackagePlus },
+      { key: 'categories', label: 'Categories', href: '/admin/categories', icon: FolderTree },
       { key: 'inventory', label: 'Inventory', href: '/admin/inventory', icon: Warehouse },
       { key: 'sellers', label: 'Sellers', href: '/admin/sellers', icon: Store },
       { key: 'reviews', label: 'Reviews', href: '/admin/reviews', icon: Star },
@@ -102,6 +116,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: 'Sales Management',
     items: [
       { key: 'orders', label: 'All Orders', href: '/admin/orders', icon: ShoppingCart },
+      { key: 'payments', label: 'Payments', href: '/admin/payments', icon: CreditCard },
+      { key: 'delivery', label: 'Delivery Management', href: '/admin/delivery', icon: Truck },
       { key: 'refunds', label: 'Refunds', href: '/admin/refunds', icon: RotateCcw },
       { key: 'coupons', label: 'Coupons', href: '/admin/coupons', icon: Tag },
     ],
@@ -129,7 +145,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     id: 'website',
     label: 'Website Management',
     items: [
-      { key: 'cms', label: 'CMS, Banners & Categories', href: '/admin/cms', icon: FileText },
+      { key: 'homepage', label: 'Featured & Recent Drops', href: '/admin/homepage', icon: LayoutTemplate },
+      { key: 'cms', label: 'CMS, Banners & FAQs', href: '/admin/cms', icon: FileText },
     ],
   },
   {
@@ -164,10 +181,32 @@ interface AdminSidebarNavProps {
   operatorEmail?: string;
   roles?: string[];
   configured?: boolean;
+  initialNotifications?: AdminNotificationsSnapshot;
   onNavigate?: () => void;
 }
 
-export function AdminSidebarNav({ onNavigate }: Pick<AdminSidebarNavProps, 'onNavigate'> = {}) {
+function badgeCountForKey(key: AdminNavKey, counts?: AdminNotificationCounts): number {
+  if (!counts) return 0;
+  switch (key) {
+    case 'orders':
+      return counts.orders;
+    case 'buybacks':
+      return counts.buybacks;
+    case 'repairs':
+      return counts.repairs;
+    case 'part-requests':
+      return counts.partRequests;
+    case 'messages':
+      return counts.messages;
+    default:
+      return 0;
+  }
+}
+
+export function AdminSidebarNav({
+  onNavigate,
+  unreadCounts,
+}: Pick<AdminSidebarNavProps, 'onNavigate'> & { unreadCounts?: AdminNotificationCounts } = {}) {
   const pathname = usePathname();
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
@@ -204,6 +243,7 @@ export function AdminSidebarNav({ onNavigate }: Pick<AdminSidebarNavProps, 'onNa
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = isAdminNavItemActive(item.key, pathname);
+                  const unread = badgeCountForKey(item.key, unreadCounts);
 
                   return (
                     <li key={item.key}>
@@ -211,19 +251,31 @@ export function AdminSidebarNav({ onNavigate }: Pick<AdminSidebarNavProps, 'onNa
                         href={item.href}
                         onClick={onNavigate}
                         aria-current={isActive ? 'page' : undefined}
-                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-medium transition-colors ${
+                        className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-medium transition-colors ${
                           isActive
                             ? 'bg-[#A83D42] text-white shadow-sm'
                             : 'text-[#F6F4EF]/72 hover:bg-white/[0.06] hover:text-[#F6F4EF]'
                         }`}
                       >
-                        <Icon
-                          className={`h-4 w-4 shrink-0 ${
-                            isActive ? 'text-white' : 'text-[#F6F4EF]/52'
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">{item.label}</span>
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${
+                              isActive ? 'text-white' : 'text-[#F6F4EF]/52'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {unread > 0 && (
+                          <span
+                            aria-label={`${unread} unread`}
+                            className={`inline-flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full px-1 font-mono text-[9.5px] font-bold ${
+                              isActive ? 'bg-white text-[#A83D42]' : 'bg-[#A83D42] text-white'
+                            }`}
+                          >
+                            {unread > 99 ? '99+' : unread}
+                          </span>
+                        )}
                       </Link>
                     </li>
                   );
@@ -248,9 +300,13 @@ export function AdminPortalShell({
   operatorEmail,
   roles = [],
   configured = true,
+  initialNotifications,
   children,
 }: Omit<AdminSidebarNavProps, 'onNavigate'> & { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [unreadCounts, setUnreadCounts] = useState<AdminNotificationCounts | undefined>(
+    initialNotifications?.counts
+  );
 
   const sidebarHeader = (
     <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
@@ -313,7 +369,7 @@ export function AdminPortalShell({
       <aside className="sticky top-0 hidden h-screen w-[264px] shrink-0 flex-col border-r border-white/[0.08] bg-[#141413] text-[#F6F4EF] lg:flex">
         {sidebarHeader}
         <div className="flex-1 overflow-y-auto px-3 py-4">
-          <AdminSidebarNav />
+          <AdminSidebarNav unreadCounts={unreadCounts} />
         </div>
         {sidebarFooter}
       </aside>
@@ -329,7 +385,10 @@ export function AdminPortalShell({
           <aside className="relative z-10 flex h-full w-[280px] max-w-[85vw] flex-col bg-[#141413] text-[#F6F4EF] shadow-2xl">
             {sidebarHeader}
             <div className="flex-1 overflow-y-auto px-3 py-4">
-              <AdminSidebarNav onNavigate={() => setMobileOpen(false)} />
+              <AdminSidebarNav
+                unreadCounts={unreadCounts}
+                onNavigate={() => setMobileOpen(false)}
+              />
             </div>
             {sidebarFooter}
           </aside>
@@ -354,6 +413,12 @@ export function AdminPortalShell({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {initialNotifications && (
+              <AdminNotificationsBell
+                initial={initialNotifications}
+                onSnapshot={(next) => setUnreadCounts(next.counts)}
+              />
+            )}
             <span className="hidden items-center gap-1 rounded-full border border-[#849B83]/40 bg-[#849B83]/14 px-2.5 py-1 font-mono text-[10px] font-medium text-[#2F4430] sm:inline-flex">
               <ShieldCheck className="h-3 w-3" aria-hidden="true" />
               <span>Staff Session</span>

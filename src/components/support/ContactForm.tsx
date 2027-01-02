@@ -4,6 +4,12 @@ import { useActionState } from 'react';
 import { CheckCircle2, Loader2, Send } from 'lucide-react';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { submitContactMessageAction, type SupportActionState } from '@/lib/support/actions';
+import {
+  BD_PHONE_ERROR_MESSAGE,
+  BD_PHONE_PATTERN,
+  BD_PHONE_PLACEHOLDER,
+  sanitizeBdPhoneInput,
+} from '@/lib/domain/validation';
 
 const INITIAL_STATE: SupportActionState = { status: 'idle' };
 
@@ -80,8 +86,15 @@ export function ContactForm({
             id="contact-phone"
             name="phone"
             type="tel"
-            defaultValue={defaultPhone}
-            placeholder="013–019XXXXXXXX"
+            inputMode="tel"
+            maxLength={14}
+            pattern={BD_PHONE_PATTERN}
+            title={BD_PHONE_ERROR_MESSAGE}
+            defaultValue={sanitizeBdPhoneInput(defaultPhone)}
+            onInput={(e) => {
+              e.currentTarget.value = sanitizeBdPhoneInput(e.currentTarget.value);
+            }}
+            placeholder={BD_PHONE_PLACEHOLDER}
             className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2.5 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
           />
           {fe.phone && <p className="mt-1 text-[11px] text-[#A83D42]">{fe.phone}</p>}

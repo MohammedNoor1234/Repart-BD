@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { bdPhoneRegex } from './validation';
+import { BD_PHONE_ERROR_MESSAGE, bdPhoneRegex } from './validation';
 
 export const BD_DIVISIONS = [
   'Dhaka',
@@ -42,13 +42,13 @@ export const signUpSchema = z
     phone: z
       .string()
       .trim()
-      .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).')
+      .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE)
       .optional()
       .or(z.literal('')),
     whatsappNumber: z
       .string()
       .trim()
-      .regex(bdPhoneRegex, 'Enter a valid Bangladeshi WhatsApp number (11 digits starting with 013–019).')
+      .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE)
       .optional()
       .or(z.literal('')),
     password: z
@@ -67,7 +67,7 @@ export const profileUpdateSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).')
+    .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE)
     .optional()
     .or(z.literal('')),
   preferredLocale: z.enum(['en', 'bn']),
@@ -76,7 +76,7 @@ export const profileUpdateSchema = z.object({
 export const addressSchema = z.object({
   label: z.string().trim().min(2, 'Label is required (e.g., Home, Workshop).').max(40),
   recipientName: z.string().trim().min(2, 'Recipient name is required.').max(80),
-  phone: z.string().trim().regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number.'),
+  phone: z.string().trim().regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE),
   division: z.enum(BD_DIVISIONS),
   district: z.string().trim().min(2, 'District is required.').max(60),
   area: z.string().trim().min(2, 'Area / Thana is required.').max(80),

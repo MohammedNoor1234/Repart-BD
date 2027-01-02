@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { GuidanceTone } from '@/lib/domain/customer-guidance';
-import { bdPhoneRegex } from '@/lib/domain/validation';
+import { BD_PHONE_ERROR_MESSAGE, bdPhoneRegex } from '@/lib/domain/validation';
 
 export const SELLER_BUSINESS_TYPES = [
   { value: 'retail_shop', label: 'Retail Electronics / Parts Shop' },
@@ -47,10 +47,7 @@ export const sellerApplicationSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(
-      bdPhoneRegex,
-      'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'
-    ),
+    .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE),
   businessAddress: z.string().trim().min(8, 'Enter your complete business address.').max(260),
   businessType: z.enum([
     'retail_shop',

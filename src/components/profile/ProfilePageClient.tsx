@@ -267,7 +267,17 @@ export function ProfilePageClient({
                         name="phone"
                         type="tel"
                         defaultValue={profile.phone}
-                        placeholder="013–019XXXXXXXX"
+                        placeholder="01XXXXXXXXX or +8801XXXXXXXXX"
+                        inputMode="tel"
+                        maxLength={14}
+                        pattern="(?:\+88)?01[3-9][0-9]{8}"
+                        title="Enter a valid Bangladesh mobile number: 01XXXXXXXXX (11 digits) or +8801XXXXXXXXX (14 characters)."
+                        onInput={(e) => {
+                          const raw = e.currentTarget.value.trimStart();
+                          const hasPlus = raw.startsWith('+');
+                          const digits = raw.replace(/\D/g, '').slice(0, hasPlus ? 13 : 11);
+                          e.currentTarget.value = `${hasPlus ? '+' : ''}${digits}`;
+                        }}
                         className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2.5 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
                       />
                     </div>

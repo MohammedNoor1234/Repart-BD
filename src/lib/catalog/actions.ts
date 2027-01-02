@@ -1,7 +1,7 @@
 'use server';
 
 import crypto from 'node:crypto';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getVerifiedStaffContext } from '@/lib/auth/staff';
 import { writeAuditLog } from '@/lib/server/audit';
@@ -28,13 +28,21 @@ export interface CatalogActionState {
 }
 
 function revalidateCatalogPaths(productId?: string, slug?: string) {
+  revalidateTag('public-homepage');
   revalidatePath('/admin');
   revalidatePath('/admin/products');
   revalidatePath('/admin/inventory');
+  revalidatePath('/admin/homepage');
   revalidatePath('/parts');
+  revalidatePath('/categories', 'layout');
   revalidatePath('/');
   if (productId) revalidatePath(`/admin/products/${productId}`);
   if (slug) revalidatePath(`/parts/${slug}`);
+}
+
+function isMissingColumnErr(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return err.code === '42703' || /column .* does not exist/i.test(err.message ?? '');
 }
 
 export async function createProductAction(
@@ -69,8 +77,13 @@ export async function createProductAction(
     shortDescription: String(formData.get('shortDescription') ?? ''),
     description: String(formData.get('description') ?? ''),
     shippingInfo: String(formData.get('shippingInfo') ?? ''),
+    modelName: String(formData.get('modelName') ?? ''),
+    productType: String(formData.get('productType') ?? ''),
+    features: String(formData.get('features') ?? ''),
+    additionalNotes: String(formData.get('additionalNotes') ?? ''),
     status: formData.get('status'),
     isFeatured: formData.get('isFeatured') === 'on',
+    isRecentDrop: formData.get('isRecentDrop') === 'on',
   });
 
   if (!parsed.success) {
@@ -82,36 +95,58 @@ export async function createProductAction(
   }
 
   const d = parsed.data;
+  if (d.status === 'published' && d.testStatus === 'recycling_only') {
+    return {
+      status: 'error',
+      message: 'Recycling-only items cannot be published to the customer marketplace.',
+    };
+  }
   const supabase = await createServerSupabaseClient();
 
+  const baseInsert = {
+    sku: d.sku,
+    slug: d.slug,
+    name: d.name,
+    category_id: d.categoryId,
+    brand_id: d.brandId || null,
+    price_bdt: d.priceBdt,
+    stock_qty: 0,
+    min_stock_threshold: d.minStockThreshold,
+    condition_grade: d.conditionGrade,
+    test_status: d.testStatus,
+    test_notes: d.testNotes || '',
+    known_defects: d.knownDefects || '',
+    warranty_days: d.warrantyDays,
+    return_eligible: d.returnEligible,
+    compatibility_uncertain: d.compatibilityUncertain,
+    short_description: d.shortDescription,
+    description: d.description || '',
+    shipping_info:
+      d.shippingInfo || 'Standard courier delivery across Bangladesh (2-5 business days).',
+    status: d.status,
+    is_featured: d.isFeatured,
+  };
+
   // Insert with stock_qty = 0 first; initial units enter strictly via adjust_inventory_atomic()
-  const { data: created, error } = await supabase
+  let { data: created, error } = await supabase
     .from('products')
     .insert({
-      sku: d.sku,
-      slug: d.slug,
-      name: d.name,
-      category_id: d.categoryId,
-      brand_id: d.brandId || null,
-      price_bdt: d.priceBdt,
-      stock_qty: 0,
-      min_stock_threshold: d.minStockThreshold,
-      condition_grade: d.conditionGrade,
-      test_status: d.testStatus,
-      test_notes: d.testNotes || '',
-      known_defects: d.knownDefects || '',
-      warranty_days: d.warrantyDays,
-      return_eligible: d.returnEligible,
-      compatibility_uncertain: d.compatibilityUncertain,
-      short_description: d.shortDescription,
-      description: d.description || '',
-      shipping_info:
-        d.shippingInfo || 'Standard courier delivery across Bangladesh (2-5 business days).',
-      status: d.status,
-      is_featured: d.isFeatured,
+      ...baseInsert,
+      model_name: d.modelName || '',
+      product_type: d.productType || 'spare_part',
+      features: d.features || '',
+      additional_notes: d.additionalNotes || '',
+      is_recent_drop: Boolean(d.isRecentDrop),
+      published_at: d.status === 'published' ? new Date().toISOString() : null,
     })
     .select('id, slug')
     .single();
+
+  if (isMissingColumnErr(error)) {
+    const retry = await supabase.from('products').insert(baseInsert).select('id, slug').single();
+    created = retry.data;
+    error = retry.error;
+  }
 
   if (error || !created) {
     const isUnique = error?.code === '23505';
@@ -121,6 +156,42 @@ export async function createProductAction(
         ? 'A product with that SKU or slug already exists. Choose a unique SKU/slug.'
         : error?.message ?? 'Could not create product.',
     };
+  }
+
+  // Optional inline multi-image upload during product creation
+  const imageEntries = formData.getAll('images').filter((f): f is File => f instanceof File && f.size > 0);
+  let uploadedImages = 0;
+  let imageWarning: string | null = null;
+  for (let i = 0; i < Math.min(imageEntries.length, 6); i += 1) {
+    const file = imageEntries[i];
+    const meta = validateProductImageMeta({ name: file.name, type: file.type, size: file.size });
+    if (!meta.valid) {
+      imageWarning = meta.error ?? 'One image failed validation.';
+      continue;
+    }
+    const ext = fileExtensionForMime(file.type);
+    const storagePath = `${created.id}/${crypto.randomUUID()}.${ext}`;
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const { error: upErr } = await supabase.storage
+      .from('product-images')
+      .upload(storagePath, buffer, { contentType: file.type, upsert: false });
+    if (upErr) {
+      imageWarning = `Image upload warning: ${upErr.message}`;
+      continue;
+    }
+    const { error: imgRowErr } = await supabase.from('product_images').insert({
+      product_id: created.id,
+      storage_path: storagePath,
+      alt_text: d.name,
+      is_primary: uploadedImages === 0,
+      sort_order: uploadedImages,
+    });
+    if (imgRowErr) {
+      await supabase.storage.from('product-images').remove([storagePath]);
+      imageWarning = imgRowErr.message;
+      continue;
+    }
+    uploadedImages += 1;
   }
 
   if (d.initialStockQty > 0) {
@@ -165,7 +236,9 @@ export async function createProductAction(
   return {
     status: 'success',
     productId: created.id,
-    message: `Product "${d.name}" (${d.sku}) created with ${d.initialStockQty} opening unit(s).`,
+    message: `Product "${d.name}" (${d.sku}) created with ${d.initialStockQty} opening unit(s)${
+      uploadedImages > 0 ? ` and ${uploadedImages} image(s)` : ''
+    }.${imageWarning ? ` (${imageWarning})` : ''}`,
   };
 }
 
@@ -200,8 +273,13 @@ export async function updateProductAction(
     shortDescription: String(formData.get('shortDescription') ?? ''),
     description: String(formData.get('description') ?? ''),
     shippingInfo: String(formData.get('shippingInfo') ?? ''),
+    modelName: String(formData.get('modelName') ?? ''),
+    productType: String(formData.get('productType') ?? ''),
+    features: String(formData.get('features') ?? ''),
+    additionalNotes: String(formData.get('additionalNotes') ?? ''),
     status: formData.get('status'),
     isFeatured: formData.get('isFeatured') === 'on',
+    isRecentDrop: formData.get('isRecentDrop') === 'on',
   });
 
   if (!parsed.success) {
@@ -213,13 +291,28 @@ export async function updateProductAction(
   }
 
   const d = parsed.data;
+  if (d.status === 'published' && d.testStatus === 'recycling_only') {
+    return {
+      status: 'error',
+      message: 'Recycling-only items cannot be published to the customer marketplace.',
+    };
+  }
   const supabase = await createServerSupabaseClient();
 
-  const { data: existing } = await supabase
+  const firstExistingRes = await supabase
     .from('products')
-    .select('id, sku, slug, price_bdt, status, test_status')
+    .select('id, sku, slug, price_bdt, status, test_status, published_at')
     .eq('id', d.productId)
     .maybeSingle();
+  let existing = firstExistingRes.data;
+  if (isMissingColumnErr(firstExistingRes.error)) {
+    const fb = await supabase
+      .from('products')
+      .select('id, sku, slug, price_bdt, status, test_status')
+      .eq('id', d.productId)
+      .maybeSingle();
+    existing = fb.data ? { ...fb.data, published_at: null } : null;
+  }
   if (!existing) {
     return { status: 'error', message: 'Product not found.' };
   }
@@ -232,30 +325,51 @@ export async function updateProductAction(
     };
   }
 
-  const { error } = await supabase
+  const baseUpdate = {
+    sku: d.sku,
+    slug: d.slug,
+    name: d.name,
+    category_id: d.categoryId,
+    brand_id: d.brandId || null,
+    price_bdt: d.priceBdt,
+    min_stock_threshold: d.minStockThreshold,
+    condition_grade: d.conditionGrade,
+    test_status: d.testStatus,
+    test_notes: d.testNotes || '',
+    known_defects: d.knownDefects || '',
+    warranty_days: d.warrantyDays,
+    return_eligible: d.returnEligible,
+    compatibility_uncertain: d.compatibilityUncertain,
+    short_description: d.shortDescription,
+    description: d.description || '',
+    shipping_info: d.shippingInfo || 'Standard courier delivery across Bangladesh (2-5 business days).',
+    status: d.status,
+    is_featured: d.isFeatured,
+  };
+
+  // Preserve original published_at on subsequent edits; set only on first publish
+  const publishedAtPatch =
+    d.status === 'published' && !existing.published_at
+      ? { published_at: new Date().toISOString() }
+      : {};
+
+  let { error } = await supabase
     .from('products')
     .update({
-      sku: d.sku,
-      slug: d.slug,
-      name: d.name,
-      category_id: d.categoryId,
-      brand_id: d.brandId || null,
-      price_bdt: d.priceBdt,
-      min_stock_threshold: d.minStockThreshold,
-      condition_grade: d.conditionGrade,
-      test_status: d.testStatus,
-      test_notes: d.testNotes || '',
-      known_defects: d.knownDefects || '',
-      warranty_days: d.warrantyDays,
-      return_eligible: d.returnEligible,
-      compatibility_uncertain: d.compatibilityUncertain,
-      short_description: d.shortDescription,
-      description: d.description || '',
-      shipping_info: d.shippingInfo || 'Standard courier delivery across Bangladesh (2-5 business days).',
-      status: d.status,
-      is_featured: d.isFeatured,
+      ...baseUpdate,
+      model_name: d.modelName || '',
+      product_type: d.productType || 'spare_part',
+      features: d.features || '',
+      additional_notes: d.additionalNotes || '',
+      is_recent_drop: Boolean(d.isRecentDrop),
+      ...publishedAtPatch,
     })
     .eq('id', d.productId);
+
+  if (isMissingColumnErr(error)) {
+    const retry = await supabase.from('products').update(baseUpdate).eq('id', d.productId);
+    error = retry.error;
+  }
 
   if (error) {
     return {

@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { bdPhoneRegex } from '@/lib/domain/validation';
+import { BD_PHONE_ERROR_MESSAGE, bdPhoneRegex } from '@/lib/domain/validation';
 import type { OrderStatus, PaymentMethod, RefundStatus } from '@/types/domain';
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending_confirmation: 'Pending Confirmation',
   confirmed: 'Confirmed',
   processing: 'Packing / Processing',
+  ready_for_delivery: 'Ready for Delivery',
   shipped: 'Shipped',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
@@ -56,7 +57,7 @@ export function canCustomerCancelOrder(status: OrderStatus): boolean {
 }
 
 export function canAdminCancelOrder(status: OrderStatus): boolean {
-  return ['pending_confirmation', 'confirmed', 'processing'].includes(status);
+  return ['pending_confirmation', 'confirmed', 'processing', 'ready_for_delivery'].includes(status);
 }
 
 const ACTIVE_REFUND_COMMITTED_STATUSES = new Set<string>([
@@ -174,8 +175,12 @@ export const placeOrderSchema = z
     customerPhone: z
       .string()
       .trim()
-      .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'),
-    customerEmail: z.string().trim().email('Enter a valid email address.').optional().or(z.literal('')),
+      .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE),
+    customerEmail: z
+      .string()
+      .trim()
+      .min(1, 'Email address is required.')
+      .email('Enter a valid email address.'),
     division: z.string().trim().min(2, 'Select a division.').max(40),
     district: z.string().trim().min(2, 'Enter district / city.').max(60),
     area: z.string().trim().min(2, 'Enter area / thana.').max(80),
@@ -224,6 +229,7 @@ export const updateOrderStatusSchema = z.object({
     'pending_confirmation',
     'confirmed',
     'processing',
+    'ready_for_delivery',
     'shipped',
     'delivered',
     'cancelled',

@@ -7,6 +7,12 @@ import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { StatusBanner } from '@/components/shared/StatusBanner';
 import { submitSellerApplicationAction, type SellerActionState } from '@/lib/sellers/actions';
 import { SELLER_BUSINESS_TYPES } from '@/lib/sellers/validation';
+import {
+  BD_PHONE_ERROR_MESSAGE,
+  BD_PHONE_PATTERN,
+  BD_PHONE_PLACEHOLDER,
+  sanitizeBdPhoneInput,
+} from '@/lib/domain/validation';
 
 const INITIAL_STATE: SellerActionState = { status: 'idle' };
 
@@ -83,14 +89,22 @@ export function SellerApplicationForm({
 
         <div>
           <label htmlFor="sl-phone" className="block text-xs font-medium text-[#242323]">
-            Bangladeshi Phone * (013–019)
+            Bangladeshi Phone *
           </label>
           <input
             id="sl-phone"
             name="phone"
             type="tel"
-            defaultValue={defaults.phone}
-            placeholder="01XXXXXXXXX"
+            inputMode="tel"
+            required
+            maxLength={14}
+            pattern={BD_PHONE_PATTERN}
+            title={BD_PHONE_ERROR_MESSAGE}
+            defaultValue={sanitizeBdPhoneInput(defaults.phone)}
+            onInput={(e) => {
+              e.currentTarget.value = sanitizeBdPhoneInput(e.currentTarget.value);
+            }}
+            placeholder={BD_PHONE_PLACEHOLDER}
             className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2.5 font-mono text-xs"
           />
           {fe.phone && <p className="mt-1 text-[11px] text-[#A83D42]">{fe.phone}</p>}

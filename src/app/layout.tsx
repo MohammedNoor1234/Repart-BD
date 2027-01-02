@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import { Inter, Instrument_Serif, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import '@/styles/concept/concept.css';
@@ -16,6 +17,7 @@ import { getActivePublicAnnouncements } from '@/lib/cms/queries';
 import { getSiteBrandSettings } from '@/lib/data/repository';
 import { getServerAuthContext } from '@/lib/auth/session';
 import { getHeaderNotificationPreview } from '@/lib/notifications/header-preview';
+import { AUTH_REALM_HEADER } from '@/lib/supabase/config';
 import {
   buildOrganizationJsonLd,
   buildWebSiteJsonLd,
@@ -84,14 +86,35 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [{ brand, source }, auth, announcements] = await Promise.all([
-    getSiteBrandSettings(),
-    getServerAuthContext(),
-    getActivePublicAnnouncements(),
-  ]);
-  const headerNotif = auth.userId
-    ? await getHeaderNotificationPreview(auth.userId)
-    : { items: [], unreadCount: 0 };
+  const requestHeaders = await headers();
+  const isAdminRealm = requestHeaders.get(AUTH_REALM_HEADER) === 'admin';
+
+  // Skip customer-facing DB queries (auth profile, header notifications, public banners)
+  // on /admin* routes so the independent Admin Portal loads faster and stays isolated.
+  const [{ brand, source }, auth, announcements] = isAdminRealm
+    ? [
+        await getSiteBrandSettings(),
+        {
+          configured: true,
+          realm: 'admin' as const,
+          userId: null,
+          email: null,
+          profile: null,
+          roles: [],
+          isStaff: false,
+          isAdmin: false,
+        },
+        [],
+      ]
+    : await Promise.all([
+        getSiteBrandSettings(),
+        getServerAuthContext(),
+        getActivePublicAnnouncements(),
+      ]);
+  const headerNotif =
+    !isAdminRealm && auth.userId
+      ? await getHeaderNotificationPreview(auth.userId)
+      : { items: [], unreadCount: 0 };
   const aiStatus = getAiSupportConfigStatus();
 
   return (

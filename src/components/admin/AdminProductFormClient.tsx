@@ -1,14 +1,23 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, CheckCircle2, Loader2, Save } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ImagePlus,
+  Loader2,
+  RefreshCw,
+  Save,
+  Star,
+  Trash2,
+} from 'lucide-react';
 import {
   createProductAction,
   updateProductAction,
   type CatalogActionState,
 } from '@/lib/catalog/actions';
-import { slugifyProductName } from '@/lib/catalog/validation';
+import { slugifyProductName, validateProductImageMeta } from '@/lib/catalog/validation';
 import type { AdminProductDetail, CatalogOptions } from '@/lib/catalog/queries';
 
 interface Props {
@@ -27,6 +36,103 @@ export function AdminProductFormClient({ mode, options, product }: Props) {
   const [name, setName] = useState(product?.name ?? '');
   const [slug, setSlug] = useState(product?.slug ?? '');
   const [slugTouched, setSlugTouched] = useState(mode === 'edit');
+  const [selectedImages, setSelectedImages] = useState<
+    { id: string; file: File; url: string }[]
+  >([]);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const replaceTargetIdRef = useRef<string | null>(null);
+  const selectedImagesRef = useRef(selectedImages);
+  selectedImagesRef.current = selectedImages;
+
+  useEffect(() => {
+    return () => {
+      for (const item of selectedImagesRef.current) {
+        URL.revokeObjectURL(item.url);
+      }
+    };
+  }, []);
+
+  const syncFileInput = (next: { id: string; file: File; url: string }[]) => {
+    if (!fileInputRef.current || typeof DataTransfer === 'undefined') return;
+    const dt = new DataTransfer();
+    for (const item of next) {
+      dt.items.add(item.file);
+    }
+    fileInputRef.current.files = dt.files;
+  };
+
+  const handleAddImages = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setImageError(null);
+    const incoming = Array.from(fileList);
+    const next = [...selectedImages];
+    for (const file of incoming) {
+      if (next.length >= 6) {
+        setImageError('You can attach up to 6 images per product.');
+        break;
+      }
+      const check = validateProductImageMeta({
+        name: file.name,
+        type: file.type,
+        size: file.size,
+      });
+      if (!check.valid) {
+        setImageError(check.error ?? 'Invalid image file.');
+        continue;
+      }
+      next.push({
+        id: `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        file,
+        url: URL.createObjectURL(file),
+      });
+    }
+    setSelectedImages(next);
+    syncFileInput(next);
+  };
+
+  const handleReplaceImage = (fileList: FileList | null) => {
+    const targetId = replaceTargetIdRef.current;
+    const file = fileList?.[0];
+    if (!targetId || !file) return;
+    setImageError(null);
+    const check = validateProductImageMeta({
+      name: file.name,
+      type: file.type,
+      size: file.size,
+    });
+    if (!check.valid) {
+      setImageError(check.error ?? 'Invalid replacement image.');
+      return;
+    }
+    const next = selectedImages.map((item) => {
+      if (item.id !== targetId) return item;
+      URL.revokeObjectURL(item.url);
+      return { ...item, file, url: URL.createObjectURL(file) };
+    });
+    setSelectedImages(next);
+    syncFileInput(next);
+    replaceTargetIdRef.current = null;
+    if (replaceInputRef.current) replaceInputRef.current.value = '';
+  };
+
+  const handleRemoveImage = (id: string) => {
+    setImageError(null);
+    const removed = selectedImages.find((i) => i.id === id);
+    if (removed) URL.revokeObjectURL(removed.url);
+    const next = selectedImages.filter((i) => i.id !== id);
+    setSelectedImages(next);
+    syncFileInput(next);
+  };
+
+  const handleSetMainImage = (id: string) => {
+    const target = selectedImages.find((i) => i.id === id);
+    if (!target) return;
+    const next = [target, ...selectedImages.filter((i) => i.id !== id)];
+    setSelectedImages(next);
+    syncFileInput(next);
+  };
 
   useEffect(() => {
     if (mode === 'create' && state.status === 'success' && state.productId) {
@@ -380,6 +486,169 @@ export function AdminProductFormClient({ mode, options, product }: Props) {
           </div>
         </div>
 
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="pf-model" className="block text-[11px] font-medium text-[#242323]">
+              Model Name / Number (Optional)
+            </label>
+            <input
+              id="pf-model"
+              name="modelName"
+              defaultValue={product?.modelName ?? ''}
+              placeholder="e.g., Latitude 5400 / M471A1K43DB1"
+              className="mt-1 w-full rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3 py-2 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="pf-type" className="block text-[11px] font-medium text-[#242323]">
+              Product Type (Optional)
+            </label>
+            <input
+              id="pf-type"
+              name="productType"
+              defaultValue={product?.productType ?? ''}
+              placeholder="e.g., SO-DIMM Memory, IPS Display, GaN Charger"
+              className="mt-1 w-full rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3 py-2 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="pf-features" className="block text-[11px] font-medium text-[#242323]">
+              Key Features (Optional)
+            </label>
+            <textarea
+              id="pf-features"
+              name="features"
+              rows={2}
+              defaultValue={product?.features ?? ''}
+              placeholder="One highlight per line..."
+              className="mt-1 w-full rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3 py-2 text-xs text-[#171717]"
+            />
+          </div>
+          <div>
+            <label htmlFor="pf-notes" className="block text-[11px] font-medium text-[#242323]">
+              Additional Notes (Optional)
+            </label>
+            <textarea
+              id="pf-notes"
+              name="additionalNotes"
+              rows={2}
+              defaultValue={product?.additionalNotes ?? ''}
+              placeholder="Packaging, included cables, or revision details..."
+              className="mt-1 w-full rounded-lg border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3 py-2 text-xs text-[#171717]"
+            />
+          </div>
+        </div>
+
+        {mode === 'create' && (
+          <div className="rounded-lg border border-dashed border-[#D8D1C7] bg-[#F8F6F2]/50 p-4">
+            <label
+              htmlFor="pf-images"
+              className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#242323]"
+            >
+              <ImagePlus className="h-4 w-4 text-[#A83D42]" aria-hidden="true" />
+              <span>Product Images (Main + Gallery · up to 6, JPEG/PNG/WebP, max 5 MB each)</span>
+            </label>
+            <input
+              ref={fileInputRef}
+              id="pf-images"
+              name="images"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              onChange={(e) => handleAddImages(e.target.files)}
+              className="mt-2 block w-full text-xs text-[#77736F] file:mr-3 file:rounded-full file:border-0 file:bg-[#171717] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[#F8F6F2] hover:file:bg-[#A83D42]"
+            />
+            <input
+              ref={replaceInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => handleReplaceImage(e.target.files)}
+              className="hidden"
+              aria-hidden="true"
+            />
+            {imageError && (
+              <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-[#A83D42]">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{imageError}</span>
+              </p>
+            )}
+            {selectedImages.length > 0 && (
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                {selectedImages.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className={`overflow-hidden rounded-lg border bg-white ${
+                      idx === 0 ? 'border-[#A83D42] ring-1 ring-[#A83D42]/30' : 'border-[#E8E3DC]'
+                    }`}
+                  >
+                    <div className="relative h-24 w-full bg-[#F8F6F2]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.url}
+                        alt={item.file.name}
+                        className="h-full w-full object-cover"
+                      />
+                      {idx === 0 && (
+                        <span className="absolute top-1.5 left-1.5 rounded-full bg-[#A83D42] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white">
+                          Main
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-1 p-1.5">
+                      <p className="truncate font-mono text-[9.5px] text-[#77736F]">
+                        {item.file.name}
+                      </p>
+                      <div className="flex items-center justify-between gap-1">
+                        {idx > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => handleSetMainImage(item.id)}
+                            title="Set as main image"
+                            className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-[#242323] hover:bg-[#F8F6F2] hover:text-[#A83D42]"
+                          >
+                            <Star className="h-3 w-3" aria-hidden="true" />
+                            <span>Main</span>
+                          </button>
+                        ) : (
+                          <span className="px-1 text-[10px] font-medium text-[#A83D42]">
+                            Primary
+                          </span>
+                        )}
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              replaceTargetIdRef.current = item.id;
+                              replaceInputRef.current?.click();
+                            }}
+                            title="Replace image"
+                            aria-label={`Replace ${item.file.name}`}
+                            className="rounded p-1 text-[#77736F] hover:bg-[#F8F6F2] hover:text-[#171717]"
+                          >
+                            <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(item.id)}
+                            title="Remove image"
+                            aria-label={`Remove ${item.file.name}`}
+                            className="rounded p-1 text-[#77736F] hover:bg-[#A83D42]/10 hover:text-[#A83D42]"
+                          >
+                            <Trash2 className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-6 border-t border-[#E8E3DC] pt-4 text-xs text-[#242323]">
           <label className="inline-flex items-center gap-2">
             <input
@@ -407,6 +676,15 @@ export function AdminProductFormClient({ mode, options, product }: Props) {
               className="h-4 w-4 accent-[#A83D42]"
             />
             <span>Feature on homepage</span>
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="isRecentDrop"
+              defaultChecked={product?.isRecentDrop ?? false}
+              className="h-4 w-4 accent-[#A83D42]"
+            />
+            <span>Pin to What&apos;s New &amp; Recent Drops</span>
           </label>
         </div>
       </div>

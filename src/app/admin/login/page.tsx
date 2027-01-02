@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { AlertCircle } from 'lucide-react';
 import { AdminLoginForm } from '@/components/admin/AdminLoginForm';
 import { ConceptLogoMark } from '@/components/concept/ui/ConceptLogo';
-import { getServerAuthContext } from '@/lib/auth/session';
+import { getAdminServerAuthContext } from '@/lib/auth/session';
 import { sanitizeNextPath } from '@/lib/auth/redirects';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +27,7 @@ export default async function AdminLoginPage({ searchParams }: AdminLoginPagePro
       ? candidate
       : '/admin/dashboard';
 
-  const auth = await getServerAuthContext();
+  const auth = await getAdminServerAuthContext();
 
   // Only redirect staff straight inside the Admin Portal; if a customer session is active
   // in the same browser, keep /admin/login open so staff can sign in and switch cleanly.

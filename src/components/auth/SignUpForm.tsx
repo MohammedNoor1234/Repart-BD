@@ -5,6 +5,12 @@ import Link from 'next/link';
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 import { PasswordInput } from '@/components/auth/PasswordInput';
 import { signUpAction, type AuthActionState } from '@/lib/auth/actions';
+import {
+  BD_PHONE_ERROR_MESSAGE,
+  BD_PHONE_PATTERN,
+  BD_PHONE_PLACEHOLDER,
+  sanitizeBdPhoneInput,
+} from '@/lib/domain/validation';
 
 interface SignUpFormProps {
   configured: boolean;
@@ -19,15 +25,16 @@ export function SignUpForm({ configured }: SignUpFormProps) {
   const [whatsappEdited, setWhatsappEdited] = useState(false);
 
   const handlePhoneChange = (value: string) => {
-    setPhone(value);
+    const clean = sanitizeBdPhoneInput(value);
+    setPhone(clean);
     if (!whatsappEdited) {
-      setWhatsapp(value);
+      setWhatsapp(clean);
     }
   };
 
   const handleWhatsappChange = (value: string) => {
     setWhatsappEdited(true);
-    setWhatsapp(value);
+    setWhatsapp(sanitizeBdPhoneInput(value));
   };
 
   return (
@@ -100,11 +107,15 @@ export function SignUpForm({ configured }: SignUpFormProps) {
             id="signup-phone"
             name="phone"
             type="tel"
+            inputMode="tel"
             required
+            maxLength={14}
+            pattern={BD_PHONE_PATTERN}
+            title={BD_PHONE_ERROR_MESSAGE}
             autoComplete="tel"
             value={phone}
             onChange={(e) => handlePhoneChange(e.target.value)}
-            placeholder="017XXXXXXXX"
+            placeholder={BD_PHONE_PLACEHOLDER}
             className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-4 py-2.5 text-sm text-[#171717] placeholder:text-[#77736F]/65 focus:border-[#A83D42] focus:outline-none"
           />
           {state.fieldErrors?.phone && (
@@ -121,9 +132,13 @@ export function SignUpForm({ configured }: SignUpFormProps) {
             id="signup-whatsapp"
             name="whatsappNumber"
             type="tel"
+            inputMode="tel"
+            maxLength={14}
+            pattern={BD_PHONE_PATTERN}
+            title={BD_PHONE_ERROR_MESSAGE}
             value={whatsapp}
             onChange={(e) => handleWhatsappChange(e.target.value)}
-            placeholder="Same as mobile or different"
+            placeholder={BD_PHONE_PLACEHOLDER}
             className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-white px-4 py-2.5 text-sm text-[#171717] placeholder:text-[#77736F]/65 focus:border-[#A83D42] focus:outline-none"
           />
           {!whatsappEdited && phone && (

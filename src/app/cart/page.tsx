@@ -175,7 +175,7 @@ export default function CartPage() {
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
-                        <span className="min-w-[30px] text-center font-mono text-xs font-semibold">
+                        <span className="min-w-[30px] text-center font-mono text-xs font-semibold text-[#171717]">
                           {item.quantity}
                         </span>
                         <button
@@ -252,7 +252,7 @@ export default function CartPage() {
                     </dd>
                   </div>
                   <div className="flex justify-between border-t border-[#E8E3DC] pt-3 text-base font-semibold">
-                    <dt>Estimated Total</dt>
+                    <dt className="text-[#171717]">Estimated Total</dt>
                     <dd className="font-mono text-[#171717]">{formatBdt(totalBdt)}</dd>
                   </div>
                 </dl>

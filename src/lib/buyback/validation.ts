@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { bdPhoneRegex } from '@/lib/domain/validation';
+import { BD_PHONE_ERROR_MESSAGE, bdPhoneRegex } from '@/lib/domain/validation';
 
 export const BUYBACK_IMAGE_MAX_BYTES = 5 * 1024 * 1024; // 5 MB (matches buyback-photos bucket limit)
 export const BUYBACK_IMAGE_MAX_COUNT = 5;
@@ -102,8 +102,12 @@ export const submitBuybackSchema = z.object({
   contactPhone: z
     .string()
     .trim()
-    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'),
-  contactEmail: z.string().trim().email('Enter a valid email address.').optional().or(z.literal('')),
+    .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE),
+  contactEmail: z
+    .string()
+    .trim()
+    .min(1, 'Email address is required.')
+    .email('Enter a valid email address.'),
   collectionAddress: z.string().trim().min(8, 'Provide a complete collection or return address.').max(300),
   ownershipConfirmed: z.literal(true, {
     errorMap: () => ({ message: 'You must confirm lawful ownership of the device.' }),
@@ -232,8 +236,12 @@ export const updateCustomerBuybackSchema = z.object({
   contactPhone: z
     .string()
     .trim()
-    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'),
-  contactEmail: z.string().trim().email('Enter a valid email address.').optional().or(z.literal('')),
+    .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE),
+  contactEmail: z
+    .string()
+    .trim()
+    .min(1, 'Email address is required.')
+    .email('Enter a valid email address.'),
   collectionAddress: z
     .string()
     .trim()

@@ -119,7 +119,7 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
     ordersRes,
     partnersRes,
     refundsRes,
-    productsRes,
+    productsBaseRes,
     partRequestsRes,
     contactMessagesRes,
   ] = await Promise.all([
@@ -127,10 +127,19 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
     supabase.from('orders').select('id, status', { count: 'exact' }),
     partnerClient.from('partner_applications').select('id, status', { count: 'exact' }),
     supabase.from('refunds').select('id, status', { count: 'exact' }),
-    supabase.from('products').select('id', { count: 'exact' }),
+    supabase.from('products').select('id', { count: 'exact' }).is('deleted_at', null),
     supabase.from('part_requests').select('id', { count: 'exact' }),
     supabase.from('contact_messages').select('id', { count: 'exact' }),
   ]);
+
+  let productsRes: QueryResult = productsBaseRes;
+  if (
+    productsBaseRes.error &&
+    (productsBaseRes.error.code === '42703' ||
+      /deleted_at/i.test(productsBaseRes.error.message ?? ''))
+  ) {
+    productsRes = await supabase.from('products').select('id', { count: 'exact' });
+  }
 
   const errors: string[] = [];
 

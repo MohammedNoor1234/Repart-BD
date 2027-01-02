@@ -1,13 +1,15 @@
 import Link from 'next/link';
 import { AlertTriangle } from 'lucide-react';
 import { AdminPortalShell } from '@/components/admin/AdminSidebarNav';
+import { getAdminNotificationsSnapshot } from '@/lib/admin/notifications';
 import { requireStaffUser } from '@/lib/auth/session';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  // Server-side authorization gate: redirects unauthenticated -> /admin/login, non-staff -> /auth/unauthorized
+  // Server-side authorization gate against isolated `sb-repart-admin-auth` cookie
   const auth = await requireStaffUser('/admin/dashboard');
+  const notifications = auth.configured ? await getAdminNotificationsSnapshot() : undefined;
 
   return (
     <AdminPortalShell
@@ -15,6 +17,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       operatorEmail={auth.email ?? undefined}
       roles={auth.roles}
       configured={auth.configured}
+      initialNotifications={notifications}
     >
       {auth.mustChangePassword && (
         <div

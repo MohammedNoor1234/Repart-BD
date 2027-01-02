@@ -1,6 +1,11 @@
 import { cache } from 'react';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import {
+  AUTH_REALM_HEADER,
+  isSupabaseConfigured,
+  type AuthRealm,
+} from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { isAdminRole, isStaffRole } from './redirects';
 import type { AppRole, ProfileSummary } from '@/types/domain';
@@ -9,6 +14,7 @@ export type { ProfileSummary };
 
 export interface ServerAuthContext {
   configured: boolean;
+  realm: AuthRealm;
   userId: string | null;
   email: string | null;
   profile: ProfileSummary | null;
@@ -18,15 +24,11 @@ export interface ServerAuthContext {
   mustChangePassword?: boolean;
 }
 
-/**
- * Verifies the authenticated user on the server using supabase.auth.getUser()
- * (never trusts client-side cookies/metadata alone) and loads roles from public.user_roles.
- * Memoized per request with React `cache()` so RootLayout + pages share one lookup.
- */
-export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> => {
+async function resolveAuthContext(realm: AuthRealm): Promise<ServerAuthContext> {
   if (!isSupabaseConfigured()) {
     return {
       configured: false,
+      realm,
       userId: null,
       email: null,
       profile: null,
@@ -37,7 +39,7 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
+    const supabase = await createServerSupabaseClient(realm);
     const {
       data: { user },
       error: userError,
@@ -46,6 +48,7 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
     if (userError || !user) {
       return {
         configured: true,
+        realm,
         userId: null,
         email: null,
         profile: null,
@@ -69,6 +72,7 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
 
     return {
       configured: true,
+      realm,
       userId: user.id,
       email: user.email ?? null,
       profile: p
@@ -88,9 +92,10 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
       mustChangePassword: user.user_metadata?.must_change_password === true,
     };
   } catch (err) {
-    console.error('Failed to resolve server auth context:', err);
+    console.error(`Failed to resolve ${realm} server auth context:`, err);
     return {
       configured: true,
+      realm,
       userId: null,
       email: null,
       profile: null,
@@ -99,14 +104,45 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
       isAdmin: false,
     };
   }
+}
+
+async function resolveRequestRealm(): Promise<AuthRealm> {
+  try {
+    const h = await headers();
+    return h.get(AUTH_REALM_HEADER) === 'admin' ? 'admin' : 'customer';
+  } catch {
+    return 'customer';
+  }
+}
+
+/**
+ * Resolves the auth context for the current request realm (stamped by middleware from
+ * pathname: `/admin*` & `/api/admin*` -> `admin` cookie; all else -> customer cookie).
+ */
+export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> => {
+  const realm = await resolveRequestRealm();
+  return resolveAuthContext(realm);
 });
+
+/**
+ * Customer storefront auth context (explicitly reads default Supabase customer cookies only).
+ */
+export const getCustomerServerAuthContext = cache(
+  async (): Promise<ServerAuthContext> => resolveAuthContext('customer')
+);
+
+/**
+ * Isolated Admin Portal auth context (explicitly reads `sb-repart-admin-auth` cookie only).
+ */
+export const getAdminServerAuthContext = cache(
+  async (): Promise<ServerAuthContext> => resolveAuthContext('admin')
+);
 
 export async function requireAuthenticatedUser(
   nextPath: string,
   loginPath = '/auth/login'
 ): Promise<ServerAuthContext> {
-  const ctx = await getServerAuthContext();
-  // Fail closed: always redirect unauthenticated callers to login, even when Supabase env is unset.
+  const ctx = await getCustomerServerAuthContext();
   if (!ctx.configured || !ctx.userId) {
     redirect(`${loginPath}?next=${encodeURIComponent(nextPath)}`);
   }
@@ -117,7 +153,13 @@ export async function requireAuthenticatedUser(
 }
 
 export async function requireStaffUser(nextPath = '/admin/dashboard'): Promise<ServerAuthContext> {
-  const ctx = await requireAuthenticatedUser(nextPath, '/admin/login');
+  const ctx = await getAdminServerAuthContext();
+  if (!ctx.configured || !ctx.userId) {
+    redirect(`/admin/login?next=${encodeURIComponent(nextPath)}`);
+  }
+  if (ctx.profile?.accountStatus === 'suspended') {
+    redirect('/auth/unauthorized?reason=suspended');
+  }
   if (!ctx.isStaff) {
     redirect('/auth/unauthorized?reason=role');
   }
@@ -125,7 +167,7 @@ export async function requireStaffUser(nextPath = '/admin/dashboard'): Promise<S
 }
 
 export async function requireAdminUser(nextPath = '/admin/dashboard'): Promise<ServerAuthContext> {
-  const ctx = await requireAuthenticatedUser(nextPath, '/admin/login');
+  const ctx = await requireStaffUser(nextPath);
   if (!ctx.isAdmin) {
     redirect('/auth/unauthorized?reason=admin_only');
   }

@@ -9,6 +9,12 @@ import {
   type PartnerActionState,
 } from '@/lib/partners/actions';
 import { PARTNER_SERVICE_OPTIONS } from '@/lib/partners/validation';
+import {
+  BD_PHONE_ERROR_MESSAGE,
+  BD_PHONE_PATTERN,
+  BD_PHONE_PLACEHOLDER,
+  sanitizeBdPhoneInput,
+} from '@/lib/domain/validation';
 
 interface Props {
   defaultName?: string;
@@ -140,21 +146,30 @@ export function PartnerApplicationForm({
             id="pa-phone"
             name="phone"
             type="tel"
+            inputMode="tel"
             required
-            defaultValue={defaultPhone}
-            placeholder="013–019XXXXXXXX"
+            maxLength={14}
+            pattern={BD_PHONE_PATTERN}
+            title={BD_PHONE_ERROR_MESSAGE}
+            defaultValue={sanitizeBdPhoneInput(defaultPhone)}
+            onInput={(e) => {
+              e.currentTarget.value = sanitizeBdPhoneInput(e.currentTarget.value);
+            }}
+            placeholder={BD_PHONE_PLACEHOLDER}
             className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2.5 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
           />
         </div>
 
         <div>
           <label htmlFor="pa-email" className="block text-xs font-medium text-[#242323]">
-            Business Email <span className="font-normal text-[#77736F]">(Optional)</span>
+            Business Email *
           </label>
           <input
             id="pa-email"
             name="email"
             type="email"
+            required
+            autoComplete="email"
             defaultValue={defaultEmail}
             placeholder="shop@example.com"
             className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2.5 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"

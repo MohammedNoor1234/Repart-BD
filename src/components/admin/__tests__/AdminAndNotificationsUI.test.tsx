@@ -110,7 +110,7 @@ describe('AdminSidebarNav active state', () => {
     expect(isAdminNavItemActive('users', '/admin/settings')).toBe(false);
   });
 
-  it('renders all 21 grouped admin navigation items with active red highlight', () => {
+  it('renders all 25 grouped admin navigation items with active red highlight', () => {
     navMocks.pathname = '/admin/buybacks';
     render(<AdminSidebarNav />);
 
@@ -120,10 +120,13 @@ describe('AdminSidebarNav active state', () => {
       [/^Analytics/i, '/admin/analytics'],
       [/^All Products/i, '/admin/products'],
       [/^Add New Product/i, '/admin/products/new'],
+      [/^Categories/i, '/admin/categories'],
       [/^Inventory/i, '/admin/inventory'],
       [/^Sellers/i, '/admin/sellers'],
       [/^Reviews/i, '/admin/reviews'],
       [/^All Orders/i, '/admin/orders'],
+      [/^Payments/i, '/admin/payments'],
+      [/^Delivery Management/i, '/admin/delivery'],
       [/^Refunds/i, '/admin/refunds'],
       [/^Coupons/i, '/admin/coupons'],
       [/^Sell Requests/i, '/admin/buybacks'],
@@ -133,13 +136,14 @@ describe('AdminSidebarNav active state', () => {
       [/^Partners/i, '/admin/partners'],
       [/^Disputes/i, '/admin/disputes'],
       [/^Messages & Inbox/i, '/admin/messages'],
-      [/^CMS, Banners & Categories/i, '/admin/cms'],
+      [/^Featured & Recent Drops/i, '/admin/homepage'],
+      [/^CMS, Banners & FAQs/i, '/admin/cms'],
       [/^Trash Bin/i, '/admin/trash'],
       [/^Admin Settings/i, '/admin/settings'],
     ];
 
     const allLinks = screen.getAllByRole('link');
-    expect(allLinks).toHaveLength(21);
+    expect(allLinks).toHaveLength(25);
     for (const [labelRe, href] of expectedLinks) {
       const link = screen.getByRole('link', { name: labelRe });
       expect(link).toHaveAttribute('href', href);
@@ -179,7 +183,7 @@ describe('AdminSidebarNav active state', () => {
       'aria-current',
       'page'
     );
-    expect(screen.getByRole('link', { name: /^CMS, Banners & Categories/i })).not.toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^CMS, Banners & FAQs/i })).not.toHaveAttribute(
       'aria-current'
     );
 
@@ -195,7 +199,7 @@ describe('AdminSidebarNav active state', () => {
 
     navMocks.pathname = '/admin/cms';
     rerender(<AdminSidebarNav />);
-    expect(screen.getByRole('link', { name: /^CMS, Banners & Categories/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^CMS, Banners & FAQs/i })).toHaveAttribute(
       'aria-current',
       'page'
     );

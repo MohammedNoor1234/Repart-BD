@@ -136,6 +136,14 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
                 {product.name}
               </h1>
 
+              {(product.modelName || product.productType) && (
+                <p className="mt-1.5 font-mono text-xs text-[#77736F]">
+                  {[product.productType, product.modelName ? `Model: ${product.modelName}` : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
+
               <div className="mt-4">
                 <ConditionBadge grade={product.conditionGrade} testStatus={product.testStatus} />
                 <p className="mt-2 text-xs text-[#77736F]">{gradeSpec.description}</p>
@@ -159,6 +167,50 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
 
               {product.description && (
                 <p className="mt-5 text-sm leading-relaxed text-[#242323]">{product.description}</p>
+              )}
+
+              {(product.features || product.additionalNotes) && (
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {product.features && (
+                    <div className="rounded-2xl border border-[#E8E3DC] bg-[#F8F6F2]/70 p-4">
+                      <h2 className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#171717]">
+                        Key Features
+                      </h2>
+                      <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[#242323]">
+                        {product.features}
+                      </p>
+                    </div>
+                  )}
+                  {product.additionalNotes && (
+                    <div className="rounded-2xl border border-[#E8E3DC] bg-[#F8F6F2]/70 p-4">
+                      <h2 className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#171717]">
+                        Additional Notes
+                      </h2>
+                      <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[#242323]">
+                        {product.additionalNotes}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {product.specifications && Object.keys(product.specifications).length > 0 && (
+                <div className="mt-5 overflow-hidden rounded-2xl border border-[#E8E3DC]">
+                  <div className="border-b border-[#E8E3DC] bg-[#F8F6F2] px-4 py-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#77736F]">
+                    Specifications
+                  </div>
+                  <dl className="divide-y divide-[#E8E3DC]">
+                    {Object.entries(product.specifications).map(([key, value]) => (
+                      <div
+                        key={key}
+                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                      >
+                        <dt className="font-medium text-[#77736F]">{key}</dt>
+                        <dd className="font-mono text-[#171717]">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
               )}
 
               {/* Technician Test Log */}

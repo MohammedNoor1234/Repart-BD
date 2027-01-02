@@ -1,10 +1,16 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Loader2, PackageSearch } from 'lucide-react';
+import { CheckCircle2, ImagePlus, Loader2, PackageSearch } from 'lucide-react';
 import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { StatusBanner } from '@/components/shared/StatusBanner';
+import {
+  BD_PHONE_ERROR_MESSAGE,
+  BD_PHONE_PATTERN,
+  BD_PHONE_PLACEHOLDER,
+  sanitizeBdPhoneInput,
+} from '@/lib/domain/validation';
 import { submitPartRequestAction, type SupportActionState } from '@/lib/support/actions';
 
 const INITIAL_STATE: SupportActionState = { status: 'idle' };
@@ -37,6 +43,7 @@ export function PartRequestForm({
   configured,
 }: PartRequestFormProps) {
   const [state, formAction, pending] = useActionState(submitPartRequestAction, INITIAL_STATE);
+  const [refPreview, setRefPreview] = useState<string | null>(null);
   const fe = state.fieldErrors ?? {};
 
   if (state.status === 'success') {
@@ -175,6 +182,36 @@ export function PartRequestForm({
         />
       </div>
 
+      {isAuthenticated && (
+        <div className="rounded-xl border border-dashed border-[#D8D1C7] bg-[#F8F6F2]/45 p-3.5">
+          <label
+            htmlFor="pr-ref-image"
+            className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#242323]"
+          >
+            <ImagePlus className="h-4 w-4 text-[#A83D42]" aria-hidden="true" />
+            <span>Reference Photo (Optional · JPEG/PNG/WebP, max 5 MB)</span>
+          </label>
+          <input
+            id="pr-ref-image"
+            name="referenceImage"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              if (refPreview) URL.revokeObjectURL(refPreview);
+              const file = e.target.files?.[0];
+              setRefPreview(file ? URL.createObjectURL(file) : null);
+            }}
+            className="mt-2 block w-full text-xs text-[#77736F] file:mr-3 file:rounded-full file:border-0 file:bg-[#171717] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[#F8F6F2] hover:file:bg-[#A83D42]"
+          />
+          {refPreview && (
+            <div className="mt-2.5 h-20 w-20 overflow-hidden rounded-lg border border-[#E8E3DC] bg-white">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={refPreview} alt="Reference preview" className="h-full w-full object-cover" />
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="border-t border-[#E8E3DC] pt-4">
         <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.08em] text-[#77736F]">
           Contact Information
@@ -202,21 +239,30 @@ export function PartRequestForm({
               id="pr-contact-phone"
               name="contactPhone"
               type="tel"
+              inputMode="tel"
               required
-              defaultValue={defaultPhone}
-              placeholder="013–019XXXXXXXX"
+              maxLength={14}
+              pattern={BD_PHONE_PATTERN}
+              title={BD_PHONE_ERROR_MESSAGE}
+              defaultValue={sanitizeBdPhoneInput(defaultPhone)}
+              onInput={(e) => {
+                e.currentTarget.value = sanitizeBdPhoneInput(e.currentTarget.value);
+              }}
+              placeholder={BD_PHONE_PLACEHOLDER}
               className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
             />
             {fe.contactPhone && <p className="mt-1 text-[11px] text-[#A83D42]">{fe.contactPhone}</p>}
           </div>
           <div>
             <label htmlFor="pr-contact-email" className="block text-xs font-medium text-[#242323]">
-              Email (Optional)
+              Email Address *
             </label>
             <input
               id="pr-contact-email"
               name="contactEmail"
               type="email"
+              required
+              autoComplete="email"
               defaultValue={defaultEmail}
               placeholder="you@example.com"
               className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"

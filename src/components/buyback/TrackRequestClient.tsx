@@ -28,6 +28,12 @@ import {
 } from '@/lib/buyback/validation';
 import { isBuybackInvoiceEligible } from '@/lib/domain/invoices';
 import {
+  BD_PHONE_ERROR_MESSAGE,
+  BD_PHONE_PATTERN,
+  BD_PHONE_PLACEHOLDER,
+  sanitizeBdPhoneInput,
+} from '@/lib/domain/validation';
+import {
   getBuybackBadgeTone,
   getBuybackNextStep,
   getBuybackStageSteps,
@@ -288,15 +294,22 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
                       htmlFor={`edit-cphone-${tracking.id}`}
                       className="block font-medium text-[#242323]"
                     >
-                      BD Mobile (013–019) *
+                      BD Mobile *
                     </label>
                     <input
                       id={`edit-cphone-${tracking.id}`}
                       name="contactPhone"
                       type="tel"
+                      inputMode="tel"
                       required
-                      defaultValue={tracking.contactPhone ?? ''}
-                      placeholder="013–019XXXXXXXX"
+                      maxLength={14}
+                      pattern={BD_PHONE_PATTERN}
+                      title={BD_PHONE_ERROR_MESSAGE}
+                      defaultValue={sanitizeBdPhoneInput(tracking.contactPhone ?? '')}
+                      onInput={(e) => {
+                        e.currentTarget.value = sanitizeBdPhoneInput(e.currentTarget.value);
+                      }}
+                      placeholder={BD_PHONE_PLACEHOLDER}
                       className="mt-1 w-full rounded-xl border border-[#E8E3DC] px-3 py-2 text-xs text-[#171717]"
                     />
                   </div>
@@ -305,13 +318,15 @@ export function TrackRequestClient({ queryRef, tracking }: TrackRequestClientPro
                       htmlFor={`edit-cemail-${tracking.id}`}
                       className="block font-medium text-[#242323]"
                     >
-                      Email (Optional)
+                      Email Address *
                     </label>
                     <input
                       id={`edit-cemail-${tracking.id}`}
                       name="contactEmail"
                       type="email"
+                      required
                       defaultValue={tracking.contactEmail ?? ''}
+                      placeholder="you@example.com"
                       className="mt-1 w-full rounded-xl border border-[#E8E3DC] px-3 py-2 text-xs text-[#171717]"
                     />
                   </div>

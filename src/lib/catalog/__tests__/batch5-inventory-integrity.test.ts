@@ -10,9 +10,13 @@ const mocks = vi.hoisted(() => ({
   writeAuditLog: vi.fn(async () => {}),
   writeUserNotification: vi.fn(async () => {}),
   revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
 }));
 
-vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock('next/cache', () => ({
+  revalidatePath: mocks.revalidatePath,
+  revalidateTag: mocks.revalidateTag,
+}));
 vi.mock('@/lib/auth/session', () => ({ getServerAuthContext: mocks.getServerAuthContext }));
 vi.mock('@/lib/auth/staff', () => ({ getVerifiedStaffContext: mocks.getVerifiedStaffContext }));
 vi.mock('@/lib/supabase/server', () => ({
@@ -177,6 +181,7 @@ describe('Inventory management & stock integrity (Batch 5)', () => {
     const fd = new FormData();
     fd.set('customerName', 'Karim');
     fd.set('customerPhone', '01712345678');
+    fd.set('customerEmail', 'karim@example.com');
     fd.set('division', 'Dhaka');
     fd.set('district', 'Dhaka');
     fd.set('area', 'Mirpur');
@@ -213,6 +218,7 @@ describe('Inventory management & stock integrity (Batch 5)', () => {
       const fd = new FormData();
       fd.set('customerName', 'Karim');
       fd.set('customerPhone', '01712345678');
+      fd.set('customerEmail', 'karim@example.com');
       fd.set('division', 'Dhaka');
       fd.set('district', 'Dhaka');
       fd.set('area', 'Mirpur');

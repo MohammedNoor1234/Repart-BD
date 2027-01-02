@@ -16,7 +16,13 @@ import {
 import { FilterSelect } from '@/components/marketplace/FilterSelect';
 import { submitBuybackAction, type BuybackActionState } from '@/lib/buyback/actions';
 import { formatBdt } from '@/lib/domain/pricing';
-import { bdPhoneRegex } from '@/lib/domain/validation';
+import {
+  BD_PHONE_ERROR_MESSAGE,
+  BD_PHONE_PATTERN,
+  BD_PHONE_PLACEHOLDER,
+  bdPhoneRegex,
+  sanitizeBdPhoneInput,
+} from '@/lib/domain/validation';
 import type { BuybackFormOptions } from '@/lib/buyback/queries';
 
 interface StepValidationIssue {
@@ -106,10 +112,12 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
         issues.push({
           step: 3,
           fieldId: 'bb-cphone',
-          message: 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).',
+          message: BD_PHONE_ERROR_MESSAGE,
         });
       }
-      if (contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) {
+      if (!contactEmail.trim()) {
+        issues.push({ step: 3, fieldId: 'bb-cemail', message: 'Email address is required.' });
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) {
         issues.push({ step: 3, fieldId: 'bb-cemail', message: 'Enter a valid email address.' });
       }
       if (collectionAddress.trim().length < 8) {
@@ -705,22 +713,31 @@ export function SellElectronicsForm({ options }: SellElectronicsFormProps) {
                 id="bb-cphone"
                 name="contactPhone"
                 type="tel"
+                inputMode="tel"
+                required
+                maxLength={14}
+                pattern={BD_PHONE_PATTERN}
+                title={BD_PHONE_ERROR_MESSAGE}
                 aria-required="true"
                 value={contactPhone}
-                onChange={(e) => setContactPhone(e.target.value)}
-                placeholder="013–019XXXXXXXX"
+                onChange={(e) => setContactPhone(sanitizeBdPhoneInput(e.target.value))}
+                placeholder={BD_PHONE_PLACEHOLDER}
                 className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
               />
             </div>
 
             <div>
               <label htmlFor="bb-cemail" className="block text-xs font-medium text-[#242323]">
-                Email (Optional)
+                Email Address *
               </label>
               <input
                 id="bb-cemail"
                 name="contactEmail"
                 type="email"
+                required
+                autoComplete="email"
+                aria-required="true"
+                placeholder="you@example.com"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2 text-sm text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"

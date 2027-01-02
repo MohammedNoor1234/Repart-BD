@@ -324,7 +324,18 @@ export function SupportAssistantClient({
               />
               <input
                 name="phone"
-                placeholder="Phone (013–019XXXXXXXX)"
+                type="tel"
+                inputMode="tel"
+                maxLength={14}
+                pattern="(?:\+88)?01[3-9][0-9]{8}"
+                title="Enter a valid Bangladesh mobile number: 01XXXXXXXXX (11 digits) or +8801XXXXXXXXX (14 characters)."
+                placeholder="01XXXXXXXXX or +8801XXXXXXXXX"
+                onInput={(e) => {
+                  const raw = e.currentTarget.value.trimStart();
+                  const hasPlus = raw.startsWith('+');
+                  const digits = raw.replace(/\D/g, '').slice(0, hasPlus ? 13 : 11);
+                  e.currentTarget.value = `${hasPlus ? '+' : ''}${digits}`;
+                }}
                 className="rounded-xl border border-[#E8E3DC] px-3 py-2 font-mono"
               />
             </div>

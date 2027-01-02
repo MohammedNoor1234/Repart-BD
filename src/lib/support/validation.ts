@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { GuidanceTone } from '@/lib/domain/customer-guidance';
-import { bdPhoneRegex } from '@/lib/domain/validation';
+import { BD_PHONE_ERROR_MESSAGE, bdPhoneRegex } from '@/lib/domain/validation';
 
 export type ContactMessageStatus = 'new' | 'read' | 'replied' | 'archived';
 
@@ -48,7 +48,7 @@ export const submitContactMessageSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).')
+    .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE)
     .optional()
     .or(z.literal('')),
   subject: z.string().trim().min(4, 'Subject must be at least 4 characters.').max(140),
@@ -78,14 +78,13 @@ export const submitPartRequestSchema = z.object({
   contactPhone: z
     .string()
     .trim()
-    .regex(bdPhoneRegex, 'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'),
+    .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE),
   contactEmail: z
     .string()
     .trim()
+    .min(1, 'Email address is required.')
     .email('Enter a valid email address.')
-    .max(120)
-    .optional()
-    .or(z.literal('')),
+    .max(120),
 });
 
 export const updatePartRequestSchema = z.object({

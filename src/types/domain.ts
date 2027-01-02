@@ -34,6 +34,7 @@ export type OrderStatus =
   | 'pending_confirmation'
   | 'confirmed'
   | 'processing'
+  | 'ready_for_delivery'
   | 'shipped'
   | 'delivered'
   | 'cancelled'
@@ -91,6 +92,10 @@ export interface ProductSummary {
   compatibilityUncertain: boolean;
   shortDescription: string;
   isFeatured: boolean;
+  isRecentDrop?: boolean;
+  publishedAt?: string | null;
+  modelName?: string;
+  productType?: string;
   primaryImageUrl: string | null;
   createdAt?: string;
 }
@@ -112,6 +117,9 @@ export interface ProductCompatibilityItem {
 export interface ProductDetail extends ProductSummary {
   description: string;
   shippingInfo: string;
+  specifications?: Record<string, string>;
+  features?: string;
+  additionalNotes?: string;
   images: ProductImageItem[];
   compatibility: ProductCompatibilityItem[];
 }

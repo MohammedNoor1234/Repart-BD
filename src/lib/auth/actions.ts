@@ -3,7 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import {
+  createAdminRealmSupabaseClient,
+  createCustomerSupabaseClient,
+  createServerSupabaseClient,
+} from '@/lib/supabase/server';
 import {
   RATE_LIMIT_RULES,
   enforceRateLimit,
@@ -59,8 +63,8 @@ export async function signInAction(
   }
 
   const nextPath = sanitizeNextPath(String(formData.get('next') ?? '/dashboard'));
-  const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase.auth.signInWithPassword({
+  const supabase = await createCustomerSupabaseClient();
+  const { error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
   });
@@ -72,19 +76,8 @@ export async function signInAction(
     };
   }
 
-  // Keep administrators out of the customer dashboard even if they use the standard login form.
-  if (data.user) {
-    const { data: roleRows } = await supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', data.user.id);
-    const roles = (roleRows ?? []).map((r) => String(r.role));
-    if (roles.includes('admin')) {
-      revalidatePath('/', 'layout');
-      redirect('/admin/dashboard');
-    }
-  }
-
+  // Keep customer and admin realms completely decoupled: never redirect storefront
+  // logins into /admin/dashboard, and never overwrite the sb-repart-admin-auth cookie.
   revalidatePath('/', 'layout');
   redirect(nextPath);
 }
@@ -148,7 +141,7 @@ export async function adminSignInAction(
       ? nextCandidate
       : '/admin/dashboard';
 
-  const supabase = await createServerSupabaseClient();
+  const supabase = await createAdminRealmSupabaseClient();
   const { data, error } = await supabase.auth.signInWithPassword({
     email: resolvedEmail,
     password: parsed.data.password,
@@ -177,7 +170,7 @@ export async function adminSignInAction(
     };
   }
 
-  revalidatePath('/', 'layout');
+  revalidatePath('/admin', 'layout');
   const target =
     data.user.user_metadata?.must_change_password === true
       ? '/admin/settings?passwordChangeRequired=1'
@@ -223,7 +216,7 @@ export async function signUpAction(
   }
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-  const supabase = await createServerSupabaseClient();
+  const supabase = await createCustomerSupabaseClient();
 
   // Never pass a role from the client — DB trigger handle_new_user() strictly assigns 'customer'.
   const { data, error } = await supabase.auth.signUp({
@@ -246,12 +239,24 @@ export async function signUpAction(
     };
   }
 
-  // If phone was provided and session exists immediately, update profile phone via RLS.
-  if (parsed.data.phone && data.user && data.session) {
-    await supabase
+  // Persist phone & optional whatsapp_number when session exists immediately;
+  // gracefully handle pre-0016 DB schemas without whatsapp_number column.
+  if (data.user && data.session) {
+    const profilePatch: Record<string, string> = {
+      full_name: parsed.data.fullName,
+    };
+    if (parsed.data.phone) profilePatch.phone = parsed.data.phone;
+    if (parsed.data.whatsappNumber) profilePatch.whatsapp_number = parsed.data.whatsappNumber;
+
+    const { error: updateErr } = await supabase
       .from('profiles')
-      .update({ phone: parsed.data.phone, full_name: parsed.data.fullName })
+      .update(profilePatch)
       .eq('id', data.user.id);
+
+    if (updateErr && parsed.data.whatsappNumber) {
+      delete profilePatch.whatsapp_number;
+      await supabase.from('profiles').update(profilePatch).eq('id', data.user.id);
+    }
   }
 
   if (data.session) {
@@ -268,7 +273,7 @@ export async function signUpAction(
 
 export async function signOutAction(): Promise<void> {
   if (isSupabaseConfigured()) {
-    const supabase = await createServerSupabaseClient();
+    const supabase = await createCustomerSupabaseClient();
     await supabase.auth.signOut();
   }
   revalidatePath('/', 'layout');
@@ -276,14 +281,15 @@ export async function signOutAction(): Promise<void> {
 }
 
 /**
- * Dedicated Admin Portal logout action — strictly returns administrators to /admin/login.
+ * Dedicated Admin Portal logout action — clears ONLY `sb-repart-admin-auth` and returns
+ * administrators to `/admin/login` without affecting any active customer storefront session.
  */
 export async function adminSignOutAction(): Promise<void> {
   if (isSupabaseConfigured()) {
-    const supabase = await createServerSupabaseClient();
+    const supabase = await createAdminRealmSupabaseClient();
     await supabase.auth.signOut();
   }
-  revalidatePath('/', 'layout');
+  revalidatePath('/admin', 'layout');
   redirect('/admin/login');
 }
 

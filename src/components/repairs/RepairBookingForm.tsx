@@ -21,6 +21,12 @@ import {
   REPAIR_PHOTO_MAX_COUNT,
   REPAIR_SERVICE_METHODS,
 } from '@/lib/repairs/validation';
+import {
+  BD_PHONE_ERROR_MESSAGE,
+  BD_PHONE_PATTERN,
+  BD_PHONE_PLACEHOLDER,
+  sanitizeBdPhoneInput,
+} from '@/lib/domain/validation';
 
 const INITIAL_STATE: RepairBookingActionState = { status: 'idle' };
 
@@ -259,14 +265,22 @@ export function RepairBookingForm({ defaults }: Props) {
 
         <div>
           <label htmlFor="rp-phone" className="block text-xs font-medium text-[#242323]">
-            Bangladeshi Phone * (013–019)
+            Bangladeshi Phone *
           </label>
           <input
             id="rp-phone"
             name="contactPhone"
             type="tel"
-            defaultValue={defaults.phone}
-            placeholder="01XXXXXXXXX"
+            inputMode="tel"
+            required
+            maxLength={14}
+            pattern={BD_PHONE_PATTERN}
+            title={BD_PHONE_ERROR_MESSAGE}
+            defaultValue={sanitizeBdPhoneInput(defaults.phone)}
+            onInput={(e) => {
+              e.currentTarget.value = sanitizeBdPhoneInput(e.currentTarget.value);
+            }}
+            placeholder={BD_PHONE_PLACEHOLDER}
             aria-required="true"
             className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2.5 font-mono text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
           />
@@ -275,13 +289,20 @@ export function RepairBookingForm({ defaults }: Props) {
 
         <div>
           <label htmlFor="rp-wa" className="block text-xs font-medium text-[#242323]">
-            WhatsApp Number (Optional, 013–019)
+            WhatsApp Number (Optional)
           </label>
           <input
             id="rp-wa"
             name="contactWhatsapp"
             type="tel"
-            placeholder="Optional WhatsApp contact"
+            inputMode="tel"
+            maxLength={14}
+            pattern={BD_PHONE_PATTERN}
+            title={BD_PHONE_ERROR_MESSAGE}
+            onInput={(e) => {
+              e.currentTarget.value = sanitizeBdPhoneInput(e.currentTarget.value);
+            }}
+            placeholder={BD_PHONE_PLACEHOLDER}
             className="mt-1 w-full rounded-xl border border-[#E8E3DC] bg-[#F8F6F2]/40 px-3.5 py-2.5 font-mono text-xs text-[#171717] focus:border-[#A83D42] focus:bg-white focus:outline-none"
           />
           {fe.contactWhatsapp && (

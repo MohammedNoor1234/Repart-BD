@@ -36,7 +36,11 @@ function makeClient(tables: Record<string, TableMock>, capturedOpts?: { table: s
         select(_cols: string, opts?: unknown) {
           capturedOpts?.push({ table, opts });
           const res = tables[table] ?? { data: [], count: 0, error: null };
-          return Promise.resolve(res);
+          const chain = Promise.resolve(res) as Promise<TableMock> & {
+            is: () => Promise<TableMock>;
+          };
+          chain.is = () => Promise.resolve(res);
+          return chain;
         },
       };
     },

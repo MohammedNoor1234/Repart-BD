@@ -16,6 +16,7 @@ vi.mock('@/lib/supabase/config', () => ({
 
 vi.mock('@/lib/auth/session', () => ({
   getServerAuthContext: mocks.getServerAuthContext,
+  getAdminServerAuthContext: mocks.getServerAuthContext,
 }));
 
 vi.mock('@/lib/supabase/admin', () => ({

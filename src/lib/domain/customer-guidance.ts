@@ -63,7 +63,12 @@ export function getOrderBadgeTone(status: OrderStatus | string): GuidanceTone {
   if (status === 'delivered' || status === 'refunded') {
     return 'positive';
   }
-  if (status === 'confirmed' || status === 'processing' || status === 'shipped') {
+  if (
+    status === 'confirmed' ||
+    status === 'processing' ||
+    status === 'ready_for_delivery' ||
+    status === 'shipped'
+  ) {
     return 'accepted';
   }
   if (status === 'cancelled') {
@@ -299,6 +304,12 @@ export function getOrderNextStep(
         actionHint: `Your spare parts are being packaged with ESD/fragile protection before handover to our manual courier.${unpaidNote}`,
         tone: 'neutral',
       };
+    case 'ready_for_delivery':
+      return {
+        headline: 'Packed and ready for courier handover',
+        actionHint: `Your order has passed packing checks at our Dhaka hub and is queued for courier pickup.${unpaidNote}`,
+        tone: 'accepted',
+      };
     case 'shipped':
       return {
         headline: 'Dispatched with courier',
@@ -355,6 +366,7 @@ const ORDER_MILESTONES = [
   { key: 'pending_confirmation', label: 'Placed' },
   { key: 'confirmed', label: 'Confirmed' },
   { key: 'processing', label: 'Processing' },
+  { key: 'ready_for_delivery', label: 'Ready' },
   { key: 'shipped', label: 'Shipped' },
   { key: 'delivered', label: 'Delivered' },
 ] as const;
@@ -399,8 +411,9 @@ export function getOrderStageSteps(status: OrderStatus): ProgressStep[] {
     pending_confirmation: 0,
     confirmed: 1,
     processing: 2,
-    shipped: 3,
-    delivered: 5,
+    ready_for_delivery: 3,
+    shipped: 4,
+    delivered: 6,
   };
   const currentIdx = rankMap[status] ?? 0;
 

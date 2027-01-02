@@ -85,11 +85,39 @@ interface ProductRow {
   description?: string;
   shipping_info?: string;
   is_featured: boolean;
+  is_recent_drop?: boolean | null;
+  published_at?: string | null;
+  model_name?: string | null;
+  product_type?: string | null;
+  specifications?: Record<string, string> | null;
+  features?: string | null;
+  additional_notes?: string | null;
   created_at?: string;
   product_categories: { name: string; slug: string } | { name: string; slug: string }[] | null;
   brands: { name: string; slug?: string } | { name: string; slug?: string }[] | null;
   product_images?: { id: string; storage_path: string; alt_text: string; is_primary: boolean }[] | null;
   product_compatibility?: { id: string; brand_name: string; model_name: string; notes: string }[] | null;
+}
+
+const PRODUCT_EXTENDED_COLS =
+  'id, sku, slug, name, model_name, product_type, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, is_recent_drop, published_at, created_at';
+const PRODUCT_BASE_COLS =
+  'id, sku, slug, name, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at';
+
+function isMissingColumnError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return err.code === '42703' || /column .* does not exist/i.test(err.message ?? '');
+}
+
+function normalizeSpecs(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (k.trim() && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')) {
+      out[k.trim()] = String(v);
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 function mapProductRow(row: ProductRow): ProductSummary {
@@ -124,6 +152,10 @@ function mapProductRow(row: ProductRow): ProductSummary {
     compatibilityUncertain: Boolean(row.compatibility_uncertain),
     shortDescription: row.short_description ?? '',
     isFeatured: Boolean(row.is_featured),
+    isRecentDrop: row.is_recent_drop !== undefined ? Boolean(row.is_recent_drop) : undefined,
+    publishedAt: row.published_at ?? row.created_at ?? null,
+    modelName: row.model_name ?? undefined,
+    productType: row.product_type ?? undefined,
     primaryImageUrl: primaryImg ? buildPublicStorageUrl('product-images', primaryImg.storage_path) : null,
     createdAt: row.created_at,
   };
@@ -203,79 +235,112 @@ export async function getSiteBrandSettings(): Promise<{
   };
 }
 
+const fetchHomepageDataCached = unstable_cache(
+  async (): Promise<HomepageDataResult> => {
+    try {
+      const supabase = createPublicSupabaseClient();
+      const rel =
+        'product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)';
+
+      const [categoriesRes, featuredRes, recentRes, faqsRes, brandRes] = await Promise.all([
+        supabase
+          .from('product_categories')
+          .select('id, name, slug, description, sort_order, is_featured')
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true }),
+        supabase
+          .from('products')
+          .select(`${PRODUCT_EXTENDED_COLS}, ${rel}`)
+          .eq('status', 'published')
+          .is('deleted_at', null)
+          .order('is_featured', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(6),
+        supabase
+          .from('products')
+          .select(`${PRODUCT_EXTENDED_COLS}, ${rel}`)
+          .eq('status', 'published')
+          .is('deleted_at', null)
+          .order('is_recent_drop', { ascending: false })
+          .order('published_at', { ascending: false, nullsFirst: false })
+          .order('created_at', { ascending: false })
+          .limit(6),
+        supabase
+          .from('faqs')
+          .select('id, category, question, answer, sort_order')
+          .eq('is_published', true)
+          .order('sort_order', { ascending: true }),
+        supabase.from('site_settings').select('value').eq('key', 'brand').maybeSingle(),
+      ]);
+
+      let featuredData = featuredRes.data as ProductRow[] | null;
+      if (isMissingColumnError(featuredRes.error)) {
+        const fb = await supabase
+          .from('products')
+          .select(`${PRODUCT_BASE_COLS}, ${rel}`)
+          .eq('status', 'published')
+          .order('is_featured', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(6);
+        featuredData = fb.data as ProductRow[] | null;
+      }
+
+      let recentData = recentRes.data as ProductRow[] | null;
+      if (isMissingColumnError(recentRes.error)) {
+        const fb = await supabase
+          .from('products')
+          .select(`${PRODUCT_BASE_COLS}, ${rel}`)
+          .eq('status', 'published')
+          .order('created_at', { ascending: false })
+          .limit(6);
+        recentData = fb.data as ProductRow[] | null;
+      }
+
+      return {
+        source: 'supabase',
+        brand: normalizeBrandSettings(brandRes.data?.value as Record<string, unknown> | undefined),
+        categories:
+          categoriesRes.data?.map((c) => ({
+            id: c.id,
+            name: c.name,
+            slug: c.slug,
+            description: c.description,
+            sortOrder: c.sort_order,
+            isFeatured: c.is_featured,
+          })) ?? [],
+        featuredProducts: (featuredData ?? []).map(mapProductRow),
+        recentProducts: (recentData ?? []).map(mapProductRow),
+        faqs:
+          faqsRes.data?.map((f) => ({
+            id: f.id,
+            category: f.category,
+            question: f.question,
+            answer: f.answer,
+            sortOrder: f.sort_order,
+          })) ?? [],
+      };
+    } catch (err) {
+      console.error('Failed to load homepage data from Supabase:', err);
+      return {
+        source: 'supabase',
+        brand: DEV_BRAND_SETTINGS,
+        categories: [],
+        featuredProducts: [],
+        recentProducts: [],
+        faqs: [],
+      };
+    }
+  },
+  ['public-homepage-v2'],
+  { revalidate: 60, tags: ['public-homepage'] }
+);
+
 export async function getHomepageData(): Promise<HomepageDataResult> {
   if (!isSupabaseConfigured()) {
     return getDevHomepageData();
   }
 
-  try {
-    const supabase = await createServerSupabaseClient();
-
-    const [categoriesRes, featuredRes, recentRes, faqsRes, brandRes] = await Promise.all([
-      supabase
-        .from('product_categories')
-        .select('id, name, slug, description, sort_order, is_featured')
-        .eq('is_active', true)
-        .order('sort_order', { ascending: true }),
-      supabase
-        .from('products')
-        .select(
-          'id, sku, slug, name, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)'
-        )
-        .eq('status', 'published')
-        .order('is_featured', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(6),
-      supabase
-        .from('products')
-        .select(
-          'id, sku, slug, name, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)'
-        )
-        .eq('status', 'published')
-        .order('created_at', { ascending: false })
-        .limit(4),
-      supabase
-        .from('faqs')
-        .select('id, category, question, answer, sort_order')
-        .eq('is_published', true)
-        .order('sort_order', { ascending: true }),
-      supabase.from('site_settings').select('value').eq('key', 'brand').maybeSingle(),
-    ]);
-
-    return {
-      source: 'supabase',
-      brand: normalizeBrandSettings(brandRes.data?.value as Record<string, unknown> | undefined),
-      categories:
-        categoriesRes.data?.map((c) => ({
-          id: c.id,
-          name: c.name,
-          slug: c.slug,
-          description: c.description,
-          sortOrder: c.sort_order,
-          isFeatured: c.is_featured,
-        })) ?? [],
-      featuredProducts: ((featuredRes.data as ProductRow[] | null) ?? []).map(mapProductRow),
-      recentProducts: ((recentRes.data as ProductRow[] | null) ?? []).map(mapProductRow),
-      faqs:
-        faqsRes.data?.map((f) => ({
-          id: f.id,
-          category: f.category,
-          question: f.question,
-          answer: f.answer,
-          sortOrder: f.sort_order,
-        })) ?? [],
-    };
-  } catch (err) {
-    console.error('Failed to load homepage data from Supabase:', err);
-    return {
-      source: 'supabase',
-      brand: DEV_BRAND_SETTINGS,
-      categories: [],
-      featuredProducts: [],
-      recentProducts: [],
-      faqs: [],
-    };
-  }
+  return fetchHomepageDataCached();
 }
 
 export async function getMarketplaceProducts(filters: MarketplaceFilterParams): Promise<{
@@ -377,13 +442,59 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
       matchedBrandIds && matchedBrandIds.length > 0
         ? 'brands!inner(name, slug)'
         : 'brands(name, slug)';
-    let query = supabase
-      .from('products')
-      .select(
-        `id, sku, slug, name, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories!inner(name, slug), ${brandJoin}, product_images(id, storage_path, alt_text, is_primary)`,
-        { count: 'exact' }
-      )
-      .eq('status', 'published');
+    const runMarketplaceQuery = (cols: string, filterDeleted: boolean) => {
+      let q = supabase
+        .from('products')
+        .select(
+          `${cols}, product_categories!inner(name, slug), ${brandJoin}, product_images(id, storage_path, alt_text, is_primary)`,
+          { count: 'exact' }
+        )
+        .eq('status', 'published');
+
+      if (filterDeleted) {
+        q = q.is('deleted_at', null);
+      }
+      if (orClause) {
+        q = q.or(orClause);
+      }
+      if (filters.category) {
+        q = q.eq('product_categories.slug', filters.category);
+      }
+      if (matchedBrandIds && matchedBrandIds.length > 0) {
+        q = q.in('brand_id', matchedBrandIds);
+      }
+      if (filters.grade) {
+        q = q.eq('condition_grade', filters.grade);
+      }
+      if (filters.testStatus) {
+        q = q.eq('test_status', filters.testStatus);
+      }
+      if (filters.inStockOnly) {
+        q = q.gt('stock_qty', 0);
+      }
+      if (
+        typeof filters.minPrice === 'number' &&
+        Number.isFinite(filters.minPrice) &&
+        filters.minPrice >= 0
+      ) {
+        q = q.gte('price_bdt', filters.minPrice);
+      }
+      if (
+        typeof filters.maxPrice === 'number' &&
+        Number.isFinite(filters.maxPrice) &&
+        filters.maxPrice >= 0
+      ) {
+        q = q.lte('price_bdt', filters.maxPrice);
+      }
+      if (filters.sort === 'price_asc') {
+        q = q.order('price_bdt', { ascending: true });
+      } else if (filters.sort === 'price_desc') {
+        q = q.order('price_bdt', { ascending: false });
+      } else {
+        q = q.order('created_at', { ascending: false });
+      }
+      return q;
+    };
 
     if (matchedBrandIds !== null && matchedBrandIds.length === 0) {
       return {
@@ -404,6 +515,7 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
       };
     }
 
+    let orClause: string | null = null;
     if (filters.query) {
       const safe = sanitizePostgrestSearch(filters.query, 80);
       if (safe) {
@@ -440,41 +552,22 @@ export async function getMarketplaceProducts(filters: MarketplaceFilterParams): 
         if (compatProductIds.length > 0) {
           clauses.push(`id.in.(${compatProductIds.join(',')})`);
         }
-        query = query.or(clauses.join(','));
+        orClause = clauses.join(',');
       }
-    }
-    if (filters.category) {
-      query = query.eq('product_categories.slug', filters.category);
-    }
-    if (matchedBrandIds && matchedBrandIds.length > 0) {
-      query = query.in('brand_id', matchedBrandIds);
-    }
-    if (filters.grade) {
-      query = query.eq('condition_grade', filters.grade);
-    }
-    if (filters.testStatus) {
-      query = query.eq('test_status', filters.testStatus);
-    }
-    if (filters.inStockOnly) {
-      query = query.gt('stock_qty', 0);
-    }
-    if (typeof filters.minPrice === 'number' && Number.isFinite(filters.minPrice) && filters.minPrice >= 0) {
-      query = query.gte('price_bdt', filters.minPrice);
-    }
-    if (typeof filters.maxPrice === 'number' && Number.isFinite(filters.maxPrice) && filters.maxPrice >= 0) {
-      query = query.lte('price_bdt', filters.maxPrice);
-    }
-    if (filters.sort === 'price_asc') {
-      query = query.order('price_bdt', { ascending: true });
-    } else if (filters.sort === 'price_desc') {
-      query = query.order('price_bdt', { ascending: false });
-    } else {
-      query = query.order('created_at', { ascending: false });
     }
 
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
-    const { data, count, error } = await query.range(from, to);
+    let { data, count, error } = await runMarketplaceQuery(PRODUCT_EXTENDED_COLS, true).range(
+      from,
+      to
+    );
+    if (isMissingColumnError(error)) {
+      const retry = await runMarketplaceQuery(PRODUCT_BASE_COLS, false).range(from, to);
+      data = retry.data;
+      count = retry.count;
+      error = retry.error;
+    }
     if (error) {
       throw error;
     }
@@ -536,9 +629,10 @@ export async function getPublishedCatalogSnapshot(): Promise<{
       supabase
         .from('products')
         .select(
-          'id, sku, slug, name, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, is_featured, created_at, product_categories!inner(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)'
+          `${PRODUCT_EXTENDED_COLS}, product_categories!inner(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)`
         )
         .eq('status', 'published')
+        .is('deleted_at', null)
         .order('created_at', { ascending: false })
         .limit(200),
       supabase
@@ -548,13 +642,25 @@ export async function getPublishedCatalogSnapshot(): Promise<{
         .order('name', { ascending: true }),
     ]);
 
-    if (productsRes.error) {
+    let productRows = productsRes.data as ProductRow[] | null;
+    if (isMissingColumnError(productsRes.error)) {
+      const fb = await supabase
+        .from('products')
+        .select(
+          `${PRODUCT_BASE_COLS}, product_categories!inner(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary)`
+        )
+        .eq('status', 'published')
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (fb.error) throw fb.error;
+      productRows = fb.data as ProductRow[] | null;
+    } else if (productsRes.error) {
       throw productsRes.error;
     }
 
     return {
       source: 'supabase',
-      products: ((productsRes.data as ProductRow[] | null) ?? []).map(mapProductRow),
+      products: (productRows ?? []).map(mapProductRow),
       brands: (brandsRes.data ?? []).map((b) => ({ name: b.name, slug: b.slug })),
     };
   } catch (err) {
@@ -581,23 +687,39 @@ export async function getProductBySlug(slug: string): Promise<{
 
   try {
     const supabase = await createServerSupabaseClient();
-    const { data, error } = await supabase
+    const primaryRes = await supabase
       .from('products')
       .select(
-        'id, sku, slug, name, price_bdt, stock_qty, min_stock_threshold, condition_grade, test_status, test_notes, known_defects, warranty_days, return_eligible, compatibility_uncertain, short_description, description, shipping_info, is_featured, created_at, product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary), product_compatibility(id, brand_name, model_name, notes)'
+        `${PRODUCT_EXTENDED_COLS}, description, shipping_info, specifications, features, additional_notes, product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary), product_compatibility(id, brand_name, model_name, notes)`
       )
       .eq('slug', slug)
       .eq('status', 'published')
+      .is('deleted_at', null)
       .maybeSingle();
+
+    let row = primaryRes.data as unknown as ProductRow | null;
+    let error = primaryRes.error;
+
+    if (isMissingColumnError(error)) {
+      const fb = await supabase
+        .from('products')
+        .select(
+          `${PRODUCT_BASE_COLS}, description, shipping_info, product_categories(name, slug), brands(name, slug), product_images(id, storage_path, alt_text, is_primary), product_compatibility(id, brand_name, model_name, notes)`
+        )
+        .eq('slug', slug)
+        .eq('status', 'published')
+        .maybeSingle();
+      row = fb.data as unknown as ProductRow | null;
+      error = fb.error;
+    }
 
     if (error) {
       throw error;
     }
-    if (!data) {
+    if (!row) {
       return { source: 'supabase', product: null };
     }
 
-    const row = data as ProductRow;
     const summary = mapProductRow(row);
     const images: ProductImageItem[] = (row.product_images ?? []).map((img) => ({
       id: img.id,
@@ -619,6 +741,9 @@ export async function getProductBySlug(slug: string): Promise<{
         description: row.description ?? summary.shortDescription,
         shippingInfo:
           row.shipping_info ?? 'Standard courier delivery across Bangladesh (2–5 business days).',
+        specifications: normalizeSpecs(row.specifications),
+        features: row.features ?? undefined,
+        additionalNotes: row.additional_notes ?? undefined,
         images,
         compatibility,
       },

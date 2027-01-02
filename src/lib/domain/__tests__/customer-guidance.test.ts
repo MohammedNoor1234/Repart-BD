@@ -103,20 +103,21 @@ describe('order guidance helpers', () => {
 
   it('builds fulfillment stage steps accurately for normal, cancelled, and return/refund orders', () => {
     const shipped = getOrderStageSteps('shipped');
-    expect(shipped).toHaveLength(5);
+    expect(shipped).toHaveLength(6);
     expect(shipped[2].state).toBe('done');
-    expect(shipped[3].state).toBe('current');
-    expect(shipped[4].state).toBe('upcoming');
+    expect(shipped[3].state).toBe('done');
+    expect(shipped[4].state).toBe('current');
+    expect(shipped[5].state).toBe('upcoming');
 
     const cancelled = getOrderStageSteps('cancelled');
     expect(cancelled[0]).toMatchObject({ label: 'Cancelled', state: 'stopped' });
 
     const refundPending = getOrderStageSteps('refund_pending');
-    expect(refundPending).toHaveLength(6);
-    expect(refundPending[5]).toMatchObject({ label: 'Refund Pending', state: 'current' });
+    expect(refundPending).toHaveLength(7);
+    expect(refundPending[6]).toMatchObject({ label: 'Refund Pending', state: 'current' });
 
     const refunded = getOrderStageSteps('refunded');
-    expect(refunded[5]).toMatchObject({ label: 'Refunded', state: 'done' });
+    expect(refunded[6]).toMatchObject({ label: 'Refunded', state: 'done' });
   });
 
   it('maps tones to valid design-token badge classes', () => {

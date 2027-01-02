@@ -1,5 +1,5 @@
 import { isSupabaseConfigured } from '@/lib/supabase/config';
-import { getServerAuthContext, type ServerAuthContext } from './session';
+import { getAdminServerAuthContext, type ServerAuthContext } from './session';
 
 export interface VerifiedStaffContext extends ServerAuthContext {
   userId: string;
@@ -7,14 +7,14 @@ export interface VerifiedStaffContext extends ServerAuthContext {
 }
 
 /**
- * Resolves the current authenticated user on the server and returns the context
- * only when Supabase is configured, the user is signed in, and the user holds a
- * staff role (`admin` or `technician`) in `public.user_roles`.
+ * Resolves the current authenticated operator strictly from the isolated Admin Portal
+ * cookie namespace (`sb-repart-admin-auth`) and verifies staff RBAC (`admin` or `technician`)
+ * against `public.user_roles`.
  */
 export async function getVerifiedStaffContext(): Promise<VerifiedStaffContext | null> {
   if (!isSupabaseConfigured()) return null;
-  const auth = await getServerAuthContext();
-  if (!auth.userId || !auth.isStaff) {
+  const auth = await getAdminServerAuthContext();
+  if (!auth.userId || !auth.isStaff || auth.profile?.accountStatus === 'suspended') {
     return null;
   }
   return {

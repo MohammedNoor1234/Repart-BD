@@ -11,7 +11,27 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/supabase/config', () => ({
+  ADMIN_AUTH_COOKIE_NAME: 'sb-repart-admin-auth',
+  AUTH_REALM_HEADER: 'x-repart-auth-realm',
+  AUTH_COOKIE_MAX_AGE_SECONDS: 400 * 24 * 60 * 60,
+  getAdminCookieOptions: (secure: boolean) => ({
+    name: 'sb-repart-admin-auth',
+    path: '/',
+    sameSite: 'lax',
+    httpOnly: false,
+    maxAge: 400 * 24 * 60 * 60,
+    secure,
+  }),
+  isAdminRealmPath: (pathname: string) =>
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/') ||
+    pathname === '/api/admin' ||
+    pathname.startsWith('/api/admin/'),
   isSupabaseConfigured: () => mocks.configured,
+}));
+
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -81,5 +101,19 @@ describe('Fail-closed auth guards when Supabase is unconfigured (CI parity)', ()
     await expect(requireAdminUser('/admin/cms')).rejects.toThrow(
       'NEXT_REDIRECT:/admin/login?next=%2Fadmin%2Fcms'
     );
+  });
+
+  it('stamps authoritative auth realm header and overwrites client-spoofed realm headers', async () => {
+    const spoofedCustomerReq = new NextRequest('http://127.0.0.1:3000/parts', {
+      headers: { 'x-repart-auth-realm': 'admin' },
+    });
+    const customerRes = await middleware(spoofedCustomerReq);
+    expect(customerRes.headers.get('x-middleware-request-x-repart-auth-realm')).toBe('customer');
+
+    const adminLoginReq = new NextRequest('http://127.0.0.1:3000/admin/login', {
+      headers: { 'x-repart-auth-realm': 'customer' },
+    });
+    const adminRes = await middleware(adminLoginReq);
+    expect(adminRes.headers.get('x-middleware-request-x-repart-auth-realm')).toBe('admin');
   });
 });

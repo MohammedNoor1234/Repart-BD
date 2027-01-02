@@ -267,22 +267,40 @@ html[data-site-theme='dark'] .repart-select-option[data-selected='true'] svg {
 
 /* Primary light backgrounds mapped to layered charcoal surfaces (outside header/footer/concept/credits) */
 html[data-site-theme='dark'] main :is(.bg-\[\#F8F6F2\], .bg-\[\#F6F4EF\], .bg-\[\#F4F1EC\]),
-html[data-site-theme='dark'] [id='repart-editorial-menu'] :is(.bg-\[\#FAF8F5\]) {
+html[data-site-theme='dark'] [id='repart-editorial-menu'] :is(.bg-\[\#FAF8F5\]),
+html[data-site-theme='dark'] [aria-label='Shopping cart'] {
   background-color: #111110;
+  color: #F4F1EC;
 }
 
-html[data-site-theme='dark'] main :is(.bg-\[\#FAF8F5\], .bg-\[\#FCFBF9\], .bg-\[\#F8F6F2\]\/70, .bg-\[\#F8F6F2\]\/60, .bg-\[\#F8F6F2\]\/50, .bg-\[\#F8F6F2\]\/40) {
+html[data-site-theme='dark'] main :is(.bg-\[\#FAF8F5\], .bg-\[\#FCFBF9\], .bg-\[\#F8F6F2\]\/95, .bg-\[\#F8F6F2\]\/90, .bg-\[\#F8F6F2\]\/85, .bg-\[\#F8F6F2\]\/80, .bg-\[\#F8F6F2\]\/75, .bg-\[\#F8F6F2\]\/70, .bg-\[\#F8F6F2\]\/65, .bg-\[\#F8F6F2\]\/60, .bg-\[\#F8F6F2\]\/55, .bg-\[\#F8F6F2\]\/50, .bg-\[\#F8F6F2\]\/45, .bg-\[\#F8F6F2\]\/40),
+html[data-site-theme='dark'] [aria-label='Shopping cart'] :is(.bg-\[\#F8F6F2\], .bg-\[\#F8F6F2\]\/95, .bg-\[\#F8F6F2\]\/70, .bg-\[\#F8F6F2\]\/60, .bg-\[\#F8F6F2\]\/55, .bg-\[\#F8F6F2\]\/50, .bg-\[\#F8F6F2\]\/40) {
   background-color: #161614;
 }
 
-html[data-site-theme='dark'] main :is(.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/85, .bg-white\/80, .bg-white\/70),
-html[data-site-theme='dark'] [id='repart-editorial-menu'] .bg-white {
+html[data-site-theme='dark'] main :is(.bg-white, .bg-white\/96, .bg-white\/95, .bg-white\/90, .bg-white\/85, .bg-white\/80, .bg-white\/70, .bg-white\/60, .bg-white\/50, .bg-white\/40),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .bg-white,
+html[data-site-theme='dark'] [aria-label='Shopping cart'] :is(.bg-white, .bg-white\/95, .bg-white\/90) {
   background-color: #1B1B19;
 }
 
-html[data-site-theme='dark'] main :is(.bg-\[\#F3F0EA\], .bg-\[\#F2EFEA\], .bg-\[\#F1EDE6\], .bg-\[\#EFECE6\], .bg-\[\#F0ECE5\], .bg-\[\#EAE6DF\]),
-html[data-site-theme='dark'] [id='repart-editorial-menu'] .hover\:bg-\[\#EFECE6\]:hover {
+html[data-site-theme='dark'] main :is(.bg-\[\#F3F0EA\], .bg-\[\#F2EFEA\], .bg-\[\#F1EDE6\], .bg-\[\#EFECE6\], .bg-\[\#F0ECE5\], .bg-\[\#EAE6DF\], .bg-\[\#E8E3DC\]\/80, .bg-\[\#E8E3DC\]),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .hover\:bg-\[\#EFECE6\]:hover,
+html[data-site-theme='dark'] [aria-label='Shopping cart'] :is(.bg-\[\#E8E3DC\], .bg-\[\#E8E3DC\]\/80) {
   background-color: #252522;
+}
+
+html[data-site-theme='dark'] main .text-\[\#5B5753\],
+html[data-site-theme='dark'] [aria-label='Shopping cart'] .text-\[\#5B5753\] {
+  color: #C7C3BA;
+}
+
+/* Disabled stone buttons remain readable in dark mode */
+html[data-site-theme='dark'] main button:disabled.bg-\[\#E8E3DC\],
+html[data-site-theme='dark'] main .bg-\[\#E8E3DC\]:disabled {
+  background-color: #2A2A27;
+  color: #9E9A92;
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 /* Pastel quick-action & icon tints tuned for dark surfaces */
@@ -333,9 +351,10 @@ html[data-site-theme='dark'] main .text-red-900 {
 }
 
 /* Dark-surface borders */
-html[data-site-theme='dark'] main :is(.border-\[\#E8E3DC\], .border-\[\#E8E3DC\]\/80, .border-\[\#E5E1D8\], .border-\[\#ECE7DF\], .border-\[\#EFEBE4\], .border-\[\#D6D0C7\], .border-\[\#D9D2C6\]),
+html[data-site-theme='dark'] main :is(.border-\[\#E8E3DC\], .border-\[\#E8E3DC\]\/80, .border-\[\#E8E3DC\]\/70, .border-\[\#E5E1D8\], .border-\[\#ECE7DF\], .border-\[\#EFEBE4\], .border-\[\#D6D0C7\], .border-\[\#D9D2C6\]),
 html[data-site-theme='dark'] main .divide-\[\#E8E3DC\] > :not(:first-child),
-html[data-site-theme='dark'] [id='repart-editorial-menu'] :is(.border-\[\#E5E1D8\], .bg-\[\#E5E1D8\]) {
+html[data-site-theme='dark'] [id='repart-editorial-menu'] :is(.border-\[\#E5E1D8\], .bg-\[\#E5E1D8\]),
+html[data-site-theme='dark'] [aria-label='Shopping cart'] :is(.border-\[\#E8E3DC\], .border-\[\#E8E3DC\]\/70) {
   border-color: rgba(255, 255, 255, 0.11);
 }
 
@@ -345,17 +364,20 @@ html[data-site-theme='dark'] [id='repart-editorial-menu'] .h-px.bg-\[\#E5E1D8\] 
 
 /* Crisp dark-mode typography (leaving elements with explicit light text inside dark pills untouched) */
 html[data-site-theme='dark'] main :is(.text-\[\#171717\], .text-\[\#20211F\]):not(.bg-\[\#F6F4EF\]):not(.bg-\[\#F4F1EC\]),
-html[data-site-theme='dark'] [id='repart-editorial-menu'] :is(.text-\[\#171717\], .text-\[\#20211F\]):not(.bg-\[\#F6F4EF\]):not(.bg-\[\#F4F1EC\]) {
+html[data-site-theme='dark'] [id='repart-editorial-menu'] :is(.text-\[\#171717\], .text-\[\#20211F\]):not(.bg-\[\#F6F4EF\]):not(.bg-\[\#F4F1EC\]),
+html[data-site-theme='dark'] [aria-label='Shopping cart'] :is(.text-\[\#171717\], .text-\[\#20211F\]) {
   color: #F4F1EC;
 }
 
 html[data-site-theme='dark'] main :is(.text-\[\#242323\], .text-\[\#4A4945\]),
-html[data-site-theme='dark'] [id='repart-editorial-menu'] .text-\[\#242323\] {
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .text-\[\#242323\],
+html[data-site-theme='dark'] [aria-label='Shopping cart'] .text-\[\#242323\] {
   color: #E2DFD7;
 }
 
 html[data-site-theme='dark'] main :is(.text-\[\#64635E\], .text-\[\#77736F\]),
-html[data-site-theme='dark'] [id='repart-editorial-menu'] .text-\[\#77736F\] {
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .text-\[\#77736F\],
+html[data-site-theme='dark'] [aria-label='Shopping cart'] .text-\[\#77736F\] {
   color: #A4A097;
 }
 
@@ -378,25 +400,45 @@ html[data-site-theme='dark'] main .text-\[\#8E2F34\] {
 
 /* Invert solid charcoal buttons cleanly on dark surfaces */
 html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *),
-html[data-site-theme='dark'] [id='repart-editorial-menu'] .bg-\[\#171717\] {
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .bg-\[\#171717\],
+html[data-site-theme='dark'] [aria-label='Shopping cart'] .bg-\[\#171717\] {
   background-color: #F4F1EC;
   color: #141413;
 }
 
-html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *):hover,
-html[data-site-theme='dark'] [id='repart-editorial-menu'] .bg-\[\#171717\]:hover {
+html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *):hover:not(:disabled),
+html[data-site-theme='dark'] [id='repart-editorial-menu'] .bg-\[\#171717\]:hover:not(:disabled),
+html[data-site-theme='dark'] [aria-label='Shopping cart'] .bg-\[\#171717\]:hover:not(:disabled) {
   background-color: #A83D42;
   color: #FFFFFF;
 }
 
 html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *) .text-\[\#F8F6F2\],
-html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *).text-\[\#F8F6F2\] {
+html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *).text-\[\#F8F6F2\],
+html[data-site-theme='dark'] [aria-label='Shopping cart'] .bg-\[\#171717\].text-\[\#F8F6F2\] {
   color: #141413;
 }
 
-html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *):hover .text-\[\#F8F6F2\],
-html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *).text-\[\#F8F6F2\]:hover {
+html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *):hover:not(:disabled) .text-\[\#F8F6F2\],
+html[data-site-theme='dark'] main .bg-\[\#171717\]:not(.concept-root *).text-\[\#F8F6F2\]:hover:not(:disabled),
+html[data-site-theme='dark'] [aria-label='Shopping cart'] .bg-\[\#171717\].text-\[\#F8F6F2\]:hover:not(:disabled) {
   color: #FFFFFF;
+}
+
+/* Keep brand-red action buttons sharp & accessible in dark mode */
+html[data-site-theme='dark'] main .bg-\[\#A83D42\]:hover:not(:disabled),
+html[data-site-theme='dark'] [aria-label='Shopping cart'] .bg-\[\#A83D42\]:hover:not(:disabled) {
+  background-color: #C65B60;
+  color: #FFFFFF;
+}
+
+html[data-site-theme='dark'] [aria-label='Shopping cart'] .hover\:bg-\[\#F8F6F2\]:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-site-theme='dark'] [aria-label='Shopping cart'] .hover\:border-\[\#171717\]:hover,
+html[data-site-theme='dark'] main .hover\:border-\[\#171717\]:hover {
+  border-color: rgba(244, 241, 236, 0.55);
 }
 
 /* Sliding active pill labels (white pill on dark surface gets charcoal text) */
@@ -408,6 +450,13 @@ html[data-site-theme='dark'] main [role='tab'][aria-selected='true'] {
 html[data-site-theme='dark'] main [role='tab'][aria-selected='true'] .bg-white\/20 {
   background-color: rgba(20, 20, 19, 0.14);
   color: #141413;
+}
+
+/* Ensure Quick View dialog matches dark mode cleanly */
+html[data-site-theme='dark'] [aria-label^='Quick view:'] {
+  background-color: #1B1B19;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #F4F1EC;
 }
 
 /* Cookie consent dialog dark surface */

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AlertCircle, Search, SlidersHorizontal, X } from 'lucide-react';
+import { AlertCircle, SlidersHorizontal, X } from 'lucide-react';
 import { FilterSelect } from '@/components/marketplace/FilterSelect';
+import { LiveSearchBox } from '@/components/marketplace/LiveSearchBox';
 import { ProductCard } from '@/components/marketplace/ProductCard';
 import { SlidingFilterPills } from '@/components/marketplace/SlidingFilterPills';
 import { getMarketplaceProducts } from '@/lib/data/repository';
@@ -185,30 +186,12 @@ export default async function PartsMarketplacePage({ searchParams }: PartsPagePr
         {/* Liquid-glass GET Filter Form — elevated stacking context so popovers render above cards */}
         <form method="GET" action="/parts" className="glass-panel relative z-30 rounded-3xl p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-            <div className="relative sm:col-span-2 lg:col-span-4">
-              <Search className="pointer-events-none absolute top-2.5 left-3.5 h-4 w-4 text-[#77736F]" />
-              <input
-                type="search"
-                name="q"
-                list="parts-search-suggestions"
+            <div className="sm:col-span-2 lg:col-span-4">
+              <LiveSearchBox
                 defaultValue={params.q ?? ''}
-                placeholder="Search part name, brand, category, or SKU..."
-                aria-label="Search spare parts"
-                className="w-full rounded-full border border-[#E8E3DC] bg-white py-2 pr-4 pl-10 text-sm text-[#171717] placeholder:text-[#77736F]/70 focus:border-[#A83D42] focus:outline-none"
+                ariaLabel="Search spare parts"
+                placeholder="Search part name, brand, model, category, or SKU..."
               />
-              <datalist id="parts-search-suggestions">
-                {Array.from(
-                  new Set([
-                    ...brands.map((b) => b.name),
-                    ...categories.map((c) => c.name),
-                    ...products.map((p) => p.name),
-                  ])
-                )
-                  .slice(0, 30)
-                  .map((suggestion) => (
-                    <option key={suggestion} value={suggestion} />
-                  ))}
-              </datalist>
             </div>
 
             <div className="lg:col-span-2">

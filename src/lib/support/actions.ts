@@ -1,6 +1,8 @@
 'use server';
 
+import crypto from 'node:crypto';
 import { revalidatePath } from 'next/cache';
+import { validateProductImageMeta } from '@/lib/catalog/validation';
 import { getServerAuthContext } from '@/lib/auth/session';
 import { getVerifiedStaffContext } from '@/lib/auth/staff';
 import { writeAuditLog } from '@/lib/server/audit';
@@ -136,9 +138,36 @@ export async function submitPartRequestAction(
   const d = parsed.data;
   const supabase = await createServerSupabaseClient();
 
-  // Omit .select(), status, and admin_notes so guest/customer inserts work cleanly
-  // under migration 0008 column-level INSERT grants (PostgreSQL defaults apply: 'submitted', '').
-  const { error } = await supabase.from('part_requests').insert({
+  let referenceImagePath: string | null = null;
+  const refFile = formData.get('referenceImage');
+  if (auth.userId && refFile instanceof File && refFile.size > 0) {
+    const meta = validateProductImageMeta({
+      name: refFile.name,
+      type: refFile.type,
+      size: refFile.size,
+    });
+    if (!meta.valid) {
+      return {
+        status: 'error',
+        message: meta.error ?? 'Reference photo must be a JPEG, PNG, or WebP under 5 MB.',
+      };
+    }
+    const ext = refFile.type === 'image/png' ? 'png' : refFile.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = `${auth.userId}/part-requests/${crypto.randomUUID()}.${ext}`;
+    const buffer = Buffer.from(await refFile.arrayBuffer());
+    const { error: uploadErr } = await supabase.storage
+      .from('buyback-photos')
+      .upload(path, buffer, { contentType: refFile.type, upsert: false });
+    if (uploadErr) {
+      return {
+        status: 'error',
+        message: `Could not upload reference photo: ${uploadErr.message}`,
+      };
+    }
+    referenceImagePath = path;
+  }
+
+  const basePayload: Record<string, unknown> = {
     user_id: auth.userId ?? null,
     part_name: d.partName,
     category_name: d.categoryName,
@@ -150,9 +179,30 @@ export async function submitPartRequestAction(
     contact_name: d.contactName,
     contact_phone: d.contactPhone,
     contact_email: d.contactEmail || null,
-  });
+  };
+
+  // Omit .select(), status, and admin_notes so guest/customer inserts work cleanly
+  // under migration 0008 column-level INSERT grants (PostgreSQL defaults apply: 'submitted', '').
+  const insertPayload = referenceImagePath
+    ? { ...basePayload, reference_image_path: referenceImagePath }
+    : basePayload;
+  let { error } = await supabase.from('part_requests').insert(insertPayload);
+
+  // Graceful fallback if migration 0016 (reference_image_path) has not been applied yet
+  if (
+    error &&
+    referenceImagePath &&
+    (error.code === '42703' || /reference_image_path/i.test(error.message ?? ''))
+  ) {
+    await supabase.storage.from('buyback-photos').remove([referenceImagePath]);
+    const retry = await supabase.from('part_requests').insert(basePayload);
+    error = retry.error;
+  }
 
   if (error) {
+    if (referenceImagePath) {
+      await supabase.storage.from('buyback-photos').remove([referenceImagePath]);
+    }
     return {
       status: 'error',
       message: error.message || 'Could not submit part request. Please try again.',

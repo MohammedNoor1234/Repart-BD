@@ -902,7 +902,7 @@ export function DashboardClient({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <Field label="Label" name="label" placeholder="Home / Repair Shop" required />
                     <Field label="Recipient Name" name="recipientName" required />
-                    <Field label="BD Mobile" name="phone" placeholder="013–019XXXXXXXX" required />
+                    <Field label="BD Mobile" name="phone" placeholder="01XXXXXXXXX or +8801XXXXXXXXX" required />
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

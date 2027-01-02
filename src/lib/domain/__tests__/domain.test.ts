@@ -100,9 +100,10 @@ describe('Shared Domain Input Validation', () => {
   it('validates Bangladeshi mobile phone numbers accurately', () => {
     expect(bdPhoneRegex.test('01712345678')).toBe(true);
     expect(bdPhoneRegex.test('+8801812345678')).toBe(true);
-    expect(bdPhoneRegex.test('8801912345678')).toBe(true);
+    expect(bdPhoneRegex.test('8801912345678')).toBe(false);
     expect(bdPhoneRegex.test('01212345678')).toBe(false);
     expect(bdPhoneRegex.test('0171234')).toBe(false);
+    expect(bdPhoneRegex.test('0171234567a')).toBe(false);
   });
 
   it('validates part request and contact message schemas', () => {
@@ -115,8 +116,21 @@ describe('Shared Domain Input Validation', () => {
         maxBudgetBdt: 5500,
         contactName: 'Tariq Hasan',
         contactPhone: '01712345678',
+        contactEmail: 'tariq@example.com',
       }).success
     ).toBe(true);
+
+    expect(
+      partRequestSchema.safeParse({
+        partName: '14-inch 30-pin eDP FHD Panel',
+        categoryName: 'Displays & Panels',
+        brandModel: 'Dell Latitude 5420',
+        quantity: 1,
+        maxBudgetBdt: 5500,
+        contactName: 'Tariq Hasan',
+        contactPhone: '01712345678',
+      }).success
+    ).toBe(false);
 
     expect(
       partRequestSchema.safeParse({

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { GuidanceTone } from '@/lib/domain/customer-guidance';
-import { bdPhoneRegex } from '@/lib/domain/validation';
+import { BD_PHONE_ERROR_MESSAGE, bdPhoneRegex } from '@/lib/domain/validation';
 
 /**
  * Full repair lifecycle combining existing 0009 statuses verbatim
@@ -340,17 +340,11 @@ export const submitRepairBookingSchema = z.object({
   contactPhone: z
     .string()
     .trim()
-    .regex(
-      bdPhoneRegex,
-      'Enter a valid Bangladeshi mobile number (11 digits starting with 013–019).'
-    ),
+    .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE),
   contactWhatsapp: z
     .string()
     .trim()
-    .regex(
-      bdPhoneRegex,
-      'Enter a valid Bangladeshi WhatsApp number (013–019) or leave blank.'
-    )
+    .regex(bdPhoneRegex, BD_PHONE_ERROR_MESSAGE)
     .optional()
     .or(z.literal('')),
   serviceMethod: z.enum(['dropoff', 'pickup', 'courier']),
